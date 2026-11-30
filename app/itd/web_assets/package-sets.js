@@ -65,41 +65,69 @@ function packageRequirementTargetOptions(kind,selected){
   return option(value,item.label,selected===value?'selected':'');
  }).join('');
 }
+function packageStateText(value){
+ return `<span class="status-text">${esc(packageStateLabels[value]||value)}</span>`;
+}
+function packageStateMarkup(value){
+ const exception=value==='binding_mismatch'||value==='inactive';
+ return exception?`<span class="pill remark-status is-open">${esc(packageStateLabels[value]||value)}</span>`:packageStateText(value);
+}
+function packageSection(title,content,label=''){
+ return `<section data-astryx-section data-variant="transparent" data-padding="2"${label?` aria-label="${esc(label)}"`:''}>`
+  +(title?`<h3>${esc(title)}</h3>`:'')+content+'</section>';
+}
+function packageToolbar(label,content){
+ return `<div data-astryx-toolbar data-label="${esc(label)}">${content}</div>`;
+}
+function packageField(label,content,wide=false){return `<div class="field ${wide?'wide':''}"><span>${esc(label)}</span><p>${content||'—'}</p></div>`;}
 function packageRequirementItem(item,canWrite){
- const links=(item.links||[]).map(link=>`<li><span>${esc(link.label)}</span> <span class="status-text">${esc(packageStateLabels[link.state]||link.state)}</span>`
+ const links=(item.links||[]).map(link=>`<li><span>${esc(link.label)}</span> ${packageStateMarkup(link.state)}`
   +(canWrite?`<button type="button" class="ghost" data-requirement-unlink="${item.id}:${link.id}">Снять</button>`:'')+'</li>').join('');
- return `<li class="package-requirement"><div class="split"><strong>${esc(item.title)}</strong><span class="status-text">${esc(packageStateLabels[item.state_value]||item.state_value)}</span></div>`
+ const actions=canWrite?packageToolbar('Действия требования',
+  `<label class="field package-link-field"><span class="sr">Документ для связи</span><select data-package-link-select="${item.id}" aria-label="Документ для связи">${packageRequirementTargetOptions(item.kind,'')}</select></label>`
+  +`<button type="button" class="secondary" data-requirement-link="${item.id}">Связать</button>`
+  +`<button type="button" class="ghost" data-requirement-edit="${item.id}">Изменить</button>`
+  +`<button type="button" class="ghost danger" data-requirement-delete="${item.id}">Удалить</button>`):'';
+ return `<li class="package-requirement"><div class="split"><strong>${esc(item.title)}</strong>${packageStateMarkup(item.state_value)}</div>`
   +`<p class="small">${esc(packageKindLabels[item.kind]||item.kind)}${item.is_required?'':' · необязательно'} · ${esc(item.work_scope)} · ${esc(item.basis)}</p>`
   +(item.state_reason?`<p class="small">${esc(item.state_reason)}</p>`:'')
   +`<ul class="package-links">${links||'<li class="small">Связанных документов нет.</li>'}</ul>`
-  +(canWrite?`<div class="toolbar"><select data-package-link-select="${item.id}" aria-label="Документ для связи">${packageRequirementTargetOptions(item.kind,'')}</select>`
-    +`<button type="button" class="secondary" data-requirement-link="${item.id}">Связать</button>`
-    +`<button type="button" class="ghost" data-requirement-edit="${item.id}">Изменить</button>`
-    +`<button type="button" class="ghost danger" data-requirement-delete="${item.id}">Удалить</button></div>`:'')
+  +actions
   +'</li>';
 }
 function packageSetDetailHtml(data){
  const set=data.set||{},stats=data.stats||{},canWrite=currentUser&&currentUser.role!=='viewer';
  const requirements=data.requirements||[];
- return `<div class="remark-card-head"><h3>${esc(set.name)}</h3>`
-  +(set.is_active?'<span class="pill package-active">Активный</span>':'')+'</div>'
-  +`<p class="small">${set.responsible?esc(set.responsible):'Ответственный не указан'}${set.note?' · '+esc(set.note):''}</p>`
-  +`<progress class="package-progress" max="100" value="${Number(stats.percent)||0}" aria-label="Готовность комплекта">${Number(stats.percent)||0}%</progress>`
-  +`<p class="small">Готово ${stats.complete||0} · в работе ${stats.in_work||0} · нет ${stats.missing||0} · не применяется ${stats.not_applicable||0}</p>`
-  +'<div class="toolbar"><button type="button" class="secondary" data-package-csv="'+set.id+'">Недостающие в CSV</button>'
+ const active=set.is_active?'<span class="pill package-active">Активный</span>':'';
+ const actions='<button type="button" class="secondary" data-package-csv="'+set.id+'">Недостающие в CSV</button>'
   +(canWrite&&!set.is_active?`<button type="button" class="secondary" data-package-set-activate="${set.id}">Сделать активным</button>`:'')
   +(canWrite?`<button type="button" data-requirement-new="${set.id}">${icon('plus')}Добавить требование</button>`:'')
-  +`<button type="button" class="secondary" data-package-set-back>К списку комплектов</button></div>`
-  +(canWrite?`<details class="ux-disclosure"><summary>Реквизиты комплекта</summary><form id="package-set-form" data-id="${set.id}"><div class="grid">`
-    +`<label class="field"><span>Название *</span><input name="name" maxlength="200" value="${esc(set.name)}" required></label>`
-    +`<label class="field"><span>Ответственный</span><input name="responsible" maxlength="150" value="${esc(set.responsible||'')}"></label>`
-    +`<label class="field wide"><span>Примечание</span><textarea name="note" maxlength="2000">${esc(set.note||'')}</textarea></label></div>`
-    +`<label class="choice"><input type="checkbox" name="is_active" ${set.is_active?'checked':''}>Использовать в «Проверке»</label>`
-    +'<div class="inline-form-actions"><button type="submit">Сохранить реквизиты</button></div></form></details>':'')
-  +`<h3>Требования (${requirements.length})</h3>`
-  +(requirements.length?`<ul class="package-requirements">${requirements.map(item=>packageRequirementItem(item,canWrite)).join('')}</ul>`
-    :'<div data-astryx-empty data-compact="1" data-title="В комплекте пока нет требований" data-description="Добавьте первый документ."></div>')
-  +'<p class="hint">Связь с документом проверяет вид и реквизиты. Окончательный акт или выпуск считается готовым, черновик — в работе.</p>';
+  +'<button type="button" class="secondary" data-package-set-back>К списку комплектов</button>';
+ const head=packageSection('',`<header class="remark-card-head"><h3>${esc(set.name)}</h3>${active}</header>`
+  +`<progress class="package-progress" max="100" value="${Number(stats.percent)||0}" aria-label="Готовность комплекта">${Number(stats.percent)||0}%</progress>`
+  +`<p class="small">Готово ${stats.complete||0} · в работе ${stats.in_work||0} · нет ${stats.missing||0} · не применяется ${stats.not_applicable||0}</p>`
+  +packageToolbar('Действия комплекта',actions),'Комплект');
+ const attributes=packageSection('Реквизиты',`<div class="grid">`
+  +packageField('Ответственный',esc(set.responsible||'—'))
+  +packageField('Примечание',esc(set.note||'—'),true)
+  +packageField('Активность',set.is_active?'Активен':'Не активен')
+  +packageField('Требований',String(requirements.length))+'</div>'
+  +(canWrite?`<details class="ux-disclosure"><summary>Изменить реквизиты</summary><form id="package-set-form" data-id="${set.id}"><div class="grid">`
+   +`<label class="field"><span>Название *</span><input name="name" maxlength="200" value="${esc(set.name)}" required></label>`
+   +`<label class="field"><span>Ответственный</span><input name="responsible" maxlength="150" value="${esc(set.responsible||'')}"></label>`
+   +`<label class="field wide"><span>Примечание</span><textarea name="note" maxlength="2000">${esc(set.note||'')}</textarea></label></div>`
+   +`<label class="choice"><input type="checkbox" name="is_active" ${set.is_active?'checked':''}>Использовать в «Проверке»</label>`
+   +packageToolbar('Действия формы реквизитов','<button type="submit">Сохранить реквизиты</button>')+'</form></details>':''));
+ const requirementsSection=packageSection(`Требования (${requirements.length})`,
+  (requirements.length?`<ul class="package-requirements">${requirements.map(item=>packageRequirementItem(item,canWrite)).join('')}</ul>`
+   :'<div data-astryx-empty data-compact="1" data-title="В комплекте пока нет требований" data-description="Добавьте первый документ."></div>')
+  +'<p class="hint">Связь с документом проверяет вид и реквизиты. Окончательный акт или выпуск считается готовым, черновик — в работе.</p>');
+ const linked=[];
+ for(const item of requirements)for(const link of item.links||[])linked.push({...link,requirement:item.title});
+ const linksSection=packageSection('Связи',linked.length
+  ?`<ul class="package-links package-link-summary">${linked.map(link=>`<li><span>${esc(link.label)}</span>${packageStateMarkup(link.state)}<small>${esc(link.requirement)}</small></li>`).join('')}</ul>`
+  :'<p class="small">Связанных документов пока нет.</p>');
+ return head+attributes+requirementsSection+linksSection;
 }
 async function openPackageSet(id){
  if(!$('#editor-dialog').open){formDirty=false;openEditor('manual');}
@@ -108,6 +136,7 @@ async function openPackageSet(id){
  const [data]=await Promise.all([api('/api/package-set?id='+id),packageTargets(projectId)]);
  packageSetDetail=data;
  $('#editor-content').innerHTML=packageSetDetailHtml(data);
+ decorateSelects();
  $('#editor-dialog .dialog-title')?.focus({preventScroll:true});
 }
 async function reopenPackageSet(id){

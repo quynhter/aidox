@@ -133,6 +133,12 @@ test('native bridge loads the registry once and passes data, rights, scope and a
 test('card exposes transitions, edit and comment forms by rights',()=>{
  const {dom,w}=setup({});
  const editorCard=w.taskCardHtml(cardData,[{id:2,name:'Пётр Иванов',role:'editor'}],targets);
+ assert.match(editorCard,/<section data-astryx-section data-variant="transparent" data-padding="2"/);
+ assert.match(editorCard,/<h3>Сведения<\/h3>/);
+ assert.match(editorCard,/data-astryx-toolbar data-label="Действия перехода"/);
+ assert.match(editorCard,/data-task-status>Новая</);
+ assert.match(editorCard,/data-task-priority>Высокий</);
+ assert.equal((editorCard.match(/class="pill/g)||[]).length,1,'Badge marks only the overdue exception');
  assert.match(editorCard,/id="task-edit-form"/);
  assert.match(editorCard,/id="task-comment-form"/);
  assert.match(editorCard,/data-task-transition="start"/);

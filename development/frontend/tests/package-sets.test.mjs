@@ -133,6 +133,12 @@ test('detail lists requirements, links and management forms for editors',()=>{
  const html=w.packageSetDetailHtml(detail);
  assert.match(html,/Акт АОСР/);
  assert.match(html,/Готово/);
+ assert.equal((html.match(/<section data-astryx-section/g)||[]).length,4,'head plus Реквизиты, Требования and Связи');
+ for(const title of ['Реквизиты','Требования (1)','Связи'])assert.match(html,new RegExp('<h3>'+title.replace(/[()]/g,char=>'\\'+char)+'<\\/h3>'));
+ assert.match(html,/data-astryx-toolbar data-label="Действия комплекта"/);
+ assert.match(html,/data-astryx-toolbar data-label="Действия требования"/);
+ assert.match(html,/<span class="status-text">Готово<\/span>/);
+ assert.equal((html.match(/class="pill/g)||[]).length,1,'Badge marks only the active set exception');
  assert.match(html,/data-requirement-unlink="7:4"/);
  assert.match(html,/data-requirement-edit="7"/);
  assert.match(html,/data-requirement-delete="7"/);

@@ -7,8 +7,18 @@ function remarkToday(){
  const now=new Date(),pad=value=>String(value).padStart(2,'0');
  return `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
 }
-function remarkStatusPill(item){
- return `<span class="pill remark-status ${item.closing?'is-closing':'is-open'}">${esc(item.status)}</span>`;
+function remarkStatusText(item){
+ return `<span class="status-text" data-remark-status>${esc(item.status)}</span>`;
+}
+function remarkBadge(label){
+ return `<span class="pill remark-status is-open">${esc(label)}</span>`;
+}
+function remarkSection(title,content,label=''){
+ return `<section data-astryx-section data-variant="transparent" data-padding="2"${label?` aria-label="${esc(label)}"`:''}>`
+  +(title?`<h3>${esc(title)}</h3>`:'')+content+'</section>';
+}
+function remarkToolbar(label,content){
+ return `<div data-astryx-toolbar data-label="${esc(label)}">${content}</div>`;
 }
 function remarkTargetOptions(){
  const options=[['','Без привязки']];
@@ -71,39 +81,39 @@ function exportRemarks(){
 function remarkField(label,content,wide=false){return `<div class="field ${wide?'wide':''}"><span>${esc(label)}</span><p>${content||'—'}</p></div>`;}
 function remarkCardHtml(item){
  const canEdit=item.capabilities?.edit,canWrite=item.capabilities?.write;
- const head=`<div class="remark-card-head"><h3>${esc(item.number)}</h3>${remarkStatusPill(item)}`
-  +(item.overdue?'<span class="pill remark-status is-open">Просрочено</span>':'')+'</div>'
-  +`<p class="small">${esc(item.object_name||'')}${item.project_label?' · '+esc(item.project_label):''}${item.target_label?' · '+esc(item.target_label):''}</p>`;
- const details=`<div class="grid">${remarkField('Дата замечания',esc(item.remark_date?displayTableDate(item.remark_date):'—'))}`
+ const place=[item.object_name,item.project_label,item.target_label].filter(Boolean).map(esc).join(' · ');
+ const head=remarkSection('',`<header class="remark-card-head"><h3>${esc(item.number)}</h3>${remarkStatusText(item)}`
+  +(item.overdue?remarkBadge('Просрочено'):'')+'</header>'
+  +`<p class="small">${place||'Объект не указан'}</p>`,'Замечание');
+ const details=remarkSection('Сведения',`<div class="grid">${remarkField('Дата замечания',esc(item.remark_date?displayTableDate(item.remark_date):'—'))}`
   +`${remarkField('Срок устранения',esc(item.due_date?displayTableDate(item.due_date):'—'))}`
   +`${remarkField('Ответственный',esc(item.responsible_name||'—'))}`
   +`${remarkField('Автор',esc(item.author_name||'—'))}`
   +`${remarkField('Дата закрытия',esc(item.closed_at?displayTableDate(item.closed_at):'—'))}`
-  +`${remarkField('Описание',esc(item.description),true)}`+'</div>';
- const editor=canEdit?`<form id="remark-edit-form" data-id="${item.id}" data-revision="${item.revision}"><h3>Изменить сведения</h3><div class="grid">`
+  +`${remarkField('Описание',esc(item.description),true)}`+'</div>');
+ const editor=canEdit?remarkSection('Изменить сведения',`<form id="remark-edit-form" data-id="${item.id}" data-revision="${item.revision}"><div class="grid">`
   +`<label class="field wide"><span>Описание *</span><textarea name="description" maxlength="5000" required>${esc(item.description)}</textarea></label>`
   +`<label class="field"><span>Дата замечания</span><input type="date" name="remark_date" value="${esc(item.remark_date||'')}"></label>`
   +`<label class="field"><span>Срок устранения</span><input type="date" name="due_date" value="${esc(item.due_date||'')}"></label>`
   +`<label class="field wide"><span>Ответственный</span><input name="responsible_name" maxlength="150" value="${esc(item.responsible_name||'')}"></label></div>`
-  +'<div class="inline-form-actions"><button type="submit">Сохранить изменения</button></div></form>':'';
+  +remarkToolbar('Действия формы изменения','<button type="submit">Сохранить изменения</button>')+'</form>'):'';
  const statuses=(item.statuses||[]).map(status=>option(status.name,status.name,item.status)).join('');
- const statusForm=canWrite?`<form id="remark-status-form" data-id="${item.id}" data-revision="${item.revision}"><h3>Сменить статус</h3><div class="grid">`
+ const statusForm=canWrite?remarkSection('Сменить статус',`<form id="remark-status-form" data-id="${item.id}" data-revision="${item.revision}"><div class="grid">`
   +`<label class="field"><span>Новый статус</span><select name="status">${statuses}</select></label>`
   +`<label class="field wide"><span>Комментарий к смене статуса</span><input name="comment" maxlength="2000"></label></div>`
-  +'<div class="inline-form-actions"><button type="submit">Сменить статус</button></div></form>':'';
+  +remarkToolbar('Действия смены статуса','<button type="submit">Сменить статус</button>')+'</form>'):'';
  const commentForm=canWrite?`<form id="remark-comment-form" data-id="${item.id}"><label class="field wide"><span>Новый комментарий</span><textarea name="text" maxlength="2000" required></textarea></label>`
-  +'<div class="inline-form-actions"><button type="submit">Добавить комментарий</button></div></form>':'';
- const comments=(item.comments||[]).length?`<ul class="remark-feed">${item.comments.map(comment=>`<li>${esc(comment.text)}<small>${esc(comment.author_name)} · ${esc(formatDateTime(comment.created_at))}</small></li>`).join('')}</ul>`:'<p class="small">Комментариев пока нет.</p>';
+  +remarkToolbar('Действия добавления комментария','<button type="submit">Добавить комментарий</button>')+'</form>':'';
+ const commentsSection=remarkSection('Комментарии',((item.comments||[]).length?`<ul class="remark-feed">${item.comments.map(comment=>`<li>${esc(comment.text)}<small>${esc(comment.author_name)} · ${esc(formatDateTime(comment.created_at))}</small></li>`).join('')}</ul>`:'<p class="small">Комментариев пока нет.</p>')+commentForm);
  const files=(item.attachments||[]).length?`<ul class="remark-files">${item.attachments.map(file=>`<li><button type="button" class="record-name" data-remark-file="${file.id}" data-file-name="${esc(file.original_name)}">${esc(file.original_name)}</button><small>${esc(file.title||'')}</small></li>`).join('')}</ul>`:'<p class="small">Вложений пока нет.</p>';
  const upload=canWrite?uploadZone('remark-upload-'+item.id,'Приложить файл',{maxMB:32}):'';
- const history=(item.history||[]).length?`<ol class="remark-feed">${item.history.map(record=>`<li>${esc(record.action)}${record.status_from||record.status_to?` · ${esc(record.status_from||'—')} → ${esc(record.status_to||'—')}`:''}${record.comment?`<br>${esc(record.comment)}`:''}<small>${esc(record.author_name)} · ${esc(formatDateTime(record.created_at))}</small></li>`).join('')}</ol>`:'<p class="small">История пуста.</p>';
- const remove=item.capabilities?.delete?`<div class="toolbar"><button type="button" class="secondary danger" data-remark-delete="${item.id}">Удалить замечание</button></div>`:'';
- const taskLink=canWrite&&typeof openTaskForm==='function'
-  ?`<div class="toolbar"><button type="button" class="secondary" data-task-from-remark="${item.id}">Создать задачу по замечанию</button></div>`:'';
- return head+details+editor+statusForm
-  +`<h3>Комментарии</h3>${comments}${commentForm}`
-  +`<h3>Вложения</h3>${files}${upload}`
-  +`<h3>История</h3>${history}${taskLink}${remove}`;
+ const attachmentsSection=remarkSection('Вложения',files+upload);
+ const historySection=remarkSection('История',(item.history||[]).length?`<ol class="remark-feed">${item.history.map(record=>`<li>${esc(record.action)}${record.status_from||record.status_to?` · ${esc(record.status_from||'—')} → ${esc(record.status_to||'—')}`:''}${record.comment?`<br>${esc(record.comment)}`:''}<small>${esc(record.author_name)} · ${esc(formatDateTime(record.created_at))}</small></li>`).join('')}</ol>`:'<p class="small">История пуста.</p>');
+ const actions=[];
+ if(canWrite&&typeof openTaskForm==='function')actions.push(`<button type="button" class="secondary" data-task-from-remark="${item.id}">Создать задачу по замечанию</button>`);
+ if(item.capabilities?.delete)actions.push(`<button type="button" class="secondary danger" data-remark-delete="${item.id}">Удалить замечание</button>`);
+ const actionsSection=actions.length?remarkSection('Действия',remarkToolbar('Действия с замечанием',actions.join(''))):'';
+ return head+details+editor+statusForm+commentsSection+attachmentsSection+historySection+actionsSection;
 }
 async function openRemark(id){
  if(!$('#editor-dialog').open){formDirty=false;openEditor('manual');}

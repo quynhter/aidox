@@ -109,6 +109,11 @@ test('native bridge loads the registry once and passes data, rights and actions 
 test('card shows editable forms only for an authorized editor and delete only for admin',()=>{
  const {dom,w}=setup({role:'editor'});
  const editorCard=w.remarkCardHtml(detail);
+ assert.match(editorCard,/<section data-astryx-section data-variant="transparent" data-padding="2"/);
+ assert.match(editorCard,/<h3>Сведения<\/h3>/);
+ assert.match(editorCard,/data-astryx-toolbar data-label="Действия формы изменения"/);
+ assert.match(editorCard,/data-remark-status>Новое</);
+ assert.equal((editorCard.match(/class="pill/g)||[]).length,1,'Badge marks only the overdue exception');
  assert.match(editorCard,/id="remark-edit-form"/);
  assert.match(editorCard,/id="remark-status-form"/);
  assert.match(editorCard,/id="remark-comment-form"/);

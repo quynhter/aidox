@@ -7,13 +7,21 @@ function taskToday(){
  const now=new Date(),pad=value=>String(value).padStart(2,'0');
  return `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
 }
-function taskStatusPill(item){
- const tone=item.status==='Выполнена'?'is-done':item.status==='Отменена'?'is-cancelled':item.status==='На проверке'?'is-review':'is-open';
- return `<span class="pill task-status ${tone}">${esc(item.status)}</span>`;
+function taskStatusText(item){
+ return `<span class="status-text" data-task-status>${esc(item.status)}</span>`;
 }
-function taskPriorityPill(item){
- const tone={'Срочный':'urgent','Высокий':'high','Низкий':'low'}[item.priority]||'normal';
- return `<span class="pill task-priority ${tone}">${esc(item.priority)}</span>`;
+function taskPriorityText(item){
+ return `<span class="status-text" data-task-priority>${esc(item.priority)}</span>`;
+}
+function taskBadge(label){
+ return `<span class="pill remark-status is-open">${esc(label)}</span>`;
+}
+function taskSection(title,content,label=''){
+ return `<section data-astryx-section data-variant="transparent" data-padding="2"${label?` aria-label="${esc(label)}"`:''}>`
+  +(title?`<h3>${esc(title)}</h3>`:'')+content+'</section>';
+}
+function taskToolbar(label,content){
+ return `<div data-astryx-toolbar data-label="${esc(label)}">${content}</div>`;
 }
 function taskTargets(objectId){
  if(taskTargetsCache&&taskTargetsObject===objectId)return Promise.resolve(taskTargetsCache);
@@ -113,38 +121,37 @@ function exportTasks(){const extra=tasksOverdue?'&overdue=1':'';return action(()
 function taskField(label,content,wide=false){return `<div class="field ${wide?'wide':''}"><span>${esc(label)}</span><p>${content||'—'}</p></div>`;}
 function taskCardHtml(item,assignees,targets){
  const rights=item.capabilities||{},actions=rights.actions||[];
- const head=`<div class="remark-card-head"><h3>${esc(item.title)}</h3>${taskStatusPill(item)}${taskPriorityPill(item)}`
-  +(item.overdue?'<span class="pill remark-status is-open">Просрочено</span>':'')+'</div>'
-  +`<p class="small">${esc(item.object_name||'')}${item.project_label?' · '+esc(item.project_label):''}${item.target_label?' · '+esc(item.target_label):''}</p>`;
- const details=`<div class="grid">`
+ const place=[item.object_name,item.project_label,item.target_label].filter(Boolean).map(esc).join(' · ');
+ const head=taskSection('',`<header class="remark-card-head"><h3>${esc(item.title)}</h3>${taskStatusText(item)}${taskPriorityText(item)}`
+  +(item.overdue?taskBadge('Просрочено'):'')+'</header>'
+  +`<p class="small">${place||'Объект не указан'}</p>`,'Задача');
+ const details=taskSection('Сведения',`<div class="grid">`
   +`${taskField('Исполнитель',esc(item.assignee_name||'Не назначен'))}`
   +`${taskField('Автор',esc(item.creator_name||'—'))}`
   +`${taskField('Срок',esc(item.due_date?displayTableDate(item.due_date):'—'))}`
   +`${taskField('Приоритет',esc(item.priority))}`
   +`${taskField('Состояние',esc(item.status))}`
-  +`${taskField('Описание',esc(item.description||'—'),true)}`+'</div>';
- const transition=actions.length?`<div class="task-transitions"><label class="field wide"><span>Пояснение к переходу (обязательно для возврата)</span>`
-  +'<input id="task-transition-reason" maxlength="2000"></label><div class="toolbar">'
-  +actions.map(action=>`<button type="button" class="${action.key==='cancel'?'secondary danger':'secondary'}" data-task-transition="${action.key}" data-task-id="${item.id}">${esc(action.label)}</button>`).join('')
-  +'</div></div>':'';
- const editor=rights.edit?`<form id="task-edit-form" data-id="${item.id}" data-version="${item.version}"><h3>Изменить задачу</h3><div class="grid">`
+  +`${taskField('Описание',esc(item.description||'—'),true)}`+'</div>');
+ const transition=actions.length?taskSection('Переходы',`<label class="field wide"><span>Пояснение к переходу (обязательно для возврата)</span>`
+  +'<input id="task-transition-reason" maxlength="2000"></label>'
+  +taskToolbar('Действия перехода',actions.map(action=>`<button type="button" class="${action.key==='cancel'?'secondary danger':'secondary'}" data-task-transition="${action.key}" data-task-id="${item.id}">${esc(action.label)}</button>`).join(''))):'';
+ const editor=rights.edit?taskSection('Изменить задачу',`<form id="task-edit-form" data-id="${item.id}" data-version="${item.version}"><div class="grid">`
   +`<label class="field wide"><span>Название *</span><input name="title" maxlength="240" value="${esc(item.title)}" required></label>`
   +`<label class="field wide"><span>Описание</span><textarea name="description" maxlength="10000">${esc(item.description||'')}</textarea></label>`
   +`<label class="field"><span>Исполнитель</span><select name="assignee_user_id">${taskAssigneeOptions(assignees,item.assignee_user_id,item.assignee_name)}</select></label>`
   +`<label class="field"><span>Срок</span><input type="date" name="due_date" value="${esc(item.due_date||'')}"></label>`
   +`<label class="field"><span>Приоритет</span><select name="priority">${['Низкий','Обычный','Высокий','Срочный'].map(value=>option(value,value,item.priority)).join('')}</select></label>`
   +`<label class="field wide"><span>Связанная запись</span><select name="target">${taskTargetOptions(targets,taskTargetValue(item))}</select></label></div>`
-  +'<div class="inline-form-actions"><button type="submit">Сохранить изменения</button></div></form>':'';
+  +taskToolbar('Действия формы изменения','<button type="submit">Сохранить изменения</button>')+'</form>'):'';
  const comments=(item.comments||[]).length?`<ul class="remark-feed">${item.comments.map(comment=>`<li>${esc(comment.text)}<small>${esc(comment.author_name)} · ${esc(formatDateTime(comment.created_at))}</small></li>`).join('')}</ul>`:'<p class="small">Комментариев пока нет.</p>';
  const commentForm=rights.comment?`<form id="task-comment-form" data-id="${item.id}"><label class="field wide"><span>Новый комментарий</span><textarea name="text" maxlength="5000" required></textarea></label>`
-  +'<div class="inline-form-actions"><button type="submit">Добавить комментарий</button></div></form>':'';
- const history=(item.history||[]).length?`<ol class="remark-feed">${item.history.map(record=>`<li>${esc(record.event)}`
+  +taskToolbar('Действия добавления комментария','<button type="submit">Добавить комментарий</button>')+'</form>':'';
+ const commentsSection=taskSection('Комментарии',comments+commentForm);
+ const historySection=taskSection('История',(item.history||[]).length?`<ol class="remark-feed">${item.history.map(record=>`<li>${esc(record.event)}`
   +(record.before_value||record.after_value?` · ${esc(record.before_value||'—')} → ${esc(record.after_value||'—')}`:'')
   +(record.reason?`<br>${esc(record.reason)}`:'')
-  +`<small>${esc(record.actor_name)} · ${esc(formatDateTime(record.created_at))}</small></li>`).join('')}</ol>`:'<p class="small">История пуста.</p>';
- return head+details+transition+editor
-  +`<h3>Комментарии</h3>${comments}${commentForm}`
-  +`<h3>История</h3>${history}`;
+  +`<small>${esc(record.actor_name)} · ${esc(formatDateTime(record.created_at))}</small></li>`).join('')}</ol>`:'<p class="small">История пуста.</p>');
+ return head+details+transition+editor+commentsSection+historySection;
 }
 async function openTask(id){
  if(!$('#editor-dialog').open){formDirty=false;openEditor('manual');}
