@@ -53,8 +53,9 @@ function remarksPage(){
   +`<div><strong>${counters.open}</strong><span>Открыто</span></div>`
   +`<div><strong>${counters.overdue}</strong><span>Просрочено</span></div>`
   +`<div><strong>${counters.closed}</strong><span>Закрыто</span></div></div>`;
- html+=card('Реестр замечаний',remarksTableHtml(remarksData)
-  +'<p class="hint">Счётчики относятся ко всем замечаниям выборки; поиск и «Фильтр» сужают только список. Просрочка считается по сроку устранения и закрывающему статусу.</p>','clipboard');
+ html+=`<section data-astryx-section><div class="card-title">${icon('clipboard')}<h3>Реестр замечаний</h3></div>`
+  +remarksTableHtml(remarksData)
+  +'<p class="hint">Счётчики относятся ко всем замечаниям выборки; поиск и «Фильтр» сужают только список. Просрочка считается по сроку устранения и закрывающему статусу.</p></section>';
  return html;
 }
 async function loadRemarks(){

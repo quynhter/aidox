@@ -87,8 +87,9 @@ function tasksPage(){
   +`<div><strong>${counters.overdue??0}</strong><span>Просрочены</span></div>`
   +`<div><strong>${counters.review??0}</strong><span>На проверке</span></div>`
   +`<div><strong>${counters.done??0}</strong><span>Выполнены</span></div></div>`;
- html+=card('Реестр задач',tasksTableHtml(tasksData)
-  +'<p class="hint">Счётчики относятся к выбранному набору; поиск и «Фильтр» сужают только список. Просрочка считается по сроку и незавершённому состоянию.</p>','check');
+ html+=`<section data-astryx-section><div class="card-title">${icon('check')}<h3>Реестр задач</h3></div>`
+  +tasksTableHtml(tasksData)
+  +'<p class="hint">Счётчики относятся к выбранному набору; поиск и «Фильтр» сужают только список. Просрочка считается по сроку и незавершённому состоянию.</p></section>';
  return html;
 }
 async function loadTasks(){

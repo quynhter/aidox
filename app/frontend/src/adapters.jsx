@@ -1,5 +1,5 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {Banner,ClickableCard,Collapsible,DateInput,Dialog,EmptyState,List,ListItem,ProgressBar,Skeleton} from '@astryxdesign/core';
+import {Banner,ClickableCard,Collapsible,DateInput,Dialog,EmptyState,List,ListItem,ProgressBar,Section,Skeleton} from '@astryxdesign/core';
 
 // These slots retain business DOM, listeners, validation and native FormData.
 export function NativeContent({nodes,version,className}){
@@ -8,7 +8,7 @@ export function NativeContent({nodes,version,className}){
  return <div className={className} data-native-content="" ref={ref}/>;
 }
 export function createAdapters({mount,primitive,isReactOwned,flush}){
- const dates=new WeakMap(),cards=new WeakSet(),banners=new WeakMap(),dialogs=new WeakMap(),progresses=new WeakMap(),lists=new WeakMap(),empties=new WeakMap();
+ const dates=new WeakMap(),cards=new WeakSet(),banners=new WeakMap(),dialogs=new WeakMap(),progresses=new WeakMap(),lists=new WeakMap(),empties=new WeakMap(),sections=new WeakMap();
  function fieldLabel(input){return input.getAttribute('aria-label')||input.labels?.[0]?.querySelector('span')?.textContent||input.labels?.[0]?.textContent||input.placeholder||'Дата';}
  function unnestLabel(input){const owner=input.closest('label.field');if(!owner)return;const field=document.createElement('div');for(const a of owner.attributes)if(a.name!=='for')field.setAttribute(a.name,a.value);field.append(...owner.childNodes);owner.replaceWith(field);}
  function NativeDate({input}){
@@ -50,6 +50,13 @@ export function createAdapters({mount,primitive,isReactOwned,flush}){
    mount(host,<ProgressBar label={source.getAttribute('aria-label')||'Прогресс'} value={value} max={max} hasValueLabel variant={value>=max?'success':'accent'}/>);
   }
  }
+ function enhanceSections(){
+  for(const source of document.querySelectorAll('section[data-astryx-section]')){
+   if(isReactOwned(source)||sections.has(source))continue;
+   const nodes=[...source.childNodes],host=document.createElement('div');host.className='section-island';source.before(host);source.remove();sections.set(source,host);
+   mount(host,<Section variant={source.dataset.variant||'section'}><NativeContent nodes={nodes}/></Section>);
+  }
+ }
  function enhanceLists(){
   for(const source of document.querySelectorAll('ul.notifications-list')){
    if(isReactOwned(source)||lists.has(source))continue;
@@ -80,5 +87,5 @@ export function createAdapters({mount,primitive,isReactOwned,flush}){
   if(!target)return;let host=target.previousElementSibling;if(!host?.classList.contains('loading-skeleton')){host=document.createElement('div');host.className='loading-skeleton';host.setAttribute('role','status');host.setAttribute('aria-label','Загрузка');target.before(host);}
   host.hidden=!active;target.setAttribute('aria-busy',String(active));if(active)mount(host,<><Skeleton width="45%" height={24}/><Skeleton width="75%" height={16}/><Skeleton width="100%" height={80}/></>);
  }
- return {enhance(){enhanceDisclosures();enhanceCards();enhanceFields();enhanceProgress();enhanceLists();enhanceEmptyStates();enhanceBanners();},openDialog,closeDialog,setLoading};
+ return {enhance(){enhanceDisclosures();enhanceCards();enhanceFields();enhanceProgress();enhanceSections();enhanceLists();enhanceEmptyStates();enhanceBanners();},openDialog,closeDialog,setLoading};
 }

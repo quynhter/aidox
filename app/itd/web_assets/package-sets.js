@@ -33,8 +33,9 @@ function packageSetsPanel(){
  if(!packageSetsData)return html+'<div class="card"><p class="small" role="status">Загрузка комплектов…</p></div>';
  const sets=packageSetsData.sets||[];
  html+=sets.length?`<div class="package-set-grid">${sets.map(packageSetCard).join('')}</div>`
-  :card('Начните с комплекта',`<p>Комплект объединяет требования раздела к исполнительной документации. Активный комплект используется в «Проверке».</p>`
-    +(canWrite?'<button type="button" data-package-set-new>Добавить комплект</button>':''),'list');
+  :`<section data-astryx-section><div class="card-title">${icon('list')}<h3>Начните с комплекта</h3></div>`
+    +`<p>Комплект объединяет требования раздела к исполнительной документации. Активный комплект используется в «Проверке».</p>`
+    +(canWrite?'<button type="button" data-package-set-new>Добавить комплект</button>':'')+'</section>';
  html+=`<p class="hint">Необязательные требования не уменьшают готовность, но видны в карточке и выгрузке. Проверка читает только активный комплект.</p>`;
  return html;
 }
