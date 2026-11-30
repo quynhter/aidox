@@ -388,6 +388,13 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
 .write-preview-field dt{font-weight:600;overflow-wrap:anywhere}
 .write-preview-field dd,#write-preview-content pre{overflow-wrap:anywhere;white-space:pre-wrap}
 .write-preview-value-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* Комплекты ИД: компактные счётчики под полосой готовности. */
+.package-set-counters{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted)}
+.package-set-counters>div{display:flex;align-items:baseline;gap:5px;min-width:0}
+.package-set-counters strong{font-size:16px;font-weight:600;color:var(--ink)}
+.package-set-card>.toolbar{margin:0}
+.package-set-card .astryx-progress-bar{width:100%}
+
 @media(max-width:600px){
  .write-preview-field-head{display:none}
  .write-preview-compare .write-preview-field{grid-template-columns:repeat(2,minmax(0,1fr))}

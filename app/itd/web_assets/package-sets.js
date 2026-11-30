@@ -7,37 +7,9 @@ const packageKindLabels={act:'Акт',attachment:'Документ из архи
 const packageStateLabels={complete:'Готово',in_work:'В работе',missing:'Нет документа',inactive:'Документ неактивен',binding_mismatch:'Связь не соответствует',not_applicable:'Не применяется'};
 const packageTargetFields={act:'act_id',attachment:'attachment_id',scheme:'scheme_id',xlsx:'release_id'};
 
-function packageStatePill(item){
- const tone={complete:'is-done',in_work:'is-review',missing:'is-open',inactive:'is-cancelled',binding_mismatch:'is-cancelled',not_applicable:'is-cancelled'}[item.state_value]||'is-open';
- return `<span class="pill task-status ${tone}">${esc(packageStateLabels[item.state_value]||item.state_value)}</span>`;
-}
-function packageSetCard(item){
- const stats=item.stats||{};
- const canWrite=currentUser&&currentUser.role!=='viewer';
- return `<section class="card package-set-card"><div class="split"><h3>${esc(item.name)}</h3>`
-  +(item.is_active?'<span class="pill package-active">Активный</span>':'')+'</div>'
-  +`<p class="small">${item.responsible?esc(item.responsible):'Ответственный не указан'}</p>`
-  +`<progress class="package-progress" max="100" value="${Number(stats.percent)||0}" aria-label="Готовность комплекта">${Number(stats.percent)||0}%</progress>`
-  +`<p class="small">Готово ${stats.complete||0} · в работе ${stats.in_work||0} · нет ${stats.missing||0} · не применяется ${stats.not_applicable||0}`
-  +(stats.optional_total?` · необязательных ${stats.optional_total}`:'')+'</p>'
-  +'<div class="toolbar"><button type="button" data-package-set-open="'+item.id+'">Открыть</button>'
-  +(!item.is_active&&canWrite?`<button type="button" class="secondary" data-package-set-activate="${item.id}">Сделать активным</button>`:'')
-  +(currentUser?.role==='admin'?`<button type="button" class="secondary danger" data-package-set-delete="${item.id}">Удалить</button>`:'')
-  +'</div></section>';
-}
 function packageSetsPanel(){
- const canWrite=currentUser&&currentUser.role!=='viewer';
- let html='<div class="toolbar">'
-  +(canWrite?`<button type="button" data-package-set-new>${icon('plus')}Добавить комплект</button>`:'')
-  +'<button type="button" class="secondary" data-package-csv>Недостающие в CSV</button></div>';
- if(!packageSetsData)return html+'<section data-astryx-section><div data-astryx-loading role="status"><span class="sr">Загрузка комплектов…</span></div></section>';
- const sets=packageSetsData.sets||[];
- html+=sets.length?`<div class="package-set-grid">${sets.map(packageSetCard).join('')}</div>`
-  :`<section data-astryx-section><div class="card-title">${icon('list')}<h3>Начните с комплекта</h3></div>`
-    +`<p>Комплект объединяет требования раздела к исполнительной документации. Активный комплект используется в «Проверке».</p>`
-    +(canWrite?'<button type="button" data-package-set-new>Добавить комплект</button>':'')+'</section>';
- html+=`<p class="hint">Необязательные требования не уменьшают готовность, но видны в карточке и выгрузке. Проверка читает только активный комплект.</p>`;
- return html;
+ if(!packageSetsData)return '<section data-astryx-section><div data-astryx-loading role="status"><span class="sr">Загрузка комплектов…</span></div></section>';
+ return '<div id="package-sets-app"></div>';
 }
 function packageSetsPage(){return title('Комплекты ИД','Наборы требований раздела, связи с документами и готовность к сдаче.')+packageSetsPanel();}
 async function loadPackageSets(){
@@ -48,8 +20,25 @@ async function refreshPackageSets(){
  try{await loadPackageSets();}catch(error){packageSetsData={sets:[]};throw error;}
  render();
 }
+// Список комплектов перенесён в React-остров (#package-sets-app, window.ITDDesign.renderPackageSets).
+// Нативный слой оставляет загрузку, карточку комплекта, требования, диалоги, права и серверные действия.
+function mountPackageSetsIsland(){
+ const host=$('#package-sets-app');
+ if(!host||!packageSetsData)return false;
+ if(typeof window.ITDDesign?.renderPackageSets!=='function'){host.textContent='Не удалось загрузить комплекты. Обновите страницу.';return false;}
+ const pid=projectId,workspace=currentUser?.workspace_id||'';
+ window.ITDDesign.renderPackageSets(host,{data:packageSetsData,role:currentUser?.role||'viewer',workspaceId:workspace,projectId:pid,
+  onOpen:id=>action(()=>openPackageSet(Number(id))),
+  onNew:()=>action(()=>openPackageSetForm()),
+  onExportMissing:id=>exportPackageMissing(id?Number(id):null),
+  onActivate:id=>action(()=>activatePackageSet(Number(id))),
+  onDelete:id=>action(()=>deletePackageSet(Number(id)))});
+ return true;
+}
 function mountPackageSets(){
- if(packagePanel!=='package-sets'||packageSetsData!==null||packageSetsBusy)return;
+ if(packagePanel!=='package-sets')return;
+ if(packageSetsData){mountPackageSetsIsland();return;}
+ if(packageSetsBusy)return;
  packageSetsBusy=true;
  const selected=projectId;
  loadPackageSets().catch(error=>{notice(error.message);packageSetsData={sets:[]};})
@@ -256,6 +245,9 @@ function exportPackageMissing(setId){
  return action(()=>downloadManual('/api/v1/package-set/csv?project_id='+projectId+suffix,'Недостающие документы.csv'));
 }
 document.addEventListener('click',event=>{
+ // Кнопки списка рисует React-остров; он же вызывает колбэки, поэтому делегирование
+ // остаётся только для нативной карточки комплекта, требований и диалогов.
+ if(event.target.closest('#package-sets-app'))return;
  const open=event.target.closest('[data-package-set-open]');
  if(open){event.preventDefault();action(()=>openPackageSet(Number(open.dataset.packageSetOpen)));return;}
  const create=event.target.closest('[data-package-set-new]');
