@@ -20,43 +20,12 @@ function remarkTargetOptions(){
  for(const file of pdata?.attachments||[])options.push(['attachment:'+file.id,`Вложение ${file.title||file.original_name}`]);
  return options.map(([value,label])=>option(value,label,'')).join('');
 }
-function remarkRowCells(item){
- return [
-  `<button type="button" class="cell-open" data-open-remark="${item.id}">${esc(item.number)}</button>`,
-  esc(item.remark_date?displayTableDate(item.remark_date):'—'),
-  esc([item.object_name,item.project_label].filter(Boolean).join(' · ')||'—'),
-  esc(item.target_label||'—'),
-  esc(item.description),
-  esc(item.responsible_name||'—'),
-  esc(item.due_date?displayTableDate(item.due_date):'—'),
-  item.overdue?'<span class="remark-overdue">Да</span>':'Нет',
-  `<span class="status-text">${esc(item.status)}</span>`,
-  `<button type="button" class="secondary" data-open-remark="${item.id}" aria-label="Открыть замечание ${esc(item.number)}">Открыть</button>`,
- ];
-}
-function remarksTableHtml(data){
- const headers=['Номер','Дата','Объект / раздел','Документ','Описание','Ответственный','Срок устранения','Просрочено','Статус','Действие'];
- return journalTable(headers,data.remarks.map(remarkRowCells));
-}
+// Реестр замечаний перенесён в React-остров (#remarks-app, window.ITDDesign.renderRemarks).
+// Нативный слой оставляет загрузку, карточку, права и серверные действия.
 function remarksPage(){
- const canWrite=currentUser&&currentUser.role!=='viewer';
  let html=title('Замечания','Единый реестр замечаний по объектам и документам.');
- if(remarksFilter.overdue)html+='<p class="filter-note" role="status">Показаны только просроченные замечания. <button type="button" class="ghost" data-remarks-filter-reset>Сбросить</button></p>';
- html+='<div class="toolbar">'
-  +(canWrite?`<button type="button" data-remark-new>${icon('plus')}Добавить замечание</button>`:'')
-  +'<button type="button" class="secondary" data-remark-export>Экспорт CSV</button></div>';
- if(!remarksData){
-  return html+'<section data-astryx-section><div data-astryx-loading role="status"><span class="sr">Загрузка реестра замечаний…</span></div></section>';
- }
- const counters=remarksData.counters||{total:0,open:0,overdue:0,closed:0};
- html+=`<div class="summary-grid remark-counters"><div><strong>${counters.total}</strong><span>Всего замечаний</span></div>`
-  +`<div><strong>${counters.open}</strong><span>Открыто</span></div>`
-  +`<div><strong>${counters.overdue}</strong><span>Просрочено</span></div>`
-  +`<div><strong>${counters.closed}</strong><span>Закрыто</span></div></div>`;
- html+=`<section data-astryx-section><div class="card-title">${icon('clipboard')}<h3>Реестр замечаний</h3></div>`
-  +remarksTableHtml(remarksData)
-  +'<p class="hint">Счётчики относятся ко всем замечаниям выборки; поиск и «Фильтр» сужают только список. Просрочка считается по сроку устранения и закрывающему статусу.</p></section>';
- return html;
+ if(!remarksData)return html+'<section data-astryx-section><div data-astryx-loading role="status"><span class="sr">Загрузка реестра замечаний…</span></div></section>';
+ return html+'<div id="remarks-app"></div>';
 }
 async function loadRemarks(){
  const params=new URLSearchParams({limit:'500'});
@@ -69,8 +38,27 @@ async function refreshRemarks(){
  catch(error){remarksData={remarks:[],counters:{total:0,open:0,overdue:0,closed:0},statuses:[]};throw error;}
  render();
 }
+function mountRemarksIsland(){
+ const host=$('#remarks-app');
+ if(!host||!remarksData)return false;
+ if(typeof window.ITDDesign?.renderRemarks!=='function'){host.textContent='Не удалось загрузить реестр замечаний. Обновите страницу.';return false;}
+ const pid=projectId,workspace=currentUser?.workspace_id||'';
+ window.ITDDesign.renderRemarks(host,{data:remarksData,role:currentUser?.role||'viewer',workspaceId:workspace,projectId:pid,filterOverdue:!!remarksFilter.overdue,
+  onOpen:id=>action(()=>openRemark(Number(id))),
+  onNew:()=>openRemarkForm(),
+  onExport:()=>exportRemarks(),
+  onResetFilter:resetRemarksFilter});
+ return true;
+}
+function resetRemarksFilter(){
+ if(!remarksFilter.overdue)return;
+ remarksFilter={overdue:false};remarksData=null;
+ action(async()=>{await loadRemarks();render();});
+}
 function mountRemarks(){
- if(workspaceView!=='remarks'||remarksData!==null||remarksBusy)return;
+ if(workspaceView!=='remarks')return;
+ if(remarksData){mountRemarksIsland();return;}
+ if(remarksBusy)return;
  remarksBusy=true;
  const view=workspaceView;
  loadRemarks().catch(error=>{notice(error.message);remarksData={remarks:[],counters:{total:0,open:0,overdue:0,closed:0},statuses:[]};})
@@ -229,16 +217,10 @@ function submitRemarkForm(form){
  if(form.id==='remark-comment-form')return action(()=>addRemarkComment(form));
 }
 document.addEventListener('click',event=>{
- const open=event.target.closest('[data-open-remark]');
- if(open){event.preventDefault();action(()=>openRemark(Number(open.dataset.openRemark)));return;}
- const create=event.target.closest('[data-remark-new]');
- if(create){event.preventDefault();openRemarkForm();return;}
+ // Кнопки реестра рисует React-остров; он же вызывает колбэки, поэтому делегирование
+ // остаётся только для нативных карточки и вложений.
  const remove=event.target.closest('[data-remark-delete]');
  if(remove){event.preventDefault();action(()=>deleteRemark(Number(remove.dataset.remarkDelete)));return;}
- const reset=event.target.closest('[data-remarks-filter-reset]');
- if(reset){event.preventDefault();remarksFilter={overdue:false};remarksData=null;action(async()=>{await loadRemarks();render();});return;}
- const exportButton=event.target.closest('[data-remark-export]');
- if(exportButton){event.preventDefault();exportRemarks();return;}
  const fileButton=event.target.closest('[data-remark-file]');
  if(fileButton){event.preventDefault();action(()=>downloadManual('/api/v1/remark-file?attachment_id='+fileButton.dataset.remarkFile,fileButton.dataset.fileName||'Вложение'));return;}
 });
