@@ -51,46 +51,12 @@ function taskAssigneeOptions(assignees,selected,fallback){
  const missing=selected&&!known?option(selected,fallback||('Пользователь '+selected),selected):'';
  return `<option value="">Не назначен</option>${missing}${items}`;
 }
-function taskRowCells(item){
- return [
-  `<button type="button" class="cell-open" data-open-task="${item.id}">${esc(item.title)}</button>`,
-  esc([item.object_name,item.project_label].filter(Boolean).join(' · ')||'—'),
-  esc(item.assignee_name||'Не назначен'),
-  esc(item.due_date?displayTableDate(item.due_date):'—'),
-  `<span class="status-text">${esc(item.priority)}</span>`,
-  `<span class="status-text">${esc(item.status)}</span>`,
-  item.overdue?'<span class="remark-overdue">Да</span>':'Нет',
-  `<button type="button" class="secondary" data-open-task="${item.id}" aria-label="Открыть задачу ${esc(item.title)}">Открыть</button>`,
- ];
-}
-function tasksTableHtml(data){
- const headers=['Задача','Объект / раздел','Исполнитель','Срок','Приоритет','Состояние','Просрочено','Действие'];
- return journalTable(headers,data.tasks.map(taskRowCells));
-}
-function taskScopeButtons(){
- const items=[['all','Все'],['mine','Мои'],['created','Поставленные мной']];
- return items.map(([value,label])=>`<button type="button" class="${tasksScope===value?'':'secondary'}" data-task-scope="${value}" aria-pressed="${tasksScope===value}">${label}</button>`).join('');
-}
 function tasksPage(){
- const canWrite=currentUser&&currentUser.role!=='viewer';
  let html=title('Задачи','Поручения по объектам: исполнитель, срок, приоритет и связь с документом или замечанием.');
- html+=`<div class="toolbar task-scope-toolbar">${taskScopeButtons()}`
-  +`<button type="button" class="${tasksOverdue?'':'secondary'}" data-task-overdue aria-pressed="${tasksOverdue}">Просроченные</button>`
-  +(canWrite?`<button type="button" data-task-new>${icon('plus')}Добавить задачу</button>`:'')
-  +'<button type="button" class="secondary" data-task-export>Экспорт CSV</button></div>';
- if(tasksOverdue)html+='<p class="filter-note" role="status">Показаны только просроченные задачи. <button type="button" class="ghost" data-task-filter-reset>Сбросить</button></p>';
  if(!tasksData){
   return html+'<section data-astryx-section><div data-astryx-loading role="status"><span class="sr">Загрузка задач…</span></div></section>';
  }
- const counters=tasksData.counters||{};
- html+=`<div class="summary-grid remark-counters"><div><strong>${counters.active??0}</strong><span>Активные</span></div>`
-  +`<div><strong>${counters.overdue??0}</strong><span>Просрочены</span></div>`
-  +`<div><strong>${counters.review??0}</strong><span>На проверке</span></div>`
-  +`<div><strong>${counters.done??0}</strong><span>Выполнены</span></div></div>`;
- html+=`<section data-astryx-section><div class="card-title">${icon('check')}<h3>Реестр задач</h3></div>`
-  +tasksTableHtml(tasksData)
-  +'<p class="hint">Счётчики относятся к выбранному набору; поиск и «Фильтр» сужают только список. Просрочка считается по сроку и незавершённому состоянию.</p></section>';
- return html;
+ return html+'<div id="tasks-app"></div>';
 }
 async function loadTasks(){
  const params=new URLSearchParams({limit:'100',scope:tasksScope});
@@ -102,8 +68,31 @@ async function refreshTasks(){
  try{await loadTasks();}catch(error){tasksData={tasks:[],counters:{active:0,overdue:0,review:0,done:0}};throw error;}
  render();
 }
+// Реестр задач перенесён в React-остров (#tasks-app, window.ITDDesign.renderTasks).
+// Нативный слой оставляет загрузку, карточку, переходы, права и серверные действия.
+function mountTasksIsland(){
+ const host=$('#tasks-app');
+ if(!host||!tasksData)return false;
+ if(typeof window.ITDDesign?.renderTasks!=='function'){host.textContent='Не удалось загрузить реестр задач. Обновите страницу.';return false;}
+ const pid=projectId,workspace=currentUser?.workspace_id||'';
+ window.ITDDesign.renderTasks(host,{data:tasksData,role:currentUser?.role||'viewer',workspaceId:workspace,projectId:pid,scope:tasksScope,filterOverdue:!!tasksOverdue,
+  onOpen:id=>action(()=>openTask(Number(id))),
+  onNew:()=>action(()=>openTaskForm()),
+  onExport:()=>exportTasks(),
+  onScope:value=>action(()=>switchTaskScope(value)),
+  onOverdue:()=>action(()=>switchTaskOverdue()),
+  onResetFilter:resetTasksFilter});
+ return true;
+}
+function resetTasksFilter(){
+ if(!tasksOverdue)return;
+ tasksOverdue=false;tasksData=null;
+ action(async()=>{await loadTasks();render();});
+}
 function mountTasks(){
- if(workspaceView!=='tasks'||tasksData!==null||tasksBusy)return;
+ if(workspaceView!=='tasks')return;
+ if(tasksData){mountTasksIsland();return;}
+ if(tasksBusy)return;
  tasksBusy=true;
  const view=workspaceView;
  loadTasks().catch(error=>{notice(error.message);tasksData={tasks:[],counters:{active:0,overdue:0,review:0,done:0}};})
@@ -254,18 +243,8 @@ function submitTaskForm(form){
  if(form.id==='task-comment-form')return action(()=>addTaskComment(form));
 }
 document.addEventListener('click',event=>{
- const open=event.target.closest('[data-open-task]');
- if(open){event.preventDefault();action(()=>openTask(Number(open.dataset.openTask)));return;}
- const create=event.target.closest('[data-task-new]');
- if(create){event.preventDefault();action(()=>openTaskForm());return;}
- const scope=event.target.closest('[data-task-scope]');
- if(scope){event.preventDefault();action(()=>switchTaskScope(scope.dataset.taskScope));return;}
- const overdue=event.target.closest('[data-task-overdue]');
- if(overdue){event.preventDefault();action(()=>switchTaskOverdue());return;}
- const reset=event.target.closest('[data-task-filter-reset]');
- if(reset){event.preventDefault();tasksOverdue=false;tasksData=null;action(async()=>{await loadTasks();render();});return;}
- const exportButton=event.target.closest('[data-task-export]');
- if(exportButton){event.preventDefault();exportTasks();return;}
+ // Кнопки реестра рисует React-остров; он же вызывает колбэки, поэтому делегирование
+ // остаётся только для нативной карточки и перехода из замечания.
  const transition=event.target.closest('[data-task-transition]');
  if(transition){event.preventDefault();action(()=>changeTaskStatus(Number(transition.dataset.taskId),transition.dataset.taskTransition));return;}
  const fromRemark=event.target.closest('[data-task-from-remark]');
