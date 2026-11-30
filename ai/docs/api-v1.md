@@ -37,15 +37,31 @@ Host сверяется с адресом принявшего соединен�
 |---|---|---|---|
 | GET | `/api/account` | `/api/v1/account` | Н (свой профиль) |
 | GET | `/api/admin` | `/api/v1/admin` | А |
+| GET | `/api/assignees` | `/api/v1/assignees` | Р (только id, имя, роль) |
 | GET | `/api/bootstrap` | `/api/v1/bootstrap` | Н |
 | GET | `/api/configuration` | `/api/v1/configuration` | Р |
 | GET | `/api/context` | `/api/v1/context` | Н |
 | GET | `/api/download` | `/api/v1/download` | Р |
 | GET | `/api/knowledge` | `/api/v1/knowledge` | Н |
+| GET | `/api/notifications` | `/api/v1/notifications` | Н (свои) |
 | GET | `/api/original` | `/api/v1/original` | Р |
 | GET | `/api/package` | `/api/v1/package` | Р |
+| GET | `/api/package-set` | `/api/v1/package-set` | Н |
+| GET | `/api/package-set-targets` | `/api/v1/package-set-targets` | Н |
+| GET | `/api/package-set/csv` | `/api/v1/package-set/csv` | Н |
+| GET | `/api/overview` | `/api/v1/overview` | Н |
+| GET | `/api/package-sets` | `/api/v1/package-sets` | Н |
 | GET | `/api/project` | `/api/v1/project` | Н |
+| GET | `/api/remark` | `/api/v1/remark` | Н |
+| GET | `/api/remark-csv` | `/api/v1/remark-csv` | Н |
+| GET | `/api/remark-file` | `/api/v1/remark-file` | Н |
+| GET | `/api/remark-statuses` | `/api/v1/remark-statuses` | Н |
+| GET | `/api/remarks` | `/api/v1/remarks` | Н |
 | GET | `/api/status` | `/api/v1/status` | Н |
+| GET | `/api/task` | `/api/v1/task` | Н |
+| GET | `/api/task-csv` | `/api/v1/task-csv` | Н |
+| GET | `/api/task-targets` | `/api/v1/task-targets` | Н |
+| GET | `/api/tasks` | `/api/v1/tasks` | Н |
 | GET | `/api/workspace` | `/api/v1/workspace` | Н |
 | POST | `/api/account/profile` | `/api/v1/account/profile` | Н (свой профиль) |
 | POST | `/api/account/rotate` | `/api/v1/account/rotate` | Н (свой профиль) |
@@ -68,6 +84,7 @@ Host сверяется с адресом принявшего соединен�
 | POST | `/api/incoming-day` | `/api/v1/incoming-day` | Р |
 | POST | `/api/login` | `/api/v1/login` | Публичный вход |
 | POST | `/api/logout` | `/api/v1/logout` | Н (свой профиль) |
+| POST | `/api/notification-read` | `/api/v1/notification-read` | Н (свои) |
 | POST | `/api/ojr-title` | `/api/v1/ojr-title` | Р |
 | POST | `/api/quality` | `/api/v1/quality` | Р |
 | POST | `/api/registry/export` | `/api/v1/registry/export` | Р |
@@ -92,6 +109,91 @@ Host сверяется с адресом принявшего соединен�
 session-expired и завершение. Ожидание клиента не держит транзакцию или lock БД.
 Токен нужен в заголовке: EventSource без авторизационного заголовка не подходит,
 используйте потоковый fetch с AbortController. Это поток состояния, не LLM-чат.
+
+## Замечания и уведомления
+
+Запись выполняется действиями `POST /api/v1/action`: `remark-create`, `remark-update`,
+`remark-status`, `remark-comment`, `remark-file`, `remark-delete`, `remark-status-add`.
+Удаление и словарь статусов требуют администратора; наблюдателю запись запрещена.
+Правка и смена статуса передают ожидаемую `expected` (revision); устаревшая ревизия
+даёт 409 с кодом `conflict`. Замечание принадлежит объекту, а `project_id`, `act_id`,
+`target_release_id`, `attachment_id` и `delivery_id` проверяются на принадлежность;
+цель может быть только одна.
+
+`GET /api/v1/remarks` принимает `object_id`, `project_id`, `status`, `overdue=1`, `q`
+и `limit` (до 500) и возвращает `remarks`, `counters` и `statuses`. `GET /api/v1/remark`
+возвращает карточку с комментариями, вложениями, историей и `capabilities`.
+`GET /api/v1/remark-csv` выгружает те же колонки с `;`, BOM и защитой от формул;
+скачивание пишется в `<база>.audit.sqlite3`, без успешного аудита файл не выдаётся.
+`GET /api/v1/remark-file` отдаёт вложение только при совпадении SHA-256.
+
+Замечания сдачи хранятся в том же `remarks` с `delivery_id`; действия `remark-add`
+и `remark-resolve` работают с этим реестром. Таблица `delivery_remarks` перенесена
+миграцией 032 и удалена миграцией 033. Открытые замечания сдачи блокируют
+переход передачи к `corrected`/`accepted`; закрытие требует основание, дату не
+раньше события и финальный выпуск. В `workflow-context` замечания сдачи приходят
+из `remarks` с признаком `closing`.
+
+Уведомления создаются в транзакции записи и дедуплицируются по `(user_id, dedupe_key)`.
+`GET /api/v1/notifications` отдаёт только уведомления текущего пользователя;
+`POST /api/v1/notification-read` отмечает прочитанными свои записи (`ids` или все).
+Просмотр ничего не пишет; сроковые показатели считаются запросом в счётчиках.
+
+## Задачи
+
+Запись выполняется действиями `POST /api/v1/action`: `task-create`, `task-update`,
+`task-transition`, `task-comment`. Создавать и комментировать может редактор;
+изменять карточку — автор или администратор; переходы `start`/`submit` — исполнитель,
+`accept`/`return`/`cancel` — автор или администратор, `claim` — редактор при пустом
+исполнителе. Все изменения и переходы требуют `expected` (version) и при расхождении
+возвращают 409 `conflict`. Возврат на доработку требует причину.
+
+`GET /api/v1/tasks` принимает `scope=mine|created`, `status`, `priority`, `object_id`,
+`project_id`, `q`, `sort=due|updated|title|priority`, `page` и `limit` (до 100) и
+возвращает `tasks`, `counters` (active, overdue, review, done), `total`, `statuses`
+и `priorities`. `GET /api/v1/task` возвращает карточку с комментариями, историей,
+связанной записью и `capabilities` (доступные переходы). `GET /api/v1/task-targets`
+отдаёт документы, выпуски, вложения и замечания объекта для выбора связи.
+`GET /api/v1/task-csv` выгружает те же колонки с `;`, BOM и защитой от формул;
+скачивание пишется в `<база>.audit.sqlite3`, без успешного аудита файл не выдаётся.
+
+Связь задачи с актом, выпуском, вложением или замечанием — не более одной. При
+удалении или очистке цели триггер снимает связь, пишет в историю «Снята связь»
+и увеличивает version; прямой `DELETE` и общее удаление дают один и тот же результат.
+
+## Комплекты ИД
+
+`GET /api/v1/package-sets?project_id=` возвращает наборы раздела с процентом
+готовности и счётчиками; `GET /api/v1/package-set?id=` — карточку набора с
+требованиями, связями и статистикой. `GET /api/v1/package-set-targets?project_id=`
+отдаёт акты, вложения, схемы и выпуски раздела для выбора связи.
+`GET /api/v1/package-set/csv` выгружает недостающие позиции (`;`, BOM, защита от
+формул) и пишет `package-set-csv` в `<база>.audit.sqlite3`; без аудита файл не
+выдаётся. Все чтения доступны наблюдателю.
+
+Запись выполняется действиями `POST /api/v1/action`: `package-set-add`,
+`package-set-update`, `package-set-activate`, `package-set-delete`,
+`requirement-add`, `requirement-set`, `requirement-delete`,
+`requirement-link-add`, `requirement-link-remove`. Менять требования и связи
+может редактор; удалять набор — администратор. Набор без требований удаляется,
+набор с требованиями требует сначала удалить или перенести их.
+
+Одно требование имеет 0..N связей. Состояние считается по лучшей: окончательный
+акт/выпуск — `complete`, черновик или невыбранный выпуск — `in_work`, отсутствие
+связи — `missing`, неактивный документ — `inactive`, несоответствие формы/типа/
+раздела — `binding_mismatch`, основание неприменимости — `not_applicable`.
+Активный набор один на раздел; проверка (`project-check`) читает его и сообщает
+`requirements_not_configured`, `set_empty` или `requirement_missing`.
+
+## Сводка обзора
+
+`GET /api/v1/overview?object_id=` возвращает одним чтением показатели объекта:
+открытые и просроченные замечания, активные/просроченные задачи текущего
+пользователя, задачи на проверке и состояние комплектов (`total`, `not_ready`,
+`missing`). Счётчики используют те же правила, что списки и `tasks.summary`.
+Планового срока документа в модели нет, поэтому документные сроковые показатели
+не вычисляются; ограничение возвращается в `limitations`. Чтение ничего не пишет
+и доступно наблюдателю.
 
 ## Экспорт
 

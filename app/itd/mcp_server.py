@@ -11,7 +11,7 @@ from starlette.responses import JSONResponse
 
 from .accounts import Accounts
 from .assistant_files import MAX_BYTES
-from .services.context import Actor, ServiceContext, accounts_namespace
+from .services.context import Actor, ServiceContext, accounts_namespace, actor_name
 from .tools import available, invoke, versions
 
 
@@ -27,7 +27,8 @@ def create_app(ctx, accounts, *, host='127.0.0.1'):
         if len(parts) != 2 or parts[0].lower() != 'bearer':
             raise PermissionError('Bearer required')
         user = accounts.authenticate_token(parts[1])
-        return Actor(user_id=user['id'], role=user['role'], source='mcp', on_behalf_of=user['id'])
+        return Actor(user_id=user['id'], role=user['role'], source='mcp', on_behalf_of=user['id'],
+                     name=actor_name(user))
 
     async def list_tools(context, params):
         principal = await run_in_threadpool(actor, context.request)

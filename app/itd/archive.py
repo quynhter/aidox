@@ -16,6 +16,7 @@ LINKS = {
     "resource": ("resource_attachments", "resource_id"),
     "scheme": ("scheme_attachments", "scheme_id"),
     "act": ("act_attachments", "act_id"),
+    "remark": ("remark_attachments", "remark_id"),
 }
 
 

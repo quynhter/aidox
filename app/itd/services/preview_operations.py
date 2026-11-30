@@ -45,7 +45,7 @@ REMOVALS = {
     'incoming-control': 'workspace_entries', 'special-journals': 'special_journals',
     'supplies': 'supplies', 'installation-facts': 'work_facts', 'quality-reviews': 'quality_reviews',
     'documents': 'acts', 'package-requirements': 'package_requirements',
-    'deliveries': 'deliveries', 'delivery-remarks': 'delivery_remarks',
+    'deliveries': 'deliveries', 'delivery-remarks': 'remarks',
     'object-units': 'object_units', 'participant-periods': 'participant_periods',
     **{name: 'workspace_entries' for name in JOURNALS},
 }
@@ -86,10 +86,14 @@ def remove(c, pid, name, data, action):
         'SELECT 1 FROM project_attachments WHERE project_id=? AND attachment_id=?', (pid, data['id'])
     ).fetchone():
         raise ValueError('Файл не связан с выбранным разделом')
-    if table in ('quality_reviews', 'delivery_remarks'):
+    if table == 'quality_reviews':
         entry = row(c, table, data['id'])
-        parent, key = ('resources', 'resource_id') if table == 'quality_reviews' else ('deliveries', 'delivery_id')
-        same_project(c, parent, entry[key], pid)
+        same_project(c, 'resources', entry['resource_id'], pid)
+    if table == 'remarks':
+        entry = row(c, 'remarks', data['id'])
+        if entry['delivery_id'] is None:
+            raise ValueError('Замечание не относится к сдаче')
+        same_project(c, 'deliveries', entry['delivery_id'], pid)
     request = {'entity': table, 'id': data['id']}
     view = action('delete-preview', request)
     return action('delete-apply', {**request, 'token': view['token']})
@@ -213,8 +217,9 @@ def run_row(c, ctx, actor, pid, name, data, warnings):
         identity = data['id']
         before = same_project(c, 'package_requirements', identity, pid)
         changes = data['changes']
+        expected = {key: before[key] for key in changes if key in before}
         return action('requirement-set', {'id': identity, 'changes': changes,
-                                          'expected': {key: before[key] for key in changes}})
+                                          'expected': expected or None})
     if name == 'deliveries':
         identity = data.pop('id')
         revision = data.pop('revision')
@@ -223,7 +228,7 @@ def run_row(c, ctx, actor, pid, name, data, warnings):
         if op == 'add':
             return action('remark-add', {'delivery_id': data.pop('delivery_id'), 'data': data})
         identity = data.pop('id')
-        before = row(c, 'delivery_remarks', identity)
+        before = row(c, 'remarks', identity)
         return action('remark-resolve', {'id': identity, 'changes': data,
                                         'expected': {'status': before['status']}})
     project = row(c, 'projects', pid)

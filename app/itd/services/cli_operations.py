@@ -53,6 +53,40 @@ def dispatch(connection, args, ctx, actor):
         operation = {"fact-summary":workflow.fact_summary, "package-matrix":workflow.matrix,
                      "project-check":workflow.report, "workflow-context":workflow.workflow_context}[args.command]
         result = operation(connection, args.project_id)
+    elif args.command == 'remark-list':
+        from ..remarks import list_rows
+        result = list_rows(connection, {
+            'object_id': getattr(args, 'object_id', None),
+            'project_id': getattr(args, 'project_id', None),
+            'status': getattr(args, 'status', None),
+            'q': getattr(args, 'query', None),
+            'overdue': 1 if getattr(args, 'overdue', False) else 0,
+            'limit': getattr(args, 'limit', 200),
+        })
+    elif args.command == 'remark-show':
+        from ..remarks import detail
+        result = detail(connection, args.remark_id)
+    elif args.command == 'task-list':
+        from ..tasks import list_rows
+        result = list_rows(connection, {
+            'object_id': getattr(args, 'object_id', None),
+            'project_id': getattr(args, 'project_id', None),
+            'status': getattr(args, 'status', None),
+            'priority': getattr(args, 'priority', None),
+            'scope': getattr(args, 'scope', 'all') or 'all',
+            'q': getattr(args, 'query', None),
+            'sort': getattr(args, 'sort', 'due') or 'due',
+            'page': getattr(args, 'page', 1) or 1,
+            'limit': getattr(args, 'limit', 50) or 50,
+            'user_id': actor.user_id if type(actor.user_id) is int else None,
+        })
+    elif args.command == 'task-show':
+        from ..tasks import detail
+        result = detail(connection, args.task_id)
+    elif args.command == 'package-set-list':
+        from ..package_sets import detail, list_sets
+        result = (detail(connection, args.set_id) if getattr(args, 'set_id', None)
+                  else list_sets(connection, args.project_id))
     elif args.command == "spec-compare":
         from ..revision_compare import compare
         result = compare(connection, args.project_id, args.old_attachment_id, args.new_attachment_id,
@@ -231,7 +265,7 @@ def dispatch(connection, args, ctx, actor):
         where = ""
         parameters = ()
         if args.project_id is not None:
-            if args.entity not in ("resources", "schemes", "acts", "work_facts", "package_requirements", "deliveries"):
+            if args.entity not in ("resources", "schemes", "acts", "work_facts", "package_requirements", "deliveries", "remarks", "tasks", "package_sets"):
                 raise ValueError("--project-id применим только к таблицам с прямой принадлежностью разделу")
             where = " WHERE project_id = ?"
             parameters = (args.project_id,)

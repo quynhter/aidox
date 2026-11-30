@@ -166,91 +166,21 @@ def link_facts(c, act_id, fact_ids):
     return {'act_id':act_id, 'fact_ids':fact_ids}
 
 
-REQUIREMENT_FIELDS = ('title','work_scope','basis','kind','act_type','attachment_type','act_id','attachment_id','scheme_id','release_id','state','reason')
-
-
-def validate_requirement(c, project_id, d):
-    text_fields(d, ('title','work_scope','basis'))
-    kind = d['kind']
-    if kind not in ('act','attachment','scheme','xlsx') or d.get('state','required') not in ('required','not_applicable'):
-        raise ValueError('Неверный вид или состояние требования')
-    if d.get('state') == 'not_applicable':
-        d['reason'] = required_text(d.get('reason'), 'основание неприменимости')
-    allowed_target = {'act':'act_id','attachment':'attachment_id','scheme':'scheme_id','xlsx':'release_id'}[kind]
-    for field in ('act_id','attachment_id','scheme_id','release_id'):
-        if d.get(field) is not None and field != allowed_target:
-            raise ValueError('Вид требования не соответствует привязке')
-    if d.get('act_type') is not None:
-        if kind != 'act' or not c.execute('SELECT 1 FROM document_types WHERE code=?', (d['act_type'],)).fetchone():
-            raise ValueError('Неверная форма требования')
-    if d.get('attachment_type') is not None and (kind!='attachment' or d['attachment_type'] not in ('order','certificate','passport','rd','scheme','other')):
-        raise ValueError('Неверный тип приложения')
-    target = d.get(allowed_target)
-    if target is not None:
-        if kind=='attachment':
-            item = row(c, 'attachments', target)
-            if not c.execute('SELECT 1 FROM project_attachments WHERE project_id=? AND attachment_id=?', (project_id,target)).fetchone():
-                raise ValueError('Сначала свяжите приложение с разделом через file-link')
-            if d.get('attachment_type') and item['doc_type']!=d['attachment_type']:
-                raise ValueError('Тип приложения не соответствует требованию')
-        else:
-            item = same_project(c, {'act':'acts','scheme':'schemes','xlsx':'releases'}[kind], target, project_id)
-            if kind=='act' and d.get('act_type') and item['act_type']!=d['act_type']:
-                raise ValueError('Форма акта не соответствует требованию')
-            if kind=='xlsx' and item['kind']!='xlsx':
-                raise ValueError('Требуется выпуск XLSX')
-    return d
-
-
 def add_requirement(c, project_id, data):
-    row(c, 'projects', project_id)
-    d = payload(data, REQUIREMENT_FIELDS, ('title','work_scope','basis','kind'))
-    validate_requirement(c, project_id, d)
-    return insert(c, 'package_requirements', {'project_id':project_id, **d})
+    """Добавить требование в активный или явно выбранный комплект раздела."""
+    from . import package_sets
+    return package_sets.add_requirement_for_project(c, project_id, data)
 
 
 def set_requirement(c, requirement_id, data, expected):
-    before = row(c, 'package_requirements', requirement_id)
-    expect(before, expected)
-    d = payload(data, REQUIREMENT_FIELDS)
-    if not d:
-        raise ValueError('Изменения не заданы')
-    normalized = validate_requirement(c, before['project_id'], {**before, **d})
-    d = {k:normalized[k] for k in d}
-    c.execute('UPDATE package_requirements SET '+','.join(f'{k}=?' for k in d)+' WHERE id=?', (*d.values(), requirement_id))
-    return changed(c, 'package_requirements', requirement_id, before)
+    from . import package_sets
+    return package_sets.set_requirement(c, requirement_id, data, expected)
 
 
-def matrix(c, project_id):
-    row(c, 'projects', project_id)
-    result = []
-    for r in c.execute('SELECT * FROM package_requirements WHERE project_id=? ORDER BY id', (project_id,)):
-        d = dict(r); status = 'missing'; release = None
-        if r['state']=='not_applicable':
-            status = 'not_applicable'
-        elif r['kind']=='act' and r['act_id'] is not None:
-            act = row(c,'acts',r['act_id'])
-            release = c.execute('SELECT * FROM releases WHERE act_id=? AND selected=1', (act['id'],)).fetchone()
-            status = 'inactive' if not act['is_active'] else ('prepared' if release is None else release['mode'])
-        elif r['kind']=='attachment' and r['attachment_id'] is not None:
-            status = 'file_present'
-        elif r['kind']=='scheme' and r['scheme_id'] is not None:
-            status = 'registered'
-        elif r['kind']=='xlsx' and r['release_id'] is not None:
-            release = row(c,'releases',r['release_id'])
-            status = release['mode'] if release['selected'] else 'unselected'
-        d['availability'] = status
-        if release:
-            d['release_id'] = release['id']
-            delivery = c.execute('SELECT * FROM deliveries WHERE release_id=? ORDER BY id DESC LIMIT 1', (release['id'],)).fetchone()
-            d['latest_delivery'] = dict(delivery) if delivery else None
-        try:
-            validate_requirement(c, project_id, dict(r))
-        except ValueError as error:
-            d['availability'] = 'binding_mismatch'
-            d['binding_error'] = str(error)
-        result.append(d)
-    return {'project_id':project_id,'requirements':result,'scope':'Только явно согласованный перечень; наличие файла не подтверждает его пригодность', 'configured':bool(result)}
+def matrix(c, project_id, set_id=None):
+    """Состояние активного набора требований; без набора configured=False."""
+    from . import package_sets
+    return package_sets.matrix(c, project_id, set_id)
 
 
 def resource_fingerprint(resource):
@@ -345,13 +275,18 @@ def report(c, project_id):
         except ValueError as error:
             issue('act_context_error',act_id=act['id'],message=str(error))
     m = matrix(c,project_id)
-    if not m['configured']: issue('requirements_not_configured')
+    if m['set'] is None: issue('requirements_not_configured')
+    elif not m['requirements']: issue('set_empty')
     for req in m['requirements']:
-        if req['availability'] in ('missing','inactive','unselected','binding_mismatch'): issue('requirement_'+req['availability'],requirement_id=req['id'])
+        if not req.get('is_required',1): continue
+        if req.get('state_value') in ('missing','inactive','binding_mismatch'):
+            issue('requirement_'+req['state_value'],requirement_id=req['id'])
     pending = [r[0] for r in c.execute("SELECT id FROM specification_pending WHERE project_id=? AND status='pending'",(project_id,))]
     if pending: issue('specification_pending',pending_ids=pending)
     for delivery in c.execute('SELECT * FROM deliveries WHERE project_id=? ORDER BY id',(project_id,)):
-        for remark in c.execute("SELECT id FROM delivery_remarks WHERE delivery_id=? AND status='open'",(delivery['id'],)):
+        for remark in c.execute('''SELECT r.id FROM remarks r
+                JOIN remark_statuses s ON s.name=r.status
+                WHERE r.delivery_id=? AND s.closing=0''',(delivery['id'],)):
             issue('open_remark',delivery_id=delivery['id'],remark_id=remark['id'])
     return {'project_id':project_id,'findings':findings,'matrix':m,'limitations':[
         'Проверяются внесённые данные и явные связи. Отсутствие замечаний не подтверждает полноту или нормативное соответствие.',
@@ -398,9 +333,11 @@ def set_delivery(c,delivery_id,data,expected):
     if d['status'] not in transitions[before['status']]: raise ValueError('Недопустимый переход стадии сдачи')
     last = c.execute('SELECT event_date FROM delivery_events WHERE delivery_id=? ORDER BY revision DESC LIMIT 1',(delivery_id,)).fetchone()
     if d['event_date'] < last[0]: raise ValueError('Дата события раньше предыдущего события')
-    if d['status'] in ('corrected','accepted') and c.execute("SELECT 1 FROM delivery_remarks WHERE delivery_id=? AND status='open'",(delivery_id,)).fetchone():
+    if d['status'] in ('corrected','accepted') and c.execute(
+            '''SELECT 1 FROM remarks r JOIN remark_statuses s ON s.name=r.status
+               WHERE r.delivery_id=? AND s.closing=0''', (delivery_id,)).fetchone():
         raise ValueError('Сначала закройте каждое открытое замечание')
-    latest_resolution = c.execute('SELECT MAX(resolution_date) FROM delivery_remarks WHERE delivery_id=?', (delivery_id,)).fetchone()[0]
+    latest_resolution = c.execute('SELECT MAX(resolution_date) FROM remarks WHERE delivery_id=?', (delivery_id,)).fetchone()[0]
     if d['status'] in ('corrected','accepted') and latest_resolution and d['event_date'] < latest_resolution:
         raise ValueError('Дата события раньше устранения замечаний')
     release_id = d.get('release_id',before['release_id'])
@@ -413,29 +350,26 @@ def set_delivery(c,delivery_id,data,expected):
 
 
 def add_remark(c,delivery_id,data):
+    from . import remarks
     delivery = row(c,'deliveries',delivery_id)
     if delivery['status']!='remarks': raise ValueError('Сначала зарегистрируйте возврат с замечаниями через delivery-set')
     d = payload(data,('description','source'),('description','source')); text_fields(d,('description','source'))
-    return insert(c,'delivery_remarks',{'delivery_id':delivery_id,'release_id':delivery['release_id'],**d})
+    project = row(c,'projects',delivery['project_id'])
+    return remarks.create(c, {'object_id':project['object_id'],'project_id':delivery['project_id'],
+                              'delivery_id':delivery_id,'description':d['description']},
+                          source=d['source'], enforce=False)
 
 
 def resolve_remark(c,remark_id,data,expected):
-    before = row(c,'delivery_remarks',remark_id); expect(before,expected)
-    if before['status']!='open': raise ValueError('Замечание уже закрыто')
-    d = payload(data,('resolution','resolution_source','resolution_date','resolution_release_id'),('resolution','resolution_source','resolution_date','resolution_release_id'))
-    text_fields(d,('resolution','resolution_source'))
-    d['resolution_date'] = calendar_date(d['resolution_date'])
-    if not d['resolution_date']: raise ValueError('Нужна дата устранения')
-    delivery = row(c,'deliveries',before['delivery_id'])
-    release_for_delivery(c,d['resolution_release_id'],delivery['project_id'])
-    last_event = c.execute('SELECT MAX(event_date) FROM delivery_events WHERE delivery_id=?',(delivery['id'],)).fetchone()[0]
-    if d['resolution_date'] < last_event: raise ValueError('Устранение раньше получения замечаний')
-    c.execute("UPDATE delivery_remarks SET status='resolved',"+','.join(f'{k}=?' for k in d)+' WHERE id=?',(*d.values(),remark_id))
-    return changed(c,'delivery_remarks',remark_id,before)
+    from . import remarks
+    return remarks.resolve_delivery(c, remark_id, data, expected, enforce=False)
 
 
 def workflow_context(c,project_id):
     return {'facts':fact_summary(c,project_id),'matrix':matrix(c,project_id),
             'fact_records':[dict(r) for r in c.execute('SELECT * FROM work_facts WHERE project_id=? ORDER BY id',(project_id,))],
             'deliveries':[dict(r) for r in c.execute('SELECT * FROM deliveries WHERE project_id=? ORDER BY id',(project_id,))],
-            'remarks':[dict(r) for r in c.execute('SELECT r.* FROM delivery_remarks r JOIN deliveries d ON d.id=r.delivery_id WHERE d.project_id=? ORDER BY r.id',(project_id,))]}
+            'remarks':[dict(r) for r in c.execute('''SELECT r.*, s.closing FROM remarks r
+                JOIN deliveries d ON d.id=r.delivery_id
+                JOIN remark_statuses s ON s.name=r.status
+                WHERE d.project_id=? ORDER BY r.id''',(project_id,))]}

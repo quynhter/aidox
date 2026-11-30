@@ -17,7 +17,7 @@ from starlette.exceptions import HTTPException
 from .accounts import SessionExpired
 from .http_origin import request_origin
 from .paths import default_templates, itd_root, previous_itd_roots
-from .services.context import Actor, ServiceContext, WorkspaceActionInput, accounts_namespace
+from .services.context import Actor, ServiceContext, WorkspaceActionInput, accounts_namespace, actor_name
 from .services.operations import execute_web
 from .services.permissions import WEB_POSTS, WEB_READS, require
 from .services.queries import FileResult, query_web
@@ -32,7 +32,8 @@ ASSET_NAMES = {'index.html', 'design.js', 'design.css', 'design-LICENSE.txt', 'l
                'resources.js', 'ojr-ui.js', 'dialogs.js', 'app.js', 'knowledge.js',
                'knowledge-markdown.js', 'templates.js', 'manual.js', 'ui.js', 'style.css',
                'open-sans-regular.ttf', 'open-sans-semibold.ttf', 'open-sans-bold.ttf',
-               'open-sans-LICENSE.txt', 'write-previews.js'}
+               'open-sans-LICENSE.txt', 'write-previews.js', 'remarks.js', 'notifications.js', 'tasks.js',
+               'package-sets.js'}
 SECURITY_HEADERS = {
     'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
     'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
@@ -57,6 +58,7 @@ def error_response(request, message, status, code, **details):
 
 
 def failure(request, error):
+    from .errors import ConflictError, NotFoundError
     from .services.previews import PreviewConflict
     if isinstance(error, PreviewConflict):
         return error_response(request, str(error), 400, 'preview_conflict')
@@ -64,6 +66,10 @@ def failure(request, error):
         return error_response(request, str(error), 403,
                               'session_expired' if isinstance(error, SessionExpired) else 'forbidden',
                               session_expired=isinstance(error, SessionExpired))
+    if isinstance(error, ConflictError):
+        return error_response(request, str(error), 409, 'conflict')
+    if isinstance(error, NotFoundError):
+        return error_response(request, str(error), 404, 'not_found')
     if isinstance(error, (ValueError, KeyError, TypeError, sqlite3.Error, OSError, binascii.Error)):
         details = {key: getattr(error, key) for key in ('fields', 'journal_dates') if hasattr(error, key)}
         return error_response(request, str(error), 400, 'invalid_input', **details)
@@ -104,7 +110,7 @@ def dispatch(state, route, query, data, token, bearer=False):
             state.accounts.discard_session(token)
             return result
         user = authenticate(state, token, touch=route != '/api/status' and 'poll' not in query, bearer=bearer)
-        actor = Actor(user_id=user['id'], role=user['role'], source='web')
+        actor = Actor(user_id=user['id'], role=user['role'], source='web', name=actor_name(user))
         ctx = context(state, database)
         if route in ('/api/write-previews', '/api/write-previews/apply'):
             from .services import previews
@@ -125,6 +131,8 @@ def dispatch(state, route, query, data, token, bearer=False):
         if not write:
             if route == '/api/account':
                 return user
+            if route == '/api/assignees':
+                return account_operation(state.accounts, actor, 'assignees', {})
             if route in ('/api/account/tokens', '/api/admin/tokens'):
                 return account_operation(state.accounts, actor,
                                          'token-list-all' if route == '/api/admin/tokens' else 'token-list', {})

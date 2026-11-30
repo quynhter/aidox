@@ -16,7 +16,7 @@
 <a id="audit"></a>
 ## Итоги проверки
 
-- Основная БД: таблиц — **58**, колонок — **421**, компонентов внешних ключей — **114**; миграции 001–027.
+- Основная БД: таблиц — **69**, колонок — **516**, компонентов внешних ключей — **136**; миграции 001–033.
 - Форм / DOCX / JSON-определений — **4**, включая реестр и три журнала из `form_catalog.catalog()`.
 - [Архив поставки](../app/templates/itd-forms.zip) содержит штатных файлов — **5**, пользовательских форм по комплектам — И 1.13-07 (25), Приказ Минстроя №344_пр (5), СП 77.13330.2016 (5).
 - **109 эффективных определений**, включая каждую колонку вложенных таблиц: literal: 5, reference: 93, table: 11.
@@ -63,7 +63,7 @@ MCP: `app/itd/mcp_server.py` → единый реестр `app/itd/tools` → �
 | ОЖР, работы, ЖПК | workspace_entries → work_materials → work_facts; work_material_allocations → supplies | ЖПК выбирает work_type=cable; act_entry_sources → entries; act_facts → facts; journal_rows по mapping |
 | Специальные журналы | special_journals → организации / представители / акт | раздел 2 ОЖР; автоматические журналы — представления, не отдельные таблицы |
 | Основные документы | document_types → acts → состав и участники; document_versions | JSON defaults → overrides → bindings → resolve_fields → DOCX |
-| Выпуск, реестр, сдача | generated_documents → releases; final_reviews; package_requirements; deliveries → delivery_events / delivery_remarks | точный файл, хеш, выбранный выпуск, комплект, передача |
+| Выпуск, реестр, сдача | generated_documents → releases; final_reviews; package_requirements; deliveries → delivery_events; замечания сдачи → remarks.delivery_id | точный файл, хеш, выбранный выпуск, комплект, передача |
 | Подтверждение изменений | write_previews (отдельный файл), read_events (аудит предпросмотров и отказов), audit_events.preview_id (уникальная отметка применения) | пользователь, БД, раздел, исходное состояние, срок и SHA-256 предпросмотра |
 | Настройки и вход | отдельная БД accounts: users / sessions / api_tokens / settings / document_roots | выбор рабочей БД; правами управляет сервер, без FK на участников строительства |
 
@@ -111,7 +111,7 @@ flowchart LR
 <a id="table-act_attachments"></a>
 #### act_attachments — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/archive.py](../app/itd/archive.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/deletion.py](../app/itd/deletion.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/registry.py](../app/itd/registry.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/archive.py](../app/itd/archive.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -134,7 +134,7 @@ CREATE TABLE act_attachments (
 <a id="table-act_entry_sources"></a>
 #### act_entry_sources — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/ojr.py](../app/itd/ojr.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -157,7 +157,7 @@ CREATE TABLE act_entry_sources (
 <a id="table-act_execution_status"></a>
 #### act_execution_status — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -186,7 +186,7 @@ CREATE TABLE act_execution_status (
 <a id="table-act_facts"></a>
 #### act_facts — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/inventory.py](../app/itd/inventory.py), [app/itd/resource_card.py](../app/itd/resource_card.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/ojr.py](../app/itd/ojr.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/inventory.py](../app/itd/inventory.py), [app/itd/resource_card.py](../app/itd/resource_card.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -209,7 +209,7 @@ CREATE TABLE act_facts (
 <a id="table-act_journals"></a>
 #### act_journals — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/registry.py](../app/itd/registry.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/deletion.py](../app/itd/deletion.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/registry.py](../app/itd/registry.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -232,7 +232,7 @@ CREATE TABLE act_journals (
 <a id="table-act_materials"></a>
 #### act_materials — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/inventory.py](../app/itd/inventory.py), [app/itd/deletion.py](../app/itd/deletion.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/inventory.py](../app/itd/inventory.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -255,7 +255,7 @@ CREATE TABLE act_materials (
 <a id="table-act_organizations"></a>
 #### act_organizations — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/act_participants.py](../app/itd/act_participants.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/ojr.py](../app/itd/ojr.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/act_participants.py](../app/itd/act_participants.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -280,7 +280,7 @@ CREATE TABLE act_organizations (
 <a id="table-act_resources"></a>
 #### act_resources — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/revision_compare.py](../app/itd/revision_compare.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/ojr.py](../app/itd/ojr.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/revision_compare.py](../app/itd/revision_compare.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -362,7 +362,7 @@ END;
 <a id="table-act_signatories"></a>
 #### act_signatories — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/registry.py](../app/itd/registry.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/ojr.py](../app/itd/ojr.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/registry.py](../app/itd/registry.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -386,7 +386,7 @@ CREATE TABLE act_signatories (
 <a id="table-acts"></a>
 #### acts — Основные документы
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/managed.py](../app/itd/managed.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/titles.py](../app/itd/titles.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/document_preview.py](../app/itd/document_preview.py), [app/itd/form_catalog.py](../app/itd/form_catalog.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/inventory.py](../app/itd/inventory.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/act_participants.py](../app/itd/act_participants.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/custom_templates.py](../app/itd/custom_templates.py), [app/itd/journal_export.py](../app/itd/journal_export.py), [app/itd/document_representatives.py](../app/itd/document_representatives.py), [app/itd/services/template_bundle.py](../app/itd/services/template_bundle.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/managed.py](../app/itd/managed.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/titles.py](../app/itd/titles.py), [app/itd/document_preview.py](../app/itd/document_preview.py), [app/itd/form_catalog.py](../app/itd/form_catalog.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/inventory.py](../app/itd/inventory.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/act_participants.py](../app/itd/act_participants.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/custom_templates.py](../app/itd/custom_templates.py), [app/itd/journal_export.py](../app/itd/journal_export.py), [app/itd/document_representatives.py](../app/itd/document_representatives.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py), [app/itd/tasks.py](../app/itd/tasks.py), [app/itd/package_sets.py](../app/itd/package_sets.py), [app/itd/services/template_bundle.py](../app/itd/services/template_bundle.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -426,6 +426,17 @@ WHEN OLD.project_id != NEW.project_id
 BEGIN
     SELECT RAISE(ABORT, 'Act cannot change project');
 END;
+CREATE TRIGGER tasks_unlink_act_delete
+AFTER DELETE ON acts
+BEGIN
+ INSERT INTO task_history (task_id, created_at, actor_user_id, actor_name, event,
+                           before_value, after_value, reason)
+ SELECT id, strftime('%Y-%m-%dT%H:%M:%fZ','now'), NULL, 'Система', 'Снята связь',
+        'Документ', NULL, 'Связанный документ удалён'
+ FROM tasks WHERE act_id=OLD.id;
+ UPDATE tasks SET act_id=NULL, version=version+1, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ WHERE act_id=OLD.id;
+END;
 ```
 
 </details>
@@ -454,7 +465,7 @@ CREATE TABLE agent_state (
 <a id="table-attachments"></a>
 #### attachments — Архив исходных файлов
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/archive.py](../app/itd/archive.py), [app/itd/participants.py](../app/itd/participants.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/specification.py](../app/itd/specification.py), [app/itd/statement.py](../app/itd/statement.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/revision_compare.py](../app/itd/revision_compare.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/accounts.py](../app/itd/accounts.py), [app/itd/incoming.py](../app/itd/incoming.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/assistant_runtime.py](../app/itd/assistant_runtime.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/assistant_files.py](../app/itd/assistant_files.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/storage.py](../app/itd/storage.py), [app/itd/resource_import.py](../app/itd/resource_import.py), [app/itd/journal_export.py](../app/itd/journal_export.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/participants.py](../app/itd/participants.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/specification.py](../app/itd/specification.py), [app/itd/statement.py](../app/itd/statement.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/revision_compare.py](../app/itd/revision_compare.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/accounts.py](../app/itd/accounts.py), [app/itd/incoming.py](../app/itd/incoming.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/assistant_runtime.py](../app/itd/assistant_runtime.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/assistant_files.py](../app/itd/assistant_files.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/storage.py](../app/itd/storage.py), [app/itd/resource_import.py](../app/itd/resource_import.py), [app/itd/journal_export.py](../app/itd/journal_export.py), [app/itd/archive.py](../app/itd/archive.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py), [app/itd/tasks.py](../app/itd/tasks.py), [app/itd/package_sets.py](../app/itd/package_sets.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -487,6 +498,17 @@ CREATE TABLE attachments (
 , sheets_count INTEGER CHECK (sheets_count IS NULL OR sheets_count > 0), note TEXT, file_kind TEXT CHECK(file_kind IS NULL OR file_kind IN ('contract','quality')));
 -- sqlite_autoindex_attachments_2: реализует PK/UNIQUE из CREATE TABLE
 -- sqlite_autoindex_attachments_1: реализует PK/UNIQUE из CREATE TABLE
+CREATE TRIGGER tasks_unlink_attachment_delete
+AFTER DELETE ON attachments
+BEGIN
+ INSERT INTO task_history (task_id, created_at, actor_user_id, actor_name, event,
+                           before_value, after_value, reason)
+ SELECT id, strftime('%Y-%m-%dT%H:%M:%fZ','now'), NULL, 'Система', 'Снята связь',
+        'Вложение', NULL, 'Связанное вложение удалено'
+ FROM tasks WHERE attachment_id=OLD.id;
+ UPDATE tasks SET attachment_id=NULL, version=version+1, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ WHERE attachment_id=OLD.id;
+END;
 ```
 
 </details>
@@ -494,7 +516,7 @@ CREATE TABLE attachments (
 <a id="table-audit_events"></a>
 #### audit_events — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/services/previews.py](../app/itd/services/previews.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/changes.py](../app/itd/changes.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/services/previews.py](../app/itd/services/previews.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -564,7 +586,7 @@ CREATE TABLE bundled_document_templates (
 <a id="table-deliveries"></a>
 #### deliveries — Сдача
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -594,7 +616,7 @@ CREATE INDEX deliveries_project ON deliveries(project_id);
 <a id="table-delivery_events"></a>
 #### delivery_events — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/deletion.py](../app/itd/deletion.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -622,43 +644,6 @@ CREATE TABLE delivery_events (
  UNIQUE(delivery_id,revision)
 );
 -- sqlite_autoindex_delivery_events_1: реализует PK/UNIQUE из CREATE TABLE
-```
-
-</details>
-
-<a id="table-delivery_remarks"></a>
-#### delivery_remarks — Связующая / служебная сущность
-
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py).
-
-| Колонка | SQL-тип; ограничения | FK / прямые поля форм |
-|---|---|---|
-| `id` | INTEGER; PK #1 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `delivery_id` | INTEGER; NOT NULL | FK #2.0 → deliveries.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `release_id` | INTEGER; NOT NULL | FK #1.0 → releases.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `description` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `source` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `status` | TEXT; NOT NULL; DEFAULT 'open' | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `resolution` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `resolution_source` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `resolution_date` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `resolution_release_id` | INTEGER | FK #0.0 → releases.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-
-<details><summary>Точный DDL таблицы, индексов и триггеров</summary>
-
-```sql
-CREATE TABLE delivery_remarks (
- id INTEGER PRIMARY KEY,
- delivery_id INTEGER NOT NULL REFERENCES deliveries(id),
- release_id INTEGER NOT NULL REFERENCES releases(id),
- description TEXT NOT NULL,
- source TEXT NOT NULL,
- status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','resolved')),
- resolution TEXT,
- resolution_source TEXT,
- resolution_date TEXT,
- resolution_release_id INTEGER REFERENCES releases(id)
-);
 ```
 
 </details>
@@ -715,7 +700,7 @@ CREATE TABLE document_templates (
 <a id="table-document_types"></a>
 #### document_types — Зарегистрированные формы
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/managed.py](../app/itd/managed.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/titles.py](../app/itd/titles.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/document_preview.py](../app/itd/document_preview.py), [app/itd/form_catalog.py](../app/itd/form_catalog.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/custom_templates.py](../app/itd/custom_templates.py), [app/itd/document_representatives.py](../app/itd/document_representatives.py), [app/itd/services/template_bundle.py](../app/itd/services/template_bundle.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/managed.py](../app/itd/managed.py), [app/itd/titles.py](../app/itd/titles.py), [app/itd/document_preview.py](../app/itd/document_preview.py), [app/itd/form_catalog.py](../app/itd/form_catalog.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/custom_templates.py](../app/itd/custom_templates.py), [app/itd/document_representatives.py](../app/itd/document_representatives.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/tasks.py](../app/itd/tasks.py), [app/itd/package_sets.py](../app/itd/package_sets.py), [app/itd/services/template_bundle.py](../app/itd/services/template_bundle.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -743,7 +728,7 @@ CREATE TABLE document_types (
 <a id="table-document_versions"></a>
 #### document_versions — Карточки версий документов
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/act_participants.py](../app/itd/act_participants.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/releases.py](../app/itd/releases.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/act_participants.py](../app/itd/act_participants.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -873,7 +858,7 @@ CREATE TABLE final_reviews (
 <a id="table-generated_documents"></a>
 #### generated_documents — История генерации DOCX
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/storage.py](../app/itd/storage.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/storage.py](../app/itd/storage.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -903,10 +888,51 @@ CREATE TABLE generated_documents (
 
 </details>
 
+<a id="table-notifications"></a>
+#### notifications — Связующая / служебная сущность
+
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/web.py](../app/itd/web.py), [app/itd/notifications.py](../app/itd/notifications.py), [app/itd/http_api.py](../app/itd/http_api.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py), [app/itd/tasks.py](../app/itd/tasks.py).
+
+| Колонка | SQL-тип; ограничения | FK / прямые поля форм |
+|---|---|---|
+| `id` | INTEGER; PK #1 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `user_id` | INTEGER; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `object_id` | INTEGER | FK #1.0 → objects.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `project_id` | INTEGER | FK #0.0 → projects.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `kind` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `text` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `link` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `dedupe_key` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `is_read` | INTEGER; NOT NULL; DEFAULT 0 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `created_at` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+
+<details><summary>Точный DDL таблицы, индексов и триггеров</summary>
+
+```sql
+CREATE TABLE notifications (
+ id INTEGER PRIMARY KEY,
+ user_id INTEGER NOT NULL,
+ object_id INTEGER REFERENCES objects(id),
+ project_id INTEGER REFERENCES projects(id),
+ kind TEXT NOT NULL,
+ text TEXT NOT NULL,
+ link TEXT,
+ dedupe_key TEXT NOT NULL,
+ is_read INTEGER NOT NULL DEFAULT 0 CHECK(is_read IN (0,1)),
+ created_at TEXT NOT NULL,
+ UNIQUE(user_id, dedupe_key)
+);
+-- sqlite_autoindex_notifications_1: реализует PK/UNIQUE из CREATE TABLE
+CREATE INDEX notifications_link ON notifications(link);
+CREATE INDEX notifications_user ON notifications(user_id, is_read, id);
+```
+
+</details>
+
 <a id="table-object_attachments"></a>
 #### object_attachments — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/archive.py](../app/itd/archive.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/deletion.py](../app/itd/deletion.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/registry.py](../app/itd/registry.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/archive.py](../app/itd/archive.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -929,7 +955,7 @@ CREATE TABLE object_attachments (
 <a id="table-object_participants"></a>
 #### object_participants — Роли участников объекта
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/participants.py](../app/itd/participants.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/document_representatives.py](../app/itd/document_representatives.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/participants.py](../app/itd/participants.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/document_representatives.py](../app/itd/document_representatives.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -956,7 +982,7 @@ CREATE TABLE object_participants (
 <a id="table-object_units"></a>
 #### object_units — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/changes.py](../app/itd/changes.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -980,7 +1006,7 @@ CREATE TABLE object_units (
 <a id="table-objects"></a>
 #### objects — Объекты
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/db.py](../app/itd/db.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/fields.py](../app/itd/fields.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/layout.py](../app/itd/layout.py), [app/itd/statement.py](../app/itd/statement.py), [app/itd/titles.py](../app/itd/titles.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/form_defaults.py](../app/itd/form_defaults.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/custom_templates.py](../app/itd/custom_templates.py), [app/itd/journal_export.py](../app/itd/journal_export.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/db.py](../app/itd/db.py), [app/itd/fields.py](../app/itd/fields.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/layout.py](../app/itd/layout.py), [app/itd/statement.py](../app/itd/statement.py), [app/itd/titles.py](../app/itd/titles.py), [app/itd/form_defaults.py](../app/itd/form_defaults.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/custom_templates.py](../app/itd/custom_templates.py), [app/itd/journal_export.py](../app/itd/journal_export.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py), [app/itd/tasks.py](../app/itd/tasks.py), [app/itd/summary.py](../app/itd/summary.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1018,7 +1044,7 @@ CREATE TABLE objects (
 <a id="table-organization_assignments"></a>
 #### organization_assignments — Назначения организаций для документов
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/participants.py](../app/itd/participants.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/participants.py](../app/itd/participants.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1048,7 +1074,7 @@ CREATE UNIQUE INDEX org_role_project ON organization_assignments(project_id, rol
 <a id="table-organizations"></a>
 #### organizations — Участники: организации
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/fields.py](../app/itd/fields.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/participants.py](../app/itd/participants.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/titles.py](../app/itd/titles.py), [app/itd/document_preview.py](../app/itd/document_preview.py), [app/itd/form_defaults.py](../app/itd/form_defaults.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/act_participants.py](../app/itd/act_participants.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/template_objects.py](../app/itd/template_objects.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/journal_export.py](../app/itd/journal_export.py), [app/itd/document_representatives.py](../app/itd/document_representatives.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/fields.py](../app/itd/fields.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/participants.py](../app/itd/participants.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/titles.py](../app/itd/titles.py), [app/itd/document_preview.py](../app/itd/document_preview.py), [app/itd/form_defaults.py](../app/itd/form_defaults.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/act_participants.py](../app/itd/act_participants.py), [app/itd/template_objects.py](../app/itd/template_objects.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/journal_export.py](../app/itd/journal_export.py), [app/itd/document_representatives.py](../app/itd/document_representatives.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1080,49 +1106,118 @@ CREATE TABLE organizations (
 
 </details>
 
-<a id="table-package_requirements"></a>
-#### package_requirements — Состав комплекта
+<a id="table-package_requirement_links"></a>
+#### package_requirement_links — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/deletion.py](../app/itd/deletion.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/manual.py](../app/itd/manual.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/package_sets.py](../app/itd/package_sets.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
 | `id` | INTEGER; PK #1 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `project_id` | INTEGER; NOT NULL | FK #5.0 → projects.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `title` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `work_scope` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `basis` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `requirement_id` | INTEGER; NOT NULL | FK #4.0 → package_requirements.id; DELETE CASCADE, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
 | `kind` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `act_type` | TEXT | FK #4.0 → document_types.code; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `attachment_type` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `act_id` | INTEGER | FK #3.0 → acts.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `attachment_id` | INTEGER | FK #2.0 → attachments.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `scheme_id` | INTEGER | FK #1.0 → schemes.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `release_id` | INTEGER | FK #0.0 → releases.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `state` | TEXT; NOT NULL; DEFAULT 'required' | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
-| `reason` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `act_id` | INTEGER | FK #3.0 → acts.id; DELETE CASCADE, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `attachment_id` | INTEGER | FK #2.0 → attachments.id; DELETE CASCADE, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `scheme_id` | INTEGER | FK #1.0 → schemes.id; DELETE CASCADE, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `release_id` | INTEGER | FK #0.0 → releases.id; DELETE CASCADE, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
 
 <details><summary>Точный DDL таблицы, индексов и триггеров</summary>
 
 ```sql
-CREATE TABLE package_requirements (
+CREATE TABLE package_requirement_links (
  id INTEGER PRIMARY KEY,
- project_id INTEGER NOT NULL REFERENCES projects(id),
+ requirement_id INTEGER NOT NULL REFERENCES "package_requirements"(id) ON DELETE CASCADE,
+ kind TEXT NOT NULL CHECK(kind IN ('act','attachment','scheme','xlsx')),
+ act_id INTEGER REFERENCES acts(id) ON DELETE CASCADE,
+ attachment_id INTEGER REFERENCES attachments(id) ON DELETE CASCADE,
+ scheme_id INTEGER REFERENCES schemes(id) ON DELETE CASCADE,
+ release_id INTEGER REFERENCES releases(id) ON DELETE CASCADE,
+ CHECK ((kind='act' AND act_id IS NOT NULL AND attachment_id IS NULL AND scheme_id IS NULL AND release_id IS NULL)
+     OR (kind='attachment' AND attachment_id IS NOT NULL AND act_id IS NULL AND scheme_id IS NULL AND release_id IS NULL)
+     OR (kind='scheme' AND scheme_id IS NOT NULL AND act_id IS NULL AND attachment_id IS NULL AND release_id IS NULL)
+     OR (kind='xlsx' AND release_id IS NOT NULL AND act_id IS NULL AND attachment_id IS NULL AND scheme_id IS NULL))
+);
+CREATE INDEX package_requirement_links_requirement ON package_requirement_links(requirement_id);
+```
+
+</details>
+
+<a id="table-package_requirements"></a>
+#### package_requirements — Состав комплекта
+
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/package_sets.py](../app/itd/package_sets.py).
+
+| Колонка | SQL-тип; ограничения | FK / прямые поля форм |
+|---|---|---|
+| `id` | INTEGER; PK #1 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `set_id` | INTEGER; NOT NULL | FK #2.0 → package_sets.id; DELETE CASCADE, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `project_id` | INTEGER; NOT NULL | FK #1.0 → projects.id; DELETE CASCADE, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `title` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `work_scope` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `basis` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `kind` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `act_type` | TEXT | FK #0.0 → document_types.code; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `attachment_type` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `state` | TEXT; NOT NULL; DEFAULT 'required' | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `reason` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `is_required` | INTEGER; NOT NULL; DEFAULT 1 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `sort_order` | INTEGER; NOT NULL; DEFAULT 0 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+
+<details><summary>Точный DDL таблицы, индексов и триггеров</summary>
+
+```sql
+CREATE TABLE "package_requirements" (
+ id INTEGER PRIMARY KEY,
+ set_id INTEGER NOT NULL REFERENCES package_sets(id) ON DELETE CASCADE,
+ project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
  title TEXT NOT NULL,
  work_scope TEXT NOT NULL,
  basis TEXT NOT NULL,
  kind TEXT NOT NULL CHECK(kind IN ('act','attachment','scheme','xlsx')),
  act_type TEXT REFERENCES document_types(code),
  attachment_type TEXT CHECK(attachment_type IS NULL OR attachment_type IN ('order','certificate','passport','rd','scheme','other')),
- act_id INTEGER REFERENCES acts(id),
- attachment_id INTEGER REFERENCES attachments(id),
- scheme_id INTEGER REFERENCES schemes(id),
- release_id INTEGER REFERENCES releases(id),
  state TEXT NOT NULL DEFAULT 'required' CHECK(state IN ('required','not_applicable')),
  reason TEXT,
+ is_required INTEGER NOT NULL DEFAULT 1 CHECK(is_required IN (0,1)),
+ sort_order INTEGER NOT NULL DEFAULT 0,
  CHECK(state!='not_applicable' OR length(trim(reason))>0)
 );
 CREATE INDEX package_requirements_project ON package_requirements(project_id);
+CREATE INDEX package_requirements_set ON package_requirements(set_id, sort_order, id);
+```
+
+</details>
+
+<a id="table-package_sets"></a>
+#### package_sets — Связующая / служебная сущность
+
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/package_sets.py](../app/itd/package_sets.py), [app/itd/summary.py](../app/itd/summary.py).
+
+| Колонка | SQL-тип; ограничения | FK / прямые поля форм |
+|---|---|---|
+| `id` | INTEGER; PK #1 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `project_id` | INTEGER; NOT NULL | FK #0.0 → projects.id; DELETE CASCADE, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `name` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `responsible` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `note` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `is_active` | INTEGER; NOT NULL; DEFAULT 1 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `created_at` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `updated_at` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+
+<details><summary>Точный DDL таблицы, индексов и триггеров</summary>
+
+```sql
+CREATE TABLE package_sets (
+ id INTEGER PRIMARY KEY,
+ project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+ name TEXT NOT NULL CHECK(length(trim(name)) > 0),
+ responsible TEXT,
+ note TEXT,
+ is_active INTEGER NOT NULL DEFAULT 1 CHECK(is_active IN (0,1)),
+ created_at TEXT NOT NULL,
+ updated_at TEXT NOT NULL
+);
+CREATE INDEX package_sets_project ON package_sets(project_id, is_active);
 ```
 
 </details>
@@ -1159,7 +1254,7 @@ CREATE TABLE participant_periods (
 <a id="table-project_attachments"></a>
 #### project_attachments — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/archive.py](../app/itd/archive.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/specification.py](../app/itd/specification.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/storage.py](../app/itd/storage.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/registry.py](../app/itd/registry.py), [app/itd/specification.py](../app/itd/specification.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/storage.py](../app/itd/storage.py), [app/itd/archive.py](../app/itd/archive.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py), [app/itd/tasks.py](../app/itd/tasks.py), [app/itd/package_sets.py](../app/itd/package_sets.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1182,7 +1277,7 @@ CREATE TABLE project_attachments (
 <a id="table-project_files"></a>
 #### project_files — Файлы раздела
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/archive.py](../app/itd/archive.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/deletion.py](../app/itd/deletion.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/archive.py](../app/itd/archive.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1208,7 +1303,7 @@ CREATE INDEX project_files_attachment ON project_files(attachment_id,project_id)
 <a id="table-projects"></a>
 #### projects — Разделы РД
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/db.py](../app/itd/db.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/fields.py](../app/itd/fields.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/layout.py](../app/itd/layout.py), [app/itd/participants.py](../app/itd/participants.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/statement.py](../app/itd/statement.py), [app/itd/managed.py](../app/itd/managed.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/revision_compare.py](../app/itd/revision_compare.py), [app/itd/titles.py](../app/itd/titles.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/form_catalog.py](../app/itd/form_catalog.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/act_participants.py](../app/itd/act_participants.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/configuration.py](../app/itd/configuration.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/custom_templates.py](../app/itd/custom_templates.py), [app/itd/resource_import.py](../app/itd/resource_import.py), [app/itd/journal_export.py](../app/itd/journal_export.py), [app/itd/document_representatives.py](../app/itd/document_representatives.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/db.py](../app/itd/db.py), [app/itd/fields.py](../app/itd/fields.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/layout.py](../app/itd/layout.py), [app/itd/participants.py](../app/itd/participants.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/statement.py](../app/itd/statement.py), [app/itd/managed.py](../app/itd/managed.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/revision_compare.py](../app/itd/revision_compare.py), [app/itd/titles.py](../app/itd/titles.py), [app/itd/form_catalog.py](../app/itd/form_catalog.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/act_participants.py](../app/itd/act_participants.py), [app/itd/configuration.py](../app/itd/configuration.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/custom_templates.py](../app/itd/custom_templates.py), [app/itd/resource_import.py](../app/itd/resource_import.py), [app/itd/journal_export.py](../app/itd/journal_export.py), [app/itd/document_representatives.py](../app/itd/document_representatives.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py), [app/itd/tasks.py](../app/itd/tasks.py), [app/itd/package_sets.py](../app/itd/package_sets.py), [app/itd/summary.py](../app/itd/summary.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1258,7 +1353,7 @@ CREATE INDEX projects_code_idx ON projects(code);
 <a id="table-quality_reviews"></a>
 #### quality_reviews — Проверки документов качества
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/deletion.py](../app/itd/deletion.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1296,7 +1391,7 @@ CREATE INDEX quality_reviews_resource ON quality_reviews(resource_id,attachment_
 <a id="table-release_operations"></a>
 #### release_operations — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/releases.py](../app/itd/releases.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/releases.py](../app/itd/releases.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1330,7 +1425,7 @@ CREATE UNIQUE INDEX release_pending_move ON release_operations(release_id) WHERE
 <a id="table-releases"></a>
 #### releases — Выпуски файлов
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/statement.py](../app/itd/statement.py), [app/itd/managed.py](../app/itd/managed.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/revision_compare.py](../app/itd/revision_compare.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/storage.py](../app/itd/storage.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/statement.py](../app/itd/statement.py), [app/itd/managed.py](../app/itd/managed.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/revision_compare.py](../app/itd/revision_compare.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/storage.py](../app/itd/storage.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py), [app/itd/tasks.py](../app/itd/tasks.py), [app/itd/package_sets.py](../app/itd/package_sets.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1367,6 +1462,237 @@ CREATE TABLE releases (
 -- sqlite_autoindex_releases_1: реализует PK/UNIQUE из CREATE TABLE
 CREATE UNIQUE INDEX releases_selected_act ON releases(act_id) WHERE selected=1 AND act_id IS NOT NULL;
 CREATE UNIQUE INDEX releases_selected_xlsx ON releases(project_id) WHERE selected=1 AND kind='xlsx';
+CREATE TRIGGER tasks_unlink_release_delete
+AFTER DELETE ON releases
+BEGIN
+ INSERT INTO task_history (task_id, created_at, actor_user_id, actor_name, event,
+                           before_value, after_value, reason)
+ SELECT id, strftime('%Y-%m-%dT%H:%M:%fZ','now'), NULL, 'Система', 'Снята связь',
+        'Выпуск', NULL, 'Связанный выпуск удалён'
+ FROM tasks WHERE target_release_id=OLD.id;
+ UPDATE tasks SET target_release_id=NULL, version=version+1, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ WHERE target_release_id=OLD.id;
+END;
+```
+
+</details>
+
+<a id="table-remark_attachments"></a>
+#### remark_attachments — Связующая / служебная сущность
+
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/archive.py](../app/itd/archive.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py).
+
+| Колонка | SQL-тип; ограничения | FK / прямые поля форм |
+|---|---|---|
+| `remark_id` | INTEGER; NOT NULL; PK #1 | FK #1.0 → remarks.id; DELETE CASCADE, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `attachment_id` | INTEGER; NOT NULL; PK #2 | FK #0.0 → attachments.id; DELETE CASCADE, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+
+<details><summary>Точный DDL таблицы, индексов и триггеров</summary>
+
+```sql
+CREATE TABLE remark_attachments (
+ remark_id INTEGER NOT NULL REFERENCES remarks(id) ON DELETE CASCADE,
+ attachment_id INTEGER NOT NULL REFERENCES attachments(id) ON DELETE CASCADE,
+ PRIMARY KEY(remark_id, attachment_id)
+);
+-- sqlite_autoindex_remark_attachments_1: реализует PK/UNIQUE из CREATE TABLE
+```
+
+</details>
+
+<a id="table-remark_comments"></a>
+#### remark_comments — Связующая / служебная сущность
+
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py).
+
+| Колонка | SQL-тип; ограничения | FK / прямые поля форм |
+|---|---|---|
+| `id` | INTEGER; PK #1 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `remark_id` | INTEGER; NOT NULL | FK #0.0 → remarks.id; DELETE CASCADE, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `text` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `author_user_id` | INTEGER | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `author_name` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `created_at` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+
+<details><summary>Точный DDL таблицы, индексов и триггеров</summary>
+
+```sql
+CREATE TABLE remark_comments (
+ id INTEGER PRIMARY KEY,
+ remark_id INTEGER NOT NULL REFERENCES remarks(id) ON DELETE CASCADE,
+ text TEXT NOT NULL CHECK(length(trim(text)) > 0),
+ author_user_id INTEGER,
+ author_name TEXT NOT NULL,
+ created_at TEXT NOT NULL
+);
+CREATE INDEX remark_comments_remark ON remark_comments(remark_id, id);
+```
+
+</details>
+
+<a id="table-remark_counters"></a>
+#### remark_counters — Связующая / служебная сущность
+
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/remarks.py](../app/itd/remarks.py).
+
+| Колонка | SQL-тип; ограничения | FK / прямые поля форм |
+|---|---|---|
+| `year` | INTEGER; PK #1 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `last_number` | INTEGER; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+
+<details><summary>Точный DDL таблицы, индексов и триггеров</summary>
+
+```sql
+CREATE TABLE remark_counters (
+ year INTEGER PRIMARY KEY,
+ last_number INTEGER NOT NULL CHECK(last_number >= 0)
+);
+```
+
+</details>
+
+<a id="table-remark_history"></a>
+#### remark_history — Связующая / служебная сущность
+
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py).
+
+| Колонка | SQL-тип; ограничения | FK / прямые поля форм |
+|---|---|---|
+| `id` | INTEGER; PK #1 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `remark_id` | INTEGER; NOT NULL | FK #0.0 → remarks.id; DELETE CASCADE, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `created_at` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `author_user_id` | INTEGER | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `author_name` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `action` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `status_from` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `status_to` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `comment` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+
+<details><summary>Точный DDL таблицы, индексов и триггеров</summary>
+
+```sql
+CREATE TABLE remark_history (
+ id INTEGER PRIMARY KEY,
+ remark_id INTEGER NOT NULL REFERENCES remarks(id) ON DELETE CASCADE,
+ created_at TEXT NOT NULL,
+ author_user_id INTEGER,
+ author_name TEXT NOT NULL,
+ action TEXT NOT NULL,
+ status_from TEXT,
+ status_to TEXT,
+ comment TEXT
+);
+CREATE INDEX remark_history_remark ON remark_history(remark_id, id);
+```
+
+</details>
+
+<a id="table-remark_statuses"></a>
+#### remark_statuses — Связующая / служебная сущность
+
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/remarks.py](../app/itd/remarks.py), [app/itd/summary.py](../app/itd/summary.py).
+
+| Колонка | SQL-тип; ограничения | FK / прямые поля форм |
+|---|---|---|
+| `name` | TEXT; PK #1 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `sort_order` | INTEGER; NOT NULL; DEFAULT 0 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `closing` | INTEGER; NOT NULL; DEFAULT 0 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+
+<details><summary>Точный DDL таблицы, индексов и триггеров</summary>
+
+```sql
+CREATE TABLE remark_statuses (
+ name TEXT PRIMARY KEY,
+ sort_order INTEGER NOT NULL DEFAULT 0,
+ closing INTEGER NOT NULL DEFAULT 0 CHECK(closing IN (0,1))
+);
+-- sqlite_autoindex_remark_statuses_1: реализует PK/UNIQUE из CREATE TABLE
+```
+
+</details>
+
+<a id="table-remarks"></a>
+#### remarks — Связующая / служебная сущность
+
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/web.py](../app/itd/web.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/http_api.py](../app/itd/http_api.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py), [app/itd/tasks.py](../app/itd/tasks.py), [app/itd/summary.py](../app/itd/summary.py).
+
+| Колонка | SQL-тип; ограничения | FK / прямые поля форм |
+|---|---|---|
+| `id` | INTEGER; PK #1 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `object_id` | INTEGER; NOT NULL | FK #7.0 → objects.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `project_id` | INTEGER | FK #6.0 → projects.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `act_id` | INTEGER | FK #5.0 → acts.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `target_release_id` | INTEGER | FK #4.0 → releases.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `attachment_id` | INTEGER | FK #3.0 → attachments.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `delivery_id` | INTEGER | FK #2.0 → deliveries.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `number` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `remark_date` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `description` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `responsible_name` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `responsible_user_id` | INTEGER | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `due_date` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `status` | TEXT; NOT NULL | FK #1.0 → remark_statuses.name; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `closed_at` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `author_user_id` | INTEGER | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `author_name` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `resolution` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `resolution_source` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `resolution_date` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `resolution_release_id` | INTEGER | FK #0.0 → releases.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `legacy_delivery_remark_id` | INTEGER | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `created_at` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `updated_at` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `revision` | INTEGER; NOT NULL; DEFAULT 1 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+
+<details><summary>Точный DDL таблицы, индексов и триггеров</summary>
+
+```sql
+CREATE TABLE remarks (
+ id INTEGER PRIMARY KEY,
+ object_id INTEGER NOT NULL REFERENCES objects(id),
+ project_id INTEGER REFERENCES projects(id),
+ act_id INTEGER REFERENCES acts(id),
+ target_release_id INTEGER REFERENCES releases(id),
+ attachment_id INTEGER REFERENCES attachments(id),
+ delivery_id INTEGER REFERENCES deliveries(id),
+ number TEXT NOT NULL,
+ remark_date TEXT NOT NULL,
+ description TEXT NOT NULL CHECK(length(trim(description)) > 0),
+ responsible_name TEXT,
+ responsible_user_id INTEGER,
+ due_date TEXT,
+ status TEXT NOT NULL REFERENCES remark_statuses(name),
+ closed_at TEXT,
+ author_user_id INTEGER,
+ author_name TEXT NOT NULL,
+ resolution TEXT,
+ resolution_source TEXT,
+ resolution_date TEXT,
+ resolution_release_id INTEGER REFERENCES releases(id),
+ legacy_delivery_remark_id INTEGER,
+ created_at TEXT NOT NULL,
+ updated_at TEXT NOT NULL,
+ revision INTEGER NOT NULL DEFAULT 1,
+ UNIQUE(number),
+ CHECK ((act_id IS NOT NULL) + (target_release_id IS NOT NULL)
+      + (attachment_id IS NOT NULL) + (delivery_id IS NOT NULL) <= 1)
+);
+-- sqlite_autoindex_remarks_1: реализует PK/UNIQUE из CREATE TABLE
+CREATE INDEX remarks_delivery ON remarks(delivery_id);
+CREATE INDEX remarks_due ON remarks(due_date);
+CREATE INDEX remarks_object_status_due ON remarks(object_id, status, due_date);
+CREATE INDEX remarks_project ON remarks(project_id);
+CREATE TRIGGER tasks_unlink_remark_delete
+AFTER DELETE ON remarks
+BEGIN
+ INSERT INTO task_history (task_id, created_at, actor_user_id, actor_name, event,
+                           before_value, after_value, reason)
+ SELECT id, strftime('%Y-%m-%dT%H:%M:%fZ','now'), NULL, 'Система', 'Снята связь',
+        'Замечание', NULL, 'Связанное замечание удалено'
+ FROM tasks WHERE remark_id=OLD.id;
+ UPDATE tasks SET remark_id=NULL, version=version+1, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ WHERE remark_id=OLD.id;
+END;
 ```
 
 </details>
@@ -1393,7 +1719,7 @@ CREATE TABLE removed_storage_files (id TEXT PRIMARY KEY, sha256 TEXT NOT NULL);
 <a id="table-resource_attachments"></a>
 #### resource_attachments — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/archive.py](../app/itd/archive.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/statement.py](../app/itd/statement.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/ojr.py](../app/itd/ojr.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/registry.py](../app/itd/registry.py), [app/itd/statement.py](../app/itd/statement.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/archive.py](../app/itd/archive.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1416,7 +1742,7 @@ CREATE TABLE resource_attachments (
 <a id="table-resource_import_rows"></a>
 #### resource_import_rows — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/resource_import.py](../app/itd/resource_import.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/resource_import.py](../app/itd/resource_import.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1447,7 +1773,7 @@ CREATE UNIQUE INDEX resource_import_same_source_row ON resource_import_rows(proj
 <a id="table-resource_imports"></a>
 #### resource_imports — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/registry.py](../app/itd/registry.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/resource_import.py](../app/itd/resource_import.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/registry.py](../app/itd/registry.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/resource_import.py](../app/itd/resource_import.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1474,7 +1800,7 @@ CREATE TABLE resource_imports (
 <a id="table-resource_sources"></a>
 #### resource_sources — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/specification.py](../app/itd/specification.py), [app/itd/revision_compare.py](../app/itd/revision_compare.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/resource_import.py](../app/itd/resource_import.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/specification.py](../app/itd/specification.py), [app/itd/revision_compare.py](../app/itd/revision_compare.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/resource_import.py](../app/itd/resource_import.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1509,7 +1835,7 @@ CREATE TABLE resource_sources (
 <a id="table-resources"></a>
 #### resources — Ресурсы
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/resources.py](../app/itd/resources.py), [app/itd/fields.py](../app/itd/fields.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/specification.py](../app/itd/specification.py), [app/itd/statement.py](../app/itd/statement.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/revision_compare.py](../app/itd/revision_compare.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/inventory.py](../app/itd/inventory.py), [app/itd/resource_card.py](../app/itd/resource_card.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/incoming.py](../app/itd/incoming.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/web.py](../app/itd/web.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/http_api.py](../app/itd/http_api.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/resource_import.py](../app/itd/resource_import.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/resources.py](../app/itd/resources.py), [app/itd/fields.py](../app/itd/fields.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/specification.py](../app/itd/specification.py), [app/itd/statement.py](../app/itd/statement.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/revision_compare.py](../app/itd/revision_compare.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/inventory.py](../app/itd/inventory.py), [app/itd/resource_card.py](../app/itd/resource_card.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/incoming.py](../app/itd/incoming.py), [app/itd/web.py](../app/itd/web.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/resource_import.py](../app/itd/resource_import.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/http_api.py](../app/itd/http_api.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1587,7 +1913,7 @@ CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL)
 <a id="table-scheme_attachments"></a>
 #### scheme_attachments — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/archive.py](../app/itd/archive.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/deletion.py](../app/itd/deletion.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/registry.py](../app/itd/registry.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/archive.py](../app/itd/archive.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1610,7 +1936,7 @@ CREATE TABLE scheme_attachments (
 <a id="table-schemes"></a>
 #### schemes — Схемы
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/resources.py](../app/itd/resources.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/assistant_runtime.py](../app/itd/assistant_runtime.py), [app/itd/changes.py](../app/itd/changes.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/resources.py](../app/itd/resources.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/assistant_runtime.py](../app/itd/assistant_runtime.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/remarks.py](../app/itd/remarks.py), [app/itd/package_sets.py](../app/itd/package_sets.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1649,7 +1975,7 @@ END;
 <a id="table-signatories"></a>
 #### signatories — Участники: представители
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/fields.py](../app/itd/fields.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/participants.py](../app/itd/participants.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/document_preview.py](../app/itd/document_preview.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/template_objects.py](../app/itd/template_objects.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/document_representatives.py](../app/itd/document_representatives.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/fields.py](../app/itd/fields.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/participants.py](../app/itd/participants.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/document_preview.py](../app/itd/document_preview.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/template_objects.py](../app/itd/template_objects.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/document_representatives.py](../app/itd/document_representatives.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1739,7 +2065,7 @@ END;
 <a id="table-signatory_assignments"></a>
 #### signatory_assignments — Назначения представителей для документов
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/participants.py](../app/itd/participants.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/workspace.py](../app/itd/workspace.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/participants.py](../app/itd/participants.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1769,7 +2095,7 @@ CREATE UNIQUE INDEX signer_role_project ON signatory_assignments(project_id, rol
 <a id="table-special_journals"></a>
 #### special_journals — Специальные журналы
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/manual.py](../app/itd/manual.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/ojr.py](../app/itd/ojr.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/journals.py](../app/itd/journals.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1838,7 +2164,7 @@ CREATE TABLE specification_pending (
 <a id="table-supplies"></a>
 #### supplies — Поставки
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/inventory.py](../app/itd/inventory.py), [app/itd/resource_card.py](../app/itd/resource_card.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/inventory.py](../app/itd/inventory.py), [app/itd/resource_card.py](../app/itd/resource_card.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1875,10 +2201,190 @@ CREATE INDEX supplies_project ON supplies(project_id,resource_id);
 
 </details>
 
+<a id="table-task_comments"></a>
+#### task_comments — Связующая / служебная сущность
+
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/tasks.py](../app/itd/tasks.py).
+
+| Колонка | SQL-тип; ограничения | FK / прямые поля форм |
+|---|---|---|
+| `id` | INTEGER; PK #1 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `task_id` | INTEGER; NOT NULL | FK #0.0 → tasks.id; DELETE CASCADE, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `text` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `author_user_id` | INTEGER | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `author_name` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `created_at` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+
+<details><summary>Точный DDL таблицы, индексов и триггеров</summary>
+
+```sql
+CREATE TABLE task_comments (
+ id INTEGER PRIMARY KEY,
+ task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+ text TEXT NOT NULL CHECK(length(trim(text)) > 0),
+ author_user_id INTEGER,
+ author_name TEXT NOT NULL,
+ created_at TEXT NOT NULL
+);
+CREATE INDEX task_comments_task ON task_comments(task_id, id);
+```
+
+</details>
+
+<a id="table-task_history"></a>
+#### task_history — Связующая / служебная сущность
+
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/tasks.py](../app/itd/tasks.py).
+
+| Колонка | SQL-тип; ограничения | FK / прямые поля форм |
+|---|---|---|
+| `id` | INTEGER; PK #1 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `task_id` | INTEGER; NOT NULL | FK #0.0 → tasks.id; DELETE CASCADE, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `created_at` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `actor_user_id` | INTEGER | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `actor_name` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `event` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `before_value` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `after_value` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `reason` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+
+<details><summary>Точный DDL таблицы, индексов и триггеров</summary>
+
+```sql
+CREATE TABLE task_history (
+ id INTEGER PRIMARY KEY,
+ task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+ created_at TEXT NOT NULL,
+ actor_user_id INTEGER,
+ actor_name TEXT NOT NULL,
+ event TEXT NOT NULL,
+ before_value TEXT,
+ after_value TEXT,
+ reason TEXT
+);
+CREATE INDEX task_history_task ON task_history(task_id, id);
+```
+
+</details>
+
+<a id="table-tasks"></a>
+#### tasks — Связующая / служебная сущность
+
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/web.py](../app/itd/web.py), [app/itd/assistant_runtime.py](../app/itd/assistant_runtime.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/http_api.py](../app/itd/http_api.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/tasks.py](../app/itd/tasks.py), [app/itd/summary.py](../app/itd/summary.py).
+
+| Колонка | SQL-тип; ограничения | FK / прямые поля форм |
+|---|---|---|
+| `id` | INTEGER; PK #1 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `object_id` | INTEGER; NOT NULL | FK #5.0 → objects.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `project_id` | INTEGER | FK #4.0 → projects.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `title` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `description` | TEXT; NOT NULL; DEFAULT '' | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `assignee_user_id` | INTEGER | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `assignee_name` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `creator_user_id` | INTEGER | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `creator_name` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `due_date` | TEXT | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `priority` | TEXT; NOT NULL; DEFAULT 'Обычный' | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `status` | TEXT; NOT NULL; DEFAULT 'Новая' | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `act_id` | INTEGER | FK #3.0 → acts.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `target_release_id` | INTEGER | FK #2.0 → releases.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `attachment_id` | INTEGER | FK #1.0 → attachments.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `remark_id` | INTEGER | FK #0.0 → remarks.id; DELETE NO ACTION, UPDATE NO ACTION<br>Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `version` | INTEGER; NOT NULL; DEFAULT 1 | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `created_at` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+| `updated_at` | TEXT; NOT NULL | Нет прямой привязки поля каталога; служебное/учётное поле или косвенное использование в сервисе |
+
+<details><summary>Точный DDL таблицы, индексов и триггеров</summary>
+
+```sql
+CREATE TABLE tasks (
+ id INTEGER PRIMARY KEY,
+ object_id INTEGER NOT NULL REFERENCES objects(id),
+ project_id INTEGER REFERENCES projects(id),
+ title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+ description TEXT NOT NULL DEFAULT '',
+ assignee_user_id INTEGER,
+ assignee_name TEXT,
+ creator_user_id INTEGER,
+ creator_name TEXT NOT NULL,
+ due_date TEXT,
+ priority TEXT NOT NULL DEFAULT 'Обычный'
+   CHECK(priority IN ('Низкий','Обычный','Высокий','Срочный')),
+ status TEXT NOT NULL DEFAULT 'Новая'
+   CHECK(status IN ('Новая','В работе','На проверке','Выполнена','Отменена')),
+ act_id INTEGER REFERENCES acts(id),
+ target_release_id INTEGER REFERENCES releases(id),
+ attachment_id INTEGER REFERENCES attachments(id),
+ remark_id INTEGER REFERENCES remarks(id),
+ version INTEGER NOT NULL DEFAULT 1,
+ created_at TEXT NOT NULL,
+ updated_at TEXT NOT NULL,
+ CHECK ((act_id IS NOT NULL) + (target_release_id IS NOT NULL)
+      + (attachment_id IS NOT NULL) + (remark_id IS NOT NULL) <= 1)
+);
+CREATE INDEX tasks_act ON tasks(act_id);
+CREATE INDEX tasks_assignee_status ON tasks(assignee_user_id, status);
+CREATE INDEX tasks_attachment ON tasks(attachment_id);
+CREATE INDEX tasks_creator ON tasks(creator_user_id);
+CREATE INDEX tasks_object_status_due ON tasks(object_id, status, due_date);
+CREATE INDEX tasks_release ON tasks(target_release_id);
+CREATE INDEX tasks_remark ON tasks(remark_id);
+CREATE TRIGGER tasks_unlink_act_update
+AFTER UPDATE OF act_id ON tasks
+WHEN OLD.act_id IS NOT NULL AND NEW.act_id IS NULL
+ AND EXISTS(SELECT 1 FROM acts WHERE id=OLD.act_id)
+BEGIN
+ INSERT INTO task_history (task_id, created_at, actor_user_id, actor_name, event,
+                           before_value, after_value, reason)
+ VALUES (NEW.id, strftime('%Y-%m-%dT%H:%M:%fZ','now'), NULL, 'Система', 'Снята связь',
+         'Документ', NULL, 'Связанный документ удалён или перенесён');
+ UPDATE tasks SET version=version+1, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ WHERE id=NEW.id;
+END;
+CREATE TRIGGER tasks_unlink_attachment_update
+AFTER UPDATE OF attachment_id ON tasks
+WHEN OLD.attachment_id IS NOT NULL AND NEW.attachment_id IS NULL
+ AND EXISTS(SELECT 1 FROM attachments WHERE id=OLD.attachment_id)
+BEGIN
+ INSERT INTO task_history (task_id, created_at, actor_user_id, actor_name, event,
+                           before_value, after_value, reason)
+ VALUES (NEW.id, strftime('%Y-%m-%dT%H:%M:%fZ','now'), NULL, 'Система', 'Снята связь',
+         'Вложение', NULL, 'Связанное вложение удалено или перенесено');
+ UPDATE tasks SET version=version+1, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ WHERE id=NEW.id;
+END;
+CREATE TRIGGER tasks_unlink_release_update
+AFTER UPDATE OF target_release_id ON tasks
+WHEN OLD.target_release_id IS NOT NULL AND NEW.target_release_id IS NULL
+ AND EXISTS(SELECT 1 FROM releases WHERE id=OLD.target_release_id)
+BEGIN
+ INSERT INTO task_history (task_id, created_at, actor_user_id, actor_name, event,
+                           before_value, after_value, reason)
+ VALUES (NEW.id, strftime('%Y-%m-%dT%H:%M:%fZ','now'), NULL, 'Система', 'Снята связь',
+         'Выпуск', NULL, 'Связанный выпуск удалён или перенесён');
+ UPDATE tasks SET version=version+1, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ WHERE id=NEW.id;
+END;
+CREATE TRIGGER tasks_unlink_remark_update
+AFTER UPDATE OF remark_id ON tasks
+WHEN OLD.remark_id IS NOT NULL AND NEW.remark_id IS NULL
+ AND EXISTS(SELECT 1 FROM remarks WHERE id=OLD.remark_id)
+BEGIN
+ INSERT INTO task_history (task_id, created_at, actor_user_id, actor_name, event,
+                           before_value, after_value, reason)
+ VALUES (NEW.id, strftime('%Y-%m-%dT%H:%M:%fZ','now'), NULL, 'Система', 'Снята связь',
+         'Замечание', NULL, 'Связанное замечание удалено или перенесено');
+ UPDATE tasks SET version=version+1, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ WHERE id=NEW.id;
+END;
+```
+
+</details>
+
 <a id="table-work_facts"></a>
 #### work_facts — Факт монтажа
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/resources.py](../app/itd/resources.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/inventory.py](../app/itd/inventory.py), [app/itd/resource_card.py](../app/itd/resource_card.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/resources.py](../app/itd/resources.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/inventory.py](../app/itd/inventory.py), [app/itd/resource_card.py](../app/itd/resource_card.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1931,7 +2437,7 @@ CREATE INDEX work_facts_project ON work_facts(project_id,resource_id);
 <a id="table-work_material_allocations"></a>
 #### work_material_allocations — Списание поставок
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/manual.py](../app/itd/manual.py), [app/itd/inventory.py](../app/itd/inventory.py), [app/itd/deletion.py](../app/itd/deletion.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/inventory.py](../app/itd/inventory.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1958,7 +2464,7 @@ CREATE TABLE work_material_allocations (
 <a id="table-work_materials"></a>
 #### work_materials — Ресурсы записи работ
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/fields.py](../app/itd/fields.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/inventory.py](../app/itd/inventory.py), [app/itd/resource_card.py](../app/itd/resource_card.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/fields.py](../app/itd/fields.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/inventory.py](../app/itd/inventory.py), [app/itd/resource_card.py](../app/itd/resource_card.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1987,7 +2493,7 @@ CREATE INDEX work_materials_resource ON work_materials(resource_id);
 <a id="table-workspace_entries"></a>
 #### workspace_entries — Записи ОЖР / ЖВК / работ
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/inventory.py](../app/itd/inventory.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/incoming.py](../app/itd/incoming.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/workspace.py](../app/itd/workspace.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/acts.py](../app/itd/acts.py), [app/itd/workflow.py](../app/itd/workflow.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/inventory.py](../app/itd/inventory.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/incoming.py](../app/itd/incoming.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/deletion.py](../app/itd/deletion.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -2207,7 +2713,7 @@ CREATE INDEX sessions_user ON sessions(user_id);
 <a id="table-settings"></a>
 #### settings — Выбранная БД и рабочая папка
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/titles.py](../app/itd/titles.py), [app/itd/accounts.py](../app/itd/accounts.py), [app/itd/web.py](../app/itd/web.py), [app/itd/http_api.py](../app/itd/http_api.py), [app/itd/assistant_http.py](../app/itd/assistant_http.py), [app/itd/server_state.py](../app/itd/server_state.py), [app/itd/services/template_bundle.py](../app/itd/services/template_bundle.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/titles.py](../app/itd/titles.py), [app/itd/accounts.py](../app/itd/accounts.py), [app/itd/web.py](../app/itd/web.py), [app/itd/assistant_http.py](../app/itd/assistant_http.py), [app/itd/server_state.py](../app/itd/server_state.py), [app/itd/http_api.py](../app/itd/http_api.py), [app/itd/services/template_bundle.py](../app/itd/services/template_bundle.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -2262,7 +2768,7 @@ CREATE INDEX threads_owner ON threads(user_id,workspace,id);
 <a id="table-users"></a>
 #### users — Пользователи
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/accounts.py](../app/itd/accounts.py), [app/itd/web.py](../app/itd/web.py), [app/itd/http_api.py](../app/itd/http_api.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/accounts.py](../app/itd/accounts.py), [app/itd/web.py](../app/itd/web.py), [app/itd/notifications.py](../app/itd/notifications.py), [app/itd/http_api.py](../app/itd/http_api.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -2994,56 +3500,6 @@ CREATE INDEX write_previews_owner
 
 
 
-<a id="source-delivery_remarks-delivery_id"></a>
-### `delivery_remarks.delivery_id`
-
-
-
-<a id="source-delivery_remarks-description"></a>
-### `delivery_remarks.description`
-
-
-
-<a id="source-delivery_remarks-id"></a>
-### `delivery_remarks.id`
-
-
-
-<a id="source-delivery_remarks-release_id"></a>
-### `delivery_remarks.release_id`
-
-
-
-<a id="source-delivery_remarks-resolution"></a>
-### `delivery_remarks.resolution`
-
-
-
-<a id="source-delivery_remarks-resolution_date"></a>
-### `delivery_remarks.resolution_date`
-
-
-
-<a id="source-delivery_remarks-resolution_release_id"></a>
-### `delivery_remarks.resolution_release_id`
-
-
-
-<a id="source-delivery_remarks-resolution_source"></a>
-### `delivery_remarks.resolution_source`
-
-
-
-<a id="source-delivery_remarks-source"></a>
-### `delivery_remarks.source`
-
-
-
-<a id="source-delivery_remarks-status"></a>
-### `delivery_remarks.status`
-
-
-
 <a id="source-document_counters-last_number"></a>
 ### `document_counters.last_number`
 
@@ -3394,6 +3850,56 @@ CREATE INDEX write_previews_owner
 
 
 
+<a id="source-notifications-created_at"></a>
+### `notifications.created_at`
+
+
+
+<a id="source-notifications-dedupe_key"></a>
+### `notifications.dedupe_key`
+
+
+
+<a id="source-notifications-id"></a>
+### `notifications.id`
+
+
+
+<a id="source-notifications-is_read"></a>
+### `notifications.is_read`
+
+
+
+<a id="source-notifications-kind"></a>
+### `notifications.kind`
+
+
+
+<a id="source-notifications-link"></a>
+### `notifications.link`
+
+
+
+<a id="source-notifications-object_id"></a>
+### `notifications.object_id`
+
+
+
+<a id="source-notifications-project_id"></a>
+### `notifications.project_id`
+
+
+
+<a id="source-notifications-text"></a>
+### `notifications.text`
+
+
+
+<a id="source-notifications-user_id"></a>
+### `notifications.user_id`
+
+
+
 <a id="source-object_attachments-attachment_id"></a>
 ### `object_attachments.attachment_id`
 
@@ -3639,18 +4145,43 @@ CREATE INDEX write_previews_owner
 
 
 
-<a id="source-package_requirements-act_id"></a>
-### `package_requirements.act_id`
+<a id="source-package_requirement_links-act_id"></a>
+### `package_requirement_links.act_id`
+
+
+
+<a id="source-package_requirement_links-attachment_id"></a>
+### `package_requirement_links.attachment_id`
+
+
+
+<a id="source-package_requirement_links-id"></a>
+### `package_requirement_links.id`
+
+
+
+<a id="source-package_requirement_links-kind"></a>
+### `package_requirement_links.kind`
+
+
+
+<a id="source-package_requirement_links-release_id"></a>
+### `package_requirement_links.release_id`
+
+
+
+<a id="source-package_requirement_links-requirement_id"></a>
+### `package_requirement_links.requirement_id`
+
+
+
+<a id="source-package_requirement_links-scheme_id"></a>
+### `package_requirement_links.scheme_id`
 
 
 
 <a id="source-package_requirements-act_type"></a>
 ### `package_requirements.act_type`
-
-
-
-<a id="source-package_requirements-attachment_id"></a>
-### `package_requirements.attachment_id`
 
 
 
@@ -3669,6 +4200,11 @@ CREATE INDEX write_previews_owner
 
 
 
+<a id="source-package_requirements-is_required"></a>
+### `package_requirements.is_required`
+
+
+
 <a id="source-package_requirements-kind"></a>
 ### `package_requirements.kind`
 
@@ -3684,13 +4220,13 @@ CREATE INDEX write_previews_owner
 
 
 
-<a id="source-package_requirements-release_id"></a>
-### `package_requirements.release_id`
+<a id="source-package_requirements-set_id"></a>
+### `package_requirements.set_id`
 
 
 
-<a id="source-package_requirements-scheme_id"></a>
-### `package_requirements.scheme_id`
+<a id="source-package_requirements-sort_order"></a>
+### `package_requirements.sort_order`
 
 
 
@@ -3706,6 +4242,46 @@ CREATE INDEX write_previews_owner
 
 <a id="source-package_requirements-work_scope"></a>
 ### `package_requirements.work_scope`
+
+
+
+<a id="source-package_sets-created_at"></a>
+### `package_sets.created_at`
+
+
+
+<a id="source-package_sets-id"></a>
+### `package_sets.id`
+
+
+
+<a id="source-package_sets-is_active"></a>
+### `package_sets.is_active`
+
+
+
+<a id="source-package_sets-name"></a>
+### `package_sets.name`
+
+
+
+<a id="source-package_sets-note"></a>
+### `package_sets.note`
+
+
+
+<a id="source-package_sets-project_id"></a>
+### `package_sets.project_id`
+
+
+
+<a id="source-package_sets-responsible"></a>
+### `package_sets.responsible`
+
+
+
+<a id="source-package_sets-updated_at"></a>
+### `package_sets.updated_at`
 
 
 
@@ -4081,6 +4657,241 @@ CREATE INDEX write_previews_owner
 
 <a id="source-releases-title"></a>
 ### `releases.title`
+
+
+
+<a id="source-remark_attachments-attachment_id"></a>
+### `remark_attachments.attachment_id`
+
+
+
+<a id="source-remark_attachments-remark_id"></a>
+### `remark_attachments.remark_id`
+
+
+
+<a id="source-remark_comments-author_name"></a>
+### `remark_comments.author_name`
+
+
+
+<a id="source-remark_comments-author_user_id"></a>
+### `remark_comments.author_user_id`
+
+
+
+<a id="source-remark_comments-created_at"></a>
+### `remark_comments.created_at`
+
+
+
+<a id="source-remark_comments-id"></a>
+### `remark_comments.id`
+
+
+
+<a id="source-remark_comments-remark_id"></a>
+### `remark_comments.remark_id`
+
+
+
+<a id="source-remark_comments-text"></a>
+### `remark_comments.text`
+
+
+
+<a id="source-remark_counters-last_number"></a>
+### `remark_counters.last_number`
+
+
+
+<a id="source-remark_counters-year"></a>
+### `remark_counters.year`
+
+
+
+<a id="source-remark_history-action"></a>
+### `remark_history.action`
+
+
+
+<a id="source-remark_history-author_name"></a>
+### `remark_history.author_name`
+
+
+
+<a id="source-remark_history-author_user_id"></a>
+### `remark_history.author_user_id`
+
+
+
+<a id="source-remark_history-comment"></a>
+### `remark_history.comment`
+
+
+
+<a id="source-remark_history-created_at"></a>
+### `remark_history.created_at`
+
+
+
+<a id="source-remark_history-id"></a>
+### `remark_history.id`
+
+
+
+<a id="source-remark_history-remark_id"></a>
+### `remark_history.remark_id`
+
+
+
+<a id="source-remark_history-status_from"></a>
+### `remark_history.status_from`
+
+
+
+<a id="source-remark_history-status_to"></a>
+### `remark_history.status_to`
+
+
+
+<a id="source-remark_statuses-closing"></a>
+### `remark_statuses.closing`
+
+
+
+<a id="source-remark_statuses-name"></a>
+### `remark_statuses.name`
+
+
+
+<a id="source-remark_statuses-sort_order"></a>
+### `remark_statuses.sort_order`
+
+
+
+<a id="source-remarks-act_id"></a>
+### `remarks.act_id`
+
+
+
+<a id="source-remarks-attachment_id"></a>
+### `remarks.attachment_id`
+
+
+
+<a id="source-remarks-author_name"></a>
+### `remarks.author_name`
+
+
+
+<a id="source-remarks-author_user_id"></a>
+### `remarks.author_user_id`
+
+
+
+<a id="source-remarks-closed_at"></a>
+### `remarks.closed_at`
+
+
+
+<a id="source-remarks-created_at"></a>
+### `remarks.created_at`
+
+
+
+<a id="source-remarks-delivery_id"></a>
+### `remarks.delivery_id`
+
+
+
+<a id="source-remarks-description"></a>
+### `remarks.description`
+
+
+
+<a id="source-remarks-due_date"></a>
+### `remarks.due_date`
+
+
+
+<a id="source-remarks-id"></a>
+### `remarks.id`
+
+
+
+<a id="source-remarks-legacy_delivery_remark_id"></a>
+### `remarks.legacy_delivery_remark_id`
+
+
+
+<a id="source-remarks-number"></a>
+### `remarks.number`
+
+
+
+<a id="source-remarks-object_id"></a>
+### `remarks.object_id`
+
+
+
+<a id="source-remarks-project_id"></a>
+### `remarks.project_id`
+
+
+
+<a id="source-remarks-remark_date"></a>
+### `remarks.remark_date`
+
+
+
+<a id="source-remarks-resolution"></a>
+### `remarks.resolution`
+
+
+
+<a id="source-remarks-resolution_date"></a>
+### `remarks.resolution_date`
+
+
+
+<a id="source-remarks-resolution_release_id"></a>
+### `remarks.resolution_release_id`
+
+
+
+<a id="source-remarks-resolution_source"></a>
+### `remarks.resolution_source`
+
+
+
+<a id="source-remarks-responsible_name"></a>
+### `remarks.responsible_name`
+
+
+
+<a id="source-remarks-responsible_user_id"></a>
+### `remarks.responsible_user_id`
+
+
+
+<a id="source-remarks-revision"></a>
+### `remarks.revision`
+
+
+
+<a id="source-remarks-status"></a>
+### `remarks.status`
+
+
+
+<a id="source-remarks-target_release_id"></a>
+### `remarks.target_release_id`
+
+
+
+<a id="source-remarks-updated_at"></a>
+### `remarks.updated_at`
 
 
 
@@ -4651,6 +5462,176 @@ CREATE INDEX write_previews_owner
 
 <a id="source-supplies-unit"></a>
 ### `supplies.unit`
+
+
+
+<a id="source-task_comments-author_name"></a>
+### `task_comments.author_name`
+
+
+
+<a id="source-task_comments-author_user_id"></a>
+### `task_comments.author_user_id`
+
+
+
+<a id="source-task_comments-created_at"></a>
+### `task_comments.created_at`
+
+
+
+<a id="source-task_comments-id"></a>
+### `task_comments.id`
+
+
+
+<a id="source-task_comments-task_id"></a>
+### `task_comments.task_id`
+
+
+
+<a id="source-task_comments-text"></a>
+### `task_comments.text`
+
+
+
+<a id="source-task_history-actor_name"></a>
+### `task_history.actor_name`
+
+
+
+<a id="source-task_history-actor_user_id"></a>
+### `task_history.actor_user_id`
+
+
+
+<a id="source-task_history-after_value"></a>
+### `task_history.after_value`
+
+
+
+<a id="source-task_history-before_value"></a>
+### `task_history.before_value`
+
+
+
+<a id="source-task_history-created_at"></a>
+### `task_history.created_at`
+
+
+
+<a id="source-task_history-event"></a>
+### `task_history.event`
+
+
+
+<a id="source-task_history-id"></a>
+### `task_history.id`
+
+
+
+<a id="source-task_history-reason"></a>
+### `task_history.reason`
+
+
+
+<a id="source-task_history-task_id"></a>
+### `task_history.task_id`
+
+
+
+<a id="source-tasks-act_id"></a>
+### `tasks.act_id`
+
+
+
+<a id="source-tasks-assignee_name"></a>
+### `tasks.assignee_name`
+
+
+
+<a id="source-tasks-assignee_user_id"></a>
+### `tasks.assignee_user_id`
+
+
+
+<a id="source-tasks-attachment_id"></a>
+### `tasks.attachment_id`
+
+
+
+<a id="source-tasks-created_at"></a>
+### `tasks.created_at`
+
+
+
+<a id="source-tasks-creator_name"></a>
+### `tasks.creator_name`
+
+
+
+<a id="source-tasks-creator_user_id"></a>
+### `tasks.creator_user_id`
+
+
+
+<a id="source-tasks-description"></a>
+### `tasks.description`
+
+
+
+<a id="source-tasks-due_date"></a>
+### `tasks.due_date`
+
+
+
+<a id="source-tasks-id"></a>
+### `tasks.id`
+
+
+
+<a id="source-tasks-object_id"></a>
+### `tasks.object_id`
+
+
+
+<a id="source-tasks-priority"></a>
+### `tasks.priority`
+
+
+
+<a id="source-tasks-project_id"></a>
+### `tasks.project_id`
+
+
+
+<a id="source-tasks-remark_id"></a>
+### `tasks.remark_id`
+
+
+
+<a id="source-tasks-status"></a>
+### `tasks.status`
+
+
+
+<a id="source-tasks-target_release_id"></a>
+### `tasks.target_release_id`
+
+
+
+<a id="source-tasks-title"></a>
+### `tasks.title`
+
+
+
+<a id="source-tasks-updated_at"></a>
+### `tasks.updated_at`
+
+
+
+<a id="source-tasks-version"></a>
+### `tasks.version`
 
 
 

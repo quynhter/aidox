@@ -17,7 +17,7 @@ LABELS = {
     'acts':'Документы', 'releases':'Выпуски', 'attachments':'Исходные файлы',
     'special_journals':'Специальные журналы', 'object_units':'Части объекта',
     'participant_periods':'Периоды участия', 'package_requirements':'Требования к комплекту',
-    'deliveries':'Передачи документов', 'delivery_remarks':'Замечания', 'delivery_events':'События передачи',
+    'deliveries':'Передачи документов', 'delivery_events':'События передачи',
     'document_versions':'Версии документов', 'generated_documents':'Сведения о созданных файлах',
     'act_resources':'Ресурсы документов', 'act_schemes':'Схемы документов', 'act_facts':'Факты документов',
     'act_entry_sources':'Работы документов', 'act_materials':'Поставки документов',
@@ -32,11 +32,14 @@ LABELS = {
     'resource_imports':'Импорты ресурсов', 'resource_import_rows':'Строки импорта',
     'act_journals':'Подключения журналов', 'final_reviews':'Проверки документов',
     'specification_pending':'Вопросы по спецификации', 'document_counters':'Нумерация документов',
-    'agent_state':'Контекст раздела',
+    'agent_state':'Контекст раздела', 'remarks':'Замечания', 'remark_comments':'Комментарии замечаний',
+    'remark_history':'История замечаний', 'remark_attachments':'Вложения замечаний',
+    'notifications':'Уведомления', 'tasks':'Задачи', 'task_comments':'Комментарии задач',
+    'task_history':'История задач',
 }
 ROOTS = {'objects','projects','resources','schemes','organizations','signatories','workspace_entries',
          'work_facts','supplies','quality_reviews','acts','releases','attachments','special_journals',
-         'object_units','participant_periods','package_requirements','deliveries','delivery_remarks',
+         'object_units','participant_periods','package_requirements','deliveries','remarks',
          'delivery_events','document_versions','organization_assignments','signatory_assignments'}
 JSON_LINKS = {'org_id':'organizations','person_id':'signatories','entry_id':'workspace_entries',
               'supply_id':'supplies','quality_review_id':'quality_reviews'}
@@ -47,7 +50,9 @@ FIELD_LABELS = {'object_id':'Объект','project_id':'Раздел','resource
     'fact_id':'Факт монтажа','supply_id':'Поставка','release_id':'Выпуск','resolution_release_id':'Выпуск исправления',
     'generated_id':'Созданный файл','delivery_id':'Передача','quality_review_id':'Проверка качества',
     'keeper_id':'Ответственный за ведение','recipient_id':'Принявший журнал','responsible_id':'Ответственный',
-    'designer_org_id':'Разработчик раздела','unit_id':'Часть объекта','order_attachment_id':'Основание полномочий'}
+    'designer_org_id':'Разработчик раздела','unit_id':'Часть объекта','order_attachment_id':'Основание полномочий',
+    'remark_id':'Замечание','target_release_id':'Выпуск замечания','responsible_user_id':'Ответственный пользователь',
+    'author_user_id':'Автор','user_id':'Пользователь','task_id':'Задача'}
 
 
 def _scope_label(c,row):
@@ -88,7 +93,7 @@ def _scope(c,pid,table,identity):
             UNION SELECT 1 FROM scheme_attachments sa JOIN schemes s ON s.id=sa.scheme_id JOIN projects p ON p.id=s.project_id WHERE sa.attachment_id=? AND p.object_id=?''', (identity,oid)*5).fetchone())
     else:
         parent={'quality_reviews':('resources','resource_id'), 'document_versions':('acts','act_id'),
-                'delivery_events':('deliveries','delivery_id'),'delivery_remarks':('deliveries','delivery_id')}.get(table)
+                'delivery_events':('deliveries','delivery_id')}.get(table)
         if not parent:raise ValueError('Не удалось определить раздел записи')
         _scope(c,pid,parent[0],row[parent[1]]);valid=True
     if not valid:raise ValueError('Запись не относится к выбранному объекту')
@@ -146,6 +151,8 @@ def _build(c,pid,table,identity):
             mandatory=any(columns[child][col]['notnull'] or columns[child][col]['pk'] for col in fields)
             # Назначение допускает ровно один уровень. Потеря уровня удаляет назначение.
             if child in ('organization_assignments','signatory_assignments') and set(fields)&{'project_id','object_id'}:mandatory=True
+            # Замечания сдачи следуют за передачей, а не становятся общими.
+            if child=='remarks' and parent=='deliveries' and set(fields)=={'delivery_id'}:mandatory=True
             reason=f'{LABELS.get(parent,parent)} {_caption(parent,row)}. '+', '.join(FIELD_LABELS.get(col,'Связь') for col in fields)
             for item in children:
                 item=dict(item)
@@ -224,7 +231,16 @@ def _build(c,pid,table,identity):
     return deleted,updated,reasons
 
 
+def _remarks_admin(table):
+    if table!='remarks':return
+    from .services.context import current_actor
+    actor=current_actor.get()
+    if actor is None or actor.role!='admin':
+        raise PermissionError('Удалять замечания может администратор')
+
+
 def preview(c,pid,table,identity):
+    _remarks_admin(table)
     deleted,updated,reasons=_build(c,pid,table,identity)
     database=c.execute('PRAGMA database_list').fetchone()[2]
     encode=lambda value:json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'))
@@ -256,6 +272,11 @@ def apply(c,pid,table,identity,token):
         values=item['values']
         c.execute(f'UPDATE {quote(t)} SET '+','.join(quote(k)+'=?' for k in values)+' WHERE rowid=?',(*values.values(),r))
     for t,r in deleted:c.execute(f'DELETE FROM {quote(t)} WHERE rowid=?',(r,))
+    # Уведомления о замечании или задаче не должны вести на удалённую запись.
+    removed_links=[(f'remark:{row.get("id")}',) for (table,_),row in deleted.items() if table=='remarks']
+    removed_links.extend((f'task:{row.get("id")}',) for (table,_),row in deleted.items() if table=='tasks')
+    if removed_links and c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='notifications'").fetchone():
+        c.executemany('DELETE FROM notifications WHERE link=?', removed_links)
     if c.execute('PRAGMA foreign_key_check').fetchone():raise ValueError('Нарушена связь данных. Удаление отменено')
     log_event(c,'records-delete',entity=table,entity_id=identity,
               after={'deleted':plan['delete_count'],'cleared':plan['clear_count'],

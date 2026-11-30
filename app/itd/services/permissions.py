@@ -14,7 +14,10 @@ LIST_ENTITIES = ('objects', 'projects', 'resources', 'schemes', 'document_types'
                  'organizations', 'signatories', 'attachments', 'audit_events',
                  'generated_documents', 'resource_sources', 'organization_assignments',
                  'signatory_assignments', 'work_facts', 'package_requirements', 'quality_reviews',
-                 'deliveries', 'delivery_events', 'delivery_remarks')
+                 'deliveries', 'delivery_events', 'remarks', 'remark_statuses',
+                 'remark_comments', 'remark_history', 'remark_attachments',
+                 'tasks', 'task_comments', 'task_history', 'package_sets',
+                 'package_requirement_links')
 
 
 def require(actor, role):
@@ -46,11 +49,25 @@ WORKSPACE_ACTIONS = [
     'fact-set',
     'form-connect',
     'journal-add',
+    'package-set-activate',
+    'package-set-add',
+    'package-set-delete',
+    'package-set-update',
     'period-set',
     'quality-review-add',
     'remark-add',
+    'remark-comment',
+    'remark-create',
+    'remark-delete',
+    'remark-file',
     'remark-resolve',
+    'remark-status',
+    'remark-status-add',
+    'remark-update',
     'requirement-add',
+    'requirement-delete',
+    'requirement-link-add',
+    'requirement-link-remove',
     'requirement-set',
     'resource-add',
     'resource-card-save',
@@ -62,14 +79,23 @@ WORKSPACE_ACTIONS = [
     'special-journal-save',
     'supply-add',
     'supply-set',
+    'task-comment',
+    'task-create',
+    'task-transition',
+    'task-update',
     'unit-add',
     'update',
 ]
 
 
+ADMIN_ACTIONS = {'remark-delete', 'remark-status-add', 'package-set-delete'}
+
+
 def action_policy(action):
     if action not in WORKSPACE_ACTIONS:
         raise ValueError('Неизвестная ручная операция')
+    if action in ADMIN_ACTIONS:
+        return Policy('admin', True)
     return Policy('viewer', False) if action in ACTION_READS else Policy('editor', True)
 
 CLI_COMMANDS = {
@@ -104,6 +130,7 @@ CLI_COMMANDS = {
     'organization-add',
     'package-export',
     'package-matrix',
+    'package-set-list',
     'project-activate',
     'project-add',
     'project-check',
@@ -122,7 +149,9 @@ CLI_COMMANDS = {
     'release-unselect',
     'release-verify',
     'remark-add',
+    'remark-list',
     'remark-resolve',
+    'remark-show',
     'requirement-add',
     'requirement-set',
     'resource-add',
@@ -131,6 +160,8 @@ CLI_COMMANDS = {
     'spec-compare',
     'spec-import',
     'statement-xlsx',
+    'task-list',
+    'task-show',
     'template-schema',
     'title-add',
     'title-config',
@@ -146,6 +177,7 @@ CLI_READS = {
     'release-list', 'release-verify', 'project-context', 'title-config', 'package-export',
     'doctor', 'read-document', 'template-schema', 'knowledge-status', 'knowledge-search',
     'knowledge-show', 'knowledge-validate', 'knowledge-index', 'knowledge-export',
+    'remark-list', 'remark-show', 'task-list', 'task-show', 'package-set-list',
 }
 
 
@@ -171,6 +203,14 @@ WEB_READS = {
     '/api/configuration': 'editor', '/api/download': 'editor', '/api/original': 'editor',
     '/api/package': 'editor',
     '/api/journal-docx': 'viewer',
+    '/api/remarks': 'viewer', '/api/remark': 'viewer', '/api/remark-csv': 'viewer',
+    '/api/remark-statuses': 'viewer', '/api/remark-file': 'viewer', '/api/notifications': 'viewer',
+    '/api/assignees': 'editor',
+    '/api/tasks': 'viewer', '/api/task': 'viewer', '/api/task-csv': 'viewer',
+    '/api/task-targets': 'viewer',
+    '/api/package-sets': 'viewer', '/api/package-set': 'viewer',
+    '/api/package-set-targets': 'viewer', '/api/package-set/csv': 'viewer',
+    '/api/overview': 'viewer',
 }
 
 ACCOUNT_POLICIES = {
@@ -178,6 +218,7 @@ ACCOUNT_POLICIES = {
     'token-revoke': Policy('viewer', True), 'token-list-all': Policy('admin', False),
     'token-revoke-any': Policy('admin', True),
     'list': Policy('admin', False), 'profile': Policy('viewer', True),
+    'assignees': Policy('editor', False),
     'rotate-self': Policy('viewer', True), 'create': Policy('admin', True),
     'role': Policy('admin', True), 'delete': Policy('admin', True),
     'rotate-user': Policy('admin', True),
@@ -191,6 +232,7 @@ WEB_POSTS = {
     '/api/versions/create', '/api/versions/save', '/api/versions/delete',
     '/api/versions/regenerate', '/api/resource-import/stage',
     '/api/resource-import/preview', '/api/resource-import/commit',
+    '/api/notification-read',
 }
 
 
@@ -208,6 +250,8 @@ def web_policy(route, data=None, *, read=False):
         policy = action_policy(data.get('action'))
         # Preserve the existing HTTP viewer contract (only context is exposed).
         return Policy('viewer' if data.get('action') == 'context' else 'editor', policy.write)
+    if route == '/api/notification-read':
+        return Policy('viewer', True)
     return Policy('editor', route not in {
         '/api/versions/list', '/api/templates/inspect', '/api/resource-import/preview', '/api/configuration/preview',
         '/api/files/plan',

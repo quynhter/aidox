@@ -7,7 +7,7 @@ from threading import RLock
 from .accounts import Accounts
 from .db import MIGRATIONS,connect,initialize
 from .paths import ROOT,database_workspace,itd_root,previous_itd_roots
-from .services.context import Actor,ServiceContext
+from .services.context import Actor,ServiceContext,actor_name
 DB_LOG=logging.getLogger('itd.db')
 
 def prepare_database(path):
@@ -107,7 +107,7 @@ class WorkspaceState:
         from .services.queries import check_workspace_switch
         user = self.accounts.get(user_id)
         check_workspace_switch(ServiceContext(database=self.database),
-                               Actor(user_id=user_id, role=user['role'], source='web'))
+                               Actor(user_id=user_id, role=user['role'], source='web', name=actor_name(user)))
         self.prepare_workspace_database(database)
         if explicit_folder:
             folder.mkdir(exist_ok=True)

@@ -418,6 +418,10 @@ class HttpTests(WorkspaceFixture, unittest.TestCase):
         self.assertEqual(self.request('/api/bootstrap')[0], 200)
         self.assertEqual(self.request('/')[0], 200)
         self.assertEqual(self.request('/journals.js')[0], 200)
+        self.assertEqual(self.request('/remarks.js')[0], 200)
+        self.assertEqual(self.request('/notifications.js')[0], 200)
+        self.assertEqual(self.request('/tasks.js')[0], 200)
+        self.assertEqual(self.request('/package-sets.js')[0], 200)
         self.assertEqual(self.request('/../../AGENTS.md')[0], 404)
 
     def test_file_upload_duplicate_and_path_validation(self):

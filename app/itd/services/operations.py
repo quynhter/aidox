@@ -63,6 +63,9 @@ def run_web_operation(ctx, actor, connection, route, data):
     if route == '/api/action':
         return _workspace_action(ctx, actor, connection, data.get('project_id'),
                                  data.get('action'), data.get('data', {}))
+    if route == '/api/notification-read':
+        from ..notifications import mark_read
+        return mark_read(connection, actor.user_id, data.get('ids'))
     from .documents import mutate
     return mutate(connection, route, data, ctx)
 
@@ -146,7 +149,7 @@ def execute_web(ctx, actor, route, data):
                 connection.execute('PRAGMA query_only = ON')
             before = connection.total_changes
             result = run_web_operation(ctx, actor, connection, route, data)
-            if policy.write and connection.total_changes > before:
+            if policy.write and connection.total_changes > before and route != '/api/notification-read':
                 log_event(connection, route, entity='projects', entity_id=data.get('project_id'))
             return result
 

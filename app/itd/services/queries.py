@@ -33,6 +33,80 @@ def download(connection, project_id, release_id):
     return FileResult(path.read_bytes(), 'application/octet-stream', file[0] if file else path.name)
 
 
+def remark_filters(query):
+    def first(key):
+        return query.get(key, [None])[0]
+    def number(key):
+        value = first(key)
+        if value in (None, ''):
+            return None
+        return int(value)
+    return {'object_id': number('object_id'), 'project_id': number('project_id'),
+            'status': first('status'), 'q': first('q'), 'overdue': first('overdue'),
+            'limit': number('limit') or 200}
+
+
+def required_id(query, key, label):
+    value = query.get(key, [None])[0]
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        raise ValueError(f'Не указан идентификатор: {label}') from None
+    if number <= 0:
+        raise ValueError(f'Не указан идентификатор: {label}')
+    return number
+
+
+def csv_cell(value):
+    text = '' if value is None else str(value)
+    if text.startswith(('=', '+', '-', '@', '\t', '\r')):
+        text = "'" + text
+    return '"' + text.replace('"', '""') + '"'
+
+
+def csv_text(headers, rows):
+    lines = [';'.join(csv_cell(value) for value in headers)]
+    lines.extend(';'.join(csv_cell(value) for value in row) for row in rows)
+    return '\r\n'.join(lines) + '\r\n'
+
+
+def remark_csv(rows):
+    headers = ('Номер', 'Дата', 'Объект', 'Раздел', 'Документ', 'Описание', 'Ответственный',
+               'Срок устранения', 'Просрочено', 'Статус', 'Дата закрытия', 'Автор')
+    return csv_text(headers, [(
+        item['number'], item['remark_date'], item['object_name'], item['project_label'],
+        item['target_label'], item['description'], item['responsible_name'], item['due_date'],
+        'Да' if item['overdue'] else 'Нет', item['status'], item['closed_at'], item['author_name'],
+    ) for item in rows])
+
+
+def task_filters(query, actor):
+    filters = remark_filters(query)
+    def integer(key, default):
+        try:
+            return int(query.get(key, [default])[0] or default)
+        except (TypeError, ValueError):
+            raise ValueError(f'Неверное значение параметра {key}') from None
+    filters['priority'] = query.get('priority', [None])[0]
+    filters['scope'] = query.get('scope', ['all'])[0]
+    filters['overdue'] = query.get('overdue', [None])[0]
+    filters['sort'] = query.get('sort', ['due'])[0]
+    filters['page'] = integer('page', 1)
+    filters['limit'] = integer('limit', 50)
+    filters['user_id'] = actor.user_id if type(actor.user_id) is int else None
+    return filters
+
+
+def task_csv(rows):
+    headers = ('№', 'Задача', 'Объект', 'Раздел', 'Исполнитель', 'Срок', 'Приоритет',
+               'Состояние', 'Просрочено', 'Создал', 'Связанная запись')
+    return csv_text(headers, [(
+        item['id'], item['title'], item['object_name'], item['project_label'], item['assignee_name'],
+        item['due_date'], item['priority'], item['status'], 'Да' if item['overdue'] else 'Нет',
+        item['creator_name'], item['target_label'],
+    ) for item in rows])
+
+
 def query_web(ctx, actor, route, query, *, revision=None):
     policy = web_policy(route, read=True)
     with operation(ctx, actor, route, policy):
@@ -121,6 +195,88 @@ def query_web(ctx, actor, route, query, *, revision=None):
                            release_ids=[item['release_id'] for item in result['releases']],
                            source=actor.source, user_id=actor.user_id)
                     return FileResult(target.read_bytes(), 'application/zip', 'ИТД.zip')
+            if route == '/api/remark-statuses':
+                from ..remarks import statuses
+                return {'statuses': statuses(c)}
+            if route == '/api/remarks':
+                from ..remarks import list_rows
+                return list_rows(c, remark_filters(query))
+            if route == '/api/remark':
+                from ..remarks import detail
+                return detail(c, required_id(query, 'id', 'замечание'))
+            if route == '/api/remark-file':
+                from ..archive import archived_path, digest
+                from ..storage import directory
+                aid = required_id(query, 'attachment_id', 'вложение замечания')
+                item = c.execute(
+                    'SELECT a.* FROM attachments a JOIN remark_attachments ra ON ra.attachment_id=a.id WHERE a.id=?',
+                    (aid,)).fetchone()
+                if item is None:
+                    raise ValueError('Файл не приложен к замечанию')
+                stored = c.execute('SELECT id FROM files WHERE attachment_id=?', (aid,)).fetchone()
+                path = directory(c)/stored[0] if stored else archived_path(
+                    ctx.database.parent / 'archive', item['storage_path'])
+                if not path.is_file() or digest(path) != item['sha256']:
+                    raise ValueError('Целостность вложения не подтверждена')
+                return FileResult(path.read_bytes(), 'application/octet-stream', item['original_name'])
+            if route == '/api/remark-csv':
+                from ..remarks import list_rows
+                from ..read_audit import record
+                filters = remark_filters(query)
+                rows = list_rows(c, filters)['remarks']
+                record(ctx.database, 'remark-csv', project_id=filters['project_id'] or 0,
+                       release_ids=[], source=actor.source,
+                       user_id=actor.user_id if type(actor.user_id) is int else None)
+                return FileResult(remark_csv(rows).encode('utf-8-sig'), 'text/csv; charset=utf-8',
+                                  'Замечания.csv')
+            if route == '/api/tasks':
+                from ..tasks import list_rows
+                return list_rows(c, task_filters(query, actor))
+            if route == '/api/task':
+                from ..tasks import detail
+                return detail(c, required_id(query, 'id', 'задача'))
+            if route == '/api/task-targets':
+                from ..tasks import targets
+                return targets(c, required_id(query, 'object_id', 'объект'))
+            if route == '/api/task-csv':
+                from ..tasks import list_rows
+                from ..read_audit import record
+                filters = task_filters(query, actor)
+                filters.update(limit=100, page=1)
+                rows = list_rows(c, filters)['tasks']
+                record(ctx.database, 'task-csv', project_id=filters['project_id'] or 0,
+                       release_ids=[], source=actor.source,
+                       user_id=actor.user_id if type(actor.user_id) is int else None)
+                return FileResult(task_csv(rows).encode('utf-8-sig'), 'text/csv; charset=utf-8',
+                                  'Задачи.csv')
+            if route == '/api/overview':
+                from ..summary import overview
+                return overview(c, required_id(query, 'object_id', 'объект'),
+                                actor.user_id if type(actor.user_id) is int else None)
+            if route == '/api/package-sets':
+                from ..package_sets import list_sets
+                return list_sets(c, required_id(query, 'project_id', 'раздел'))
+            if route == '/api/package-set':
+                from ..package_sets import detail
+                return detail(c, required_id(query, 'id', 'комплект'))
+            if route == '/api/package-set-targets':
+                from ..package_sets import targets
+                return targets(c, required_id(query, 'project_id', 'раздел'))
+            if route == '/api/package-set/csv':
+                from ..package_sets import missing_rows
+                from ..read_audit import record
+                pid = required_id(query, 'project_id', 'раздел')
+                set_id = required_id(query, 'set_id', 'комплект') if query.get('set_id', [''])[0] else None
+                data = missing_rows(c, pid, set_id)
+                record(ctx.database, 'package-set-csv', project_id=pid, release_ids=[],
+                       source=actor.source, user_id=actor.user_id if type(actor.user_id) is int else None)
+                headers = ('№', 'Требование', 'Вид', 'Обязательность', 'Состояние', 'Причина')
+                return FileResult(csv_text(headers, data['rows']).encode('utf-8-sig'),
+                                  'text/csv; charset=utf-8', 'Недостающие документы.csv')
+            if route == '/api/notifications':
+                from ..notifications import list_for_user
+                user_id = actor.user_id if type(actor.user_id) is int else None
+                return list_for_user(c, user_id, limit=int(query.get('limit', ['50'])[0]))
             raise ValueError('Страница не найдена')
 
 

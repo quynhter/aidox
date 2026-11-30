@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from .assistant_files import AttachmentError, MAX_BYTES
 from .assistant_runtime import Runtime
 from . import llm, tools
-from .services.context import Actor
+from .services.context import Actor, actor_name
 from .services.permissions import require
 from .services import providers
 
@@ -23,7 +23,8 @@ def install(app, state):
         user = authenticate(state,token,bearer=bearer)
         if user['workspace_id'] != workspace_id:
             raise PermissionError('Рабочее пространство изменилось')
-        return Actor(user_id=user['id'],role=user['role'],source='assistant',on_behalf_of=user['id'])
+        return Actor(user_id=user['id'],role=user['role'],source='assistant',on_behalf_of=user['id'],
+                     name=actor_name(user))
 
     def prepare(request):
         check_site(request)

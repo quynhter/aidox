@@ -23,6 +23,11 @@ def _execute(accounts, actor, operation, data):
         return accounts.revoke_token(data.get('id'), actor.user_id if operation == 'token-revoke' else None)
     if operation == 'list':
         return accounts.list()
+    if operation == 'assignees':
+        return [{'id': item['id'],
+                 'name': ' '.join(part for part in (item['first_name'], item['last_name']) if part).strip(),
+                 'role': item['role']}
+                for item in accounts.list() if item['role'] in ('editor', 'admin')]
     if operation == 'profile':
         return accounts.save_profile(actor.user_id, data)
     if operation == 'rotate-self':

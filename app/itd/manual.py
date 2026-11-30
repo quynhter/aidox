@@ -225,10 +225,23 @@ def journal_add(c,project_id,data):
     return {'act_id':aid}
 
 
+def _requirement_records(c,project_id):
+    records=[]
+    for requirement in c.execute('SELECT * FROM package_requirements WHERE project_id=? ORDER BY sort_order,id',(project_id,)):
+        item=dict(requirement)
+        links=[dict(link) for link in c.execute('SELECT * FROM package_requirement_links WHERE requirement_id=?',(item['id'],))]
+        item['links_count']=len(links)
+        if len(links)==1:
+            for kind,column in (('act','act_id'),('attachment','attachment_id'),('scheme','scheme_id'),('xlsx','release_id')):
+                item[column]=links[0][column] if links[0]['kind']==kind else None
+        records.append(item)
+    return records
+
+
 def context(c,project_id):
     project=row(c,'projects',project_id)
     return {'supplies':supply_balance(c,project_id),
-      'requirements_records':[dict(r) for r in c.execute('SELECT * FROM package_requirements WHERE project_id=?',(project_id,))],
+      'requirements_records':_requirement_records(c,project_id),
       'org_assignments':[dict(r) for r in c.execute('SELECT * FROM organization_assignments WHERE object_id=? OR project_id=?',(project['object_id'],project_id))],
       'sig_assignments':[dict(r) for r in c.execute('SELECT * FROM signatory_assignments WHERE object_id=? OR project_id=? ORDER BY id',(project['object_id'],project_id))],
       'allocations':[dict(r) for r in c.execute('SELECT m.* FROM act_materials m JOIN acts a ON a.id=m.act_id WHERE a.project_id=?',(project_id,))],
@@ -240,8 +253,19 @@ def context(c,project_id):
 
 def execute(c,project_id,action,data):
     """Одна разрешённая операция по точным ID; используется CLI и HTTP."""
+    # Замечания и задачи принадлежат объекту, а не разделу: проект не требуется.
+    if action.startswith('remark-') and action not in ('remark-add','remark-resolve'):
+        from . import remarks
+        return remarks.execute(c,action,data)
+    if action.startswith('task-'):
+        from . import tasks
+        return tasks.execute(c,action,data)
     project=row(c,'projects',project_id)
     if not isinstance(data,dict): raise ValueError('Ожидается объект данных')
+    if action.startswith('package-set-') or action in ('requirement-add','requirement-set',
+            'requirement-delete','requirement-link-add','requirement-link-remove'):
+        from . import package_sets
+        return package_sets.execute(c,project_id,action,data)
     if action=='context': return context(c,project_id)
     if action in ('delete-preview','delete-apply'):
         from . import deletion
@@ -339,13 +363,17 @@ def execute(c,project_id,action,data):
         from .form_catalog import connect_form
         return connect_form(c, data.get('code'))
     from . import workflow as w
-    if action in ('requirement-add','delivery-add','fact-add','quality-review-add'):
-        return {'requirement-add':w.add_requirement,'delivery-add':w.add_delivery,'fact-add':w.add_fact,'quality-review-add':w.add_quality_review}[action](c,project_id,data)
-    if action in ('requirement-set','delivery-set','fact-set','remark-resolve'):
-        table,fn={'requirement-set':('package_requirements',w.set_requirement),'delivery-set':('deliveries',w.set_delivery),'fact-set':('work_facts',w.set_fact_status),'remark-resolve':('delivery_remarks',w.resolve_remark)}[action]
-        if table=='delivery_remarks':
-            r=row(c,table,data['id']);same_project(c,'deliveries',r['delivery_id'],project_id)
-        else: same_project(c,table,data['id'],project_id)
+    if action in ('delivery-add','fact-add','quality-review-add'):
+        return {'delivery-add':w.add_delivery,'fact-add':w.add_fact,'quality-review-add':w.add_quality_review}[action](c,project_id,data)
+    if action=='remark-resolve':
+        linked=c.execute('SELECT delivery_id FROM remarks WHERE id=?',(data.get('id'),)).fetchone()
+        if linked is None or linked[0] is None:
+            raise ValueError('Замечание сдачи не найдено')
+        same_project(c,'deliveries',linked[0],project_id)
+        return w.resolve_remark(c,data['id'],data['changes'],data['expected'])
+    if action in ('delivery-set','fact-set'):
+        table,fn={'delivery-set':('deliveries',w.set_delivery),'fact-set':('work_facts',w.set_fact_status)}[action]
+        same_project(c,table,data['id'],project_id)
         return fn(c,data['id'],data['changes'],data['expected'])
     if action=='remark-add':
         same_project(c,'deliveries',data['delivery_id'],project_id)

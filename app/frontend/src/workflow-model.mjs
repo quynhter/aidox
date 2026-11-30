@@ -32,7 +32,7 @@ function findingDetails(f){
  return Object.entries(f).filter(([k])=>k!=='code').map(([k,v])=>(labels[k]||({supply_id:'Поставка',entry_id:'Работа'})[k]||k)+': '+(Array.isArray(v)?v.map(id=>display(k,id)).join('; '):display(k,v))).join('. ');
 }
 function findingDestination(code){
- if(code==='requirements_not_configured'||code.startsWith('requirement_'))return ['requirements','Состав комплекта'];
+ if(code==='requirements_not_configured'||code==='set_empty'||code.startsWith('requirement_'))return ['requirements','Состав комплекта'];
  if(code==='open_remark')return ['delivery','Замечания'];
  if(code.startsWith('quality_')||code==='work_supply_invalid'||code==='supply_overallocated')return ['incoming','Входной контроль'];
  if(code.startsWith('fact_')||code.startsWith('facts_')||code==='qty_fact_unknown'||code==='specification_pending')return ['resources','Ресурсы и монтаж'];

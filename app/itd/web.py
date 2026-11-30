@@ -28,7 +28,7 @@ from .accounts import Accounts, SessionExpired
 from .http_origin import public_origin, request_origin
 from .paths import ROOT, database_workspace, default_database, default_templates, itd_root, previous_itd_roots
 from .services.projections import bootstrap, project_data
-from .services.context import Actor, ServiceContext
+from .services.context import Actor, ServiceContext, actor_name
 from .services.permissions import require
 
 from .server_state import WorkspaceState, prepare_database
@@ -137,12 +137,12 @@ class Handler(BaseHTTPRequestHandler):
 
     @staticmethod
     def service_actor(user):
-        return Actor(user_id=user['id'], role=user['role'], source='web')
+        return Actor(user_id=user['id'], role=user['role'], source='web', name=actor_name(user))
 
     def get_route(self):
         try:
             url = urlsplit(self.path)
-            if url.path in ('/', '/design.js', '/design.css', '/design-LICENSE.txt', '/logo.svg', '/favicon.svg', '/deletion.js', '/tables.js', '/account.js', '/configuration.js', '/document-versions.js', '/field-functions.js', '/act-fields.js', '/journals.js', '/resources.js', '/ojr-ui.js', '/dialogs.js', '/app.js', '/knowledge.js', '/knowledge-markdown.js', '/templates.js', '/manual.js', '/ui.js', '/style.css', '/open-sans-regular.ttf', '/open-sans-semibold.ttf', '/open-sans-bold.ttf', '/open-sans-LICENSE.txt'):
+            if url.path in ('/', '/design.js', '/design.css', '/design-LICENSE.txt', '/logo.svg', '/favicon.svg', '/deletion.js', '/tables.js', '/account.js', '/configuration.js', '/document-versions.js', '/field-functions.js', '/act-fields.js', '/journals.js', '/resources.js', '/ojr-ui.js', '/dialogs.js', '/app.js', '/remarks.js', '/notifications.js', '/tasks.js', '/package-sets.js', '/knowledge.js', '/knowledge-markdown.js', '/templates.js', '/manual.js', '/ui.js', '/style.css', '/open-sans-regular.ttf', '/open-sans-semibold.ttf', '/open-sans-bold.ttf', '/open-sans-LICENSE.txt'):
                 self.check_host()
                 path = ASSETS / ('index.html' if url.path == '/' else url.path[1:])
                 self.send_bytes(path.read_bytes(), mimetypes.guess_type(path)[0] + '; charset=utf-8')
@@ -155,6 +155,10 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if url.path == '/api/account':
                 self.send_json(user)
+                return
+            if url.path == '/api/assignees':
+                from .services.accounts import execute
+                self.send_json(execute(self.server.accounts, self.service_actor(user), 'assignees', {}))
                 return
             if url.path == '/api/admin':
                 from .services.accounts import execute
