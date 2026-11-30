@@ -36,8 +36,8 @@ test('registry shows counters, scope toggles and escaped rows',()=>{
  assert.match(html,/data-task-new/);
  assert.match(html,/data-open-task="5"/);
  assert.match(html,/Проверить крепление/);
- assert.match(html,/task-priority high/);
- assert.match(html,/task-status is-open/);
+ assert.match(html,/Высокий/);
+ assert.match(html,/Новая/);
  assert.match(html,/remark-overdue">Да/);
  dom.window.close();
 });

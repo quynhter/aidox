@@ -30,7 +30,7 @@ function remarkRowCells(item){
   esc(item.responsible_name||'—'),
   esc(item.due_date?displayTableDate(item.due_date):'—'),
   item.overdue?'<span class="remark-overdue">Да</span>':'Нет',
-  remarkStatusPill(item),
+  `<span class="status-text">${esc(item.status)}</span>`,
   `<button type="button" class="secondary" data-open-remark="${item.id}" aria-label="Открыть замечание ${esc(item.number)}">Открыть</button>`,
  ];
 }

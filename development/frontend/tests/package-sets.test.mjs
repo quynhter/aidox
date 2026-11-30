@@ -30,8 +30,8 @@ test('cards show progress, counters and role actions',()=>{
  editor.w.__setPackageSetsData({sets:[set,{...set,id:4,name:'Дополнительный',is_active:0,stats:{...stats,percent:0}}]});
  const html=editor.w.packageSetsPage();
  assert.match(html,/Комплект ИД/);
- assert.match(html,/aria-label="Готовность 63 процентов"/);
- assert.match(html,/Готовность 63%/);
+ assert.match(html,/aria-label="Готовность комплекта"/);
+ assert.match(html,/Готово 2 · в работе 1 · нет 1/);
  assert.match(html,/data-package-set-open="3"/);
  assert.match(html,/data-package-set-new/);
  assert.doesNotMatch(html,/data-package-set-delete/);

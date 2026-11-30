@@ -57,8 +57,8 @@ function taskRowCells(item){
   esc([item.object_name,item.project_label].filter(Boolean).join(' · ')||'—'),
   esc(item.assignee_name||'Не назначен'),
   esc(item.due_date?displayTableDate(item.due_date):'—'),
-  taskPriorityPill(item),
-  taskStatusPill(item),
+  `<span class="status-text">${esc(item.priority)}</span>`,
+  `<span class="status-text">${esc(item.status)}</span>`,
   item.overdue?'<span class="remark-overdue">Да</span>':'Нет',
   `<button type="button" class="secondary" data-open-task="${item.id}" aria-label="Открыть задачу ${esc(item.title)}">Открыть</button>`,
  ];

@@ -9,10 +9,10 @@ function notificationsPage(){
  const items=notificationsData.items||[];
  html+=`<div class="toolbar"><button type="button" data-notifications-read ${notificationsData.unread?'':'disabled'}>Прочитать все</button>`
   +`<span class="small" role="status">Непрочитанных: ${notificationsData.unread}</span></div>`;
- html+=card('События',items.length?`<ul class="remark-feed">${items.map(item=>`<li${item.is_read?'':' class="is-unread"'}>`
+ html+=card('События',items.length?`<ul class="remark-feed notifications-list">${items.map(item=>`<li${item.is_read?'':' class="is-unread"'}>`
   +`<button type="button" class="ghost" data-notification-open="${item.id}">${esc(item.text)}</button>`
   +`<small>${esc(notificationKind(item.kind))} · ${esc(formatDateTime(item.created_at))}${item.is_read?'':' · не прочитано'}</small></li>`).join('')}</ul>`
-  :'<p class="empty">Уведомлений пока нет. Они появятся при назначении ответственного и смене статуса замечания.</p>','clock');
+  :'<div data-astryx-empty data-title="Уведомлений пока нет" data-description="Они появятся при назначении ответственного и смене статуса замечания."></div>','clock');
  return html;
 }
 async function loadNotifications(){notificationsData=await api('/api/notifications?limit=100');}
