@@ -388,6 +388,14 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
 .write-preview-field dt{font-weight:600;overflow-wrap:anywhere}
 .write-preview-field dd,#write-preview-content pre{overflow-wrap:anywhere;white-space:pre-wrap}
 .write-preview-value-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* Комплекты ИД: заголовок переносится, бейдж «Активный» не сжимается до многоточия. */
+.package-set-card .split{align-items:flex-start}
+.package-set-card .split>h3{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.package-set-card .split>.astryx-badge{flex:0 0 auto}
+/* Карточке с бейджем нужна колонка шире прежних 280 px: иначе на широком экране
+   auto-fill дробит сетку и заголовок с бейджем делят слишком мало места. */
+.package-set-grid{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+@media(max-width:740px){.package-set-grid{grid-template-columns:1fr}}
 /* Комплекты ИД: компактные счётчики под полосой готовности. */
 .package-set-counters{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted)}
 .package-set-counters>div{display:flex;align-items:baseline;gap:5px;min-width:0}
