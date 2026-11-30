@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Banner,Button,Card,Collapsible,Selector,Skeleton} from '@astryxdesign/core';
+import {Banner,Button,Collapsible,Section,Selector,Skeleton} from '@astryxdesign/core';
 import {BrowseTable} from './astryx-tables.jsx';
 import {createApiClient,saveFile as defaultSaveFile} from './api-v1.mjs';
 
@@ -43,7 +43,7 @@ export function SourceFiles({projectId,role,workspaceId='',getToken,onSessionExp
   rows:files.map(file=>{const cells=[file.original_name||file.title||'',types[fileType(file)]||types.other];return {_key:String(file.id),_source:file,_cells:[...cells.map((text,index)=>({text,content:index===0?<Button label={text||'Открыть файл'} variant="ghost" isDisabled={busy} onClick={()=>{if(isDirty()){setError('Сначала сохраните изменения.');return;}onOpen?.(file);}}/>:text})),...(allowDelete?[{text:'',content:<Button label="Удалить" variant="destructive" aria-label={'Удалить запись: '+cells[0]} isDisabled={busy} onClick={()=>{if(isDirty()){setError('Сначала сохраните изменения.');return;}onDelete('attachments',file.id);}}/>}]:[])],_search:cells.join(' ').toLocaleLowerCase('ru').replaceAll('ё','е'),c0:cells[0],c1:cells[1]};}),
   exportRows:items=>saveFile({blob:new Blob([csv(items)],{type:'text/csv;charset=utf-8'}),filename:'Исходные файлы.csv'}),syncChoices:()=>{},
  }),[files,workspaceId,projectId,role,busy,onOpen,onDelete,allowDelete,tableHeaders,isDirty,saveFile]);
- return <Card padding={4} data-source-files-api="v1"><Collapsible trigger="Исходные файлы" defaultIsOpen={false}>
+ return <Section padding={4} data-source-files-api="v1"><Collapsible trigger="Исходные файлы" defaultIsOpen={false}>
   {role!=='viewer'&&<><Selector label="Что загружаете" options={Object.entries(types).map(([value,label])=>({value,label}))} value={type} onChange={setType} isDisabled={busy}/>
    <div className="file-drop" role="group" aria-label="Добавить исходные файлы"
     onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect='copy';}}
@@ -58,5 +58,5 @@ export function SourceFiles({projectId,role,workspaceId='',getToken,onSessionExp
    <p className="hint">Файлы сохраняются в архиве выбранного раздела.</p></>}
   {error&&<Banner status="error" title="Не удалось выполнить операцию" description={error}/>}
   {loading?<Skeleton aria-label="Загрузка исходных файлов" height={120}/>:<BrowseTable key={snapshot.key} snapshot={snapshot}/>}
- </Collapsible></Card>;
+ </Collapsible></Section>;
 }

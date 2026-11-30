@@ -142,7 +142,7 @@ function roleField(value){
  return `<label class="field"><span>Роль</span><select name="role">${Object.entries(roleNames).map(([role,label])=>option(role,label,value)).join('')}</select></label>`;
 }
 function accountCard(key, heading, body, iconName){
-  return `<section class="card" data-account-panel="${key}"${key===accountTab?'':' hidden'}><h2 class="card-title"><span class="icon" aria-hidden="true">${icon(iconName)}</span>${heading}</h2>${body}</section>`;
+  return `<section data-astryx-section data-account-panel="${key}"${key===accountTab?'':' hidden'}><div class="card-title">${icon(iconName)}<h3>${heading}</h3></div>${body}</section>`;
 }
 function accountTabs(tabs){
   return `<nav class="tabs" aria-label="Разделы настроек">${tabs.map(([key,label])=>`<button type="button" data-account-tab="${key}" class="${key===accountTab?'active':''}" ${key===accountTab?'aria-current="page"':''}>${label}</button>`).join('')}</nav>`;

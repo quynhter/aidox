@@ -1,5 +1,5 @@
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {Banner,Button,Card,CheckboxInput,DateInput,Heading,Skeleton} from '@astryxdesign/core';
+import {Banner,Button,CheckboxInput,DateInput,Heading,Section,Skeleton} from '@astryxdesign/core';
 import {BrowseTable} from './astryx-tables.jsx';
 import {createApiClient,saveFile as defaultSaveFile} from './api-v1.mjs';
 import {workCsv,workLabels,workRows,workSearch,workValues} from './work-table.mjs';
@@ -33,9 +33,9 @@ export function WorkRecords({projectId,role,workspaceId='',getToken,onSessionExp
  const snapshot={key:'work-api-v2:'+workspaceId+':'+projectId+':'+role,title:'Сведения о выполнении работ',headers,rows,selectable:true,hasGroups:filters.group,initialQuery:initialFilters.search||'',onQueryChange:setQuery,extraFilters,resetExtraFilters:resetFilters,syncChoices:choose,
   exportRows:items=>saveFile({blob:new Blob([workCsv(items,project)],{type:'text/csv;charset=utf-8'}),filename:'Сведения о выполнении работ.csv'}),
  };
- return <Card padding={4} data-work-api="v1"><Heading level={2} hasCapsize={false}>Сведения о выполнении работ</Heading>
+ return <Section padding={4} data-work-api="v1"><Heading level={2} hasCapsize={false}>Сведения о выполнении работ</Heading>
   <div className="toolbar">{role!=='viewer'&&<><Button label="Добавить запись" isDisabled={loading||!project} onClick={()=>perform(onCreate)}/>{chosen.size>0&&<Button label="Сформировать акт" variant="secondary" onClick={()=>perform(onCreateAct)}/>}</>}</div>
   {error&&<Banner title="Не удалось выполнить операцию" description={error} status="error"/>}
   {loading?<Skeleton aria-label="Загрузка работ" height={160}/>:project?<BrowseTable key={snapshot.key} snapshot={snapshot}/>:<Button label="Повторить загрузку" variant="secondary" onClick={()=>setRetry(n=>n+1)}/>}
- </Card>;
+ </Section>;
 }

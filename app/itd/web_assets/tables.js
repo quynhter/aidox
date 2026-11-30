@@ -220,7 +220,7 @@ function renderTableTotals(model,matched){
 }
 function tableCsvValue(value){return `"${String(value).replaceAll('"','""')}"`;}
 function tableExportName(table){
-  const title=table.closest('.card')?.querySelector('h2,h3')?.textContent.trim()||'Таблица';
+  const title=table.closest('.card,.section-island')?.querySelector('h2,h3')?.textContent.trim()||'Таблица';
   return title.replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim()||'Таблица';
 }
 function downloadTableCsv(table,model,rows,name=tableExportName(table)){

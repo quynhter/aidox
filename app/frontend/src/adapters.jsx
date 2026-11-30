@@ -53,7 +53,10 @@ export function createAdapters({mount,primitive,isReactOwned,flush}){
  function enhanceSections(){
   for(const source of document.querySelectorAll('section[data-astryx-section]')){
    if(isReactOwned(source)||sections.has(source))continue;
-   const nodes=[...source.childNodes],host=document.createElement('div');host.className='section-island';source.before(host);source.remove();sections.set(source,host);
+   const nodes=[...source.childNodes],host=document.createElement('div');host.className='section-island';
+   // Keep business attributes (hidden tab panels, data-account-panel) on the mount host.
+   for(const attr of source.attributes)if(attr.name!=='class'&&attr.name!=='data-astryx-section')host.setAttribute(attr.name,attr.value);
+   source.before(host);source.remove();sections.set(source,host);
    mount(host,<Section variant={source.dataset.variant||'section'}><NativeContent nodes={nodes}/></Section>);
   }
  }

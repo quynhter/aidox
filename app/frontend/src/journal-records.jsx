@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import {Banner,Button,Card,Heading,Skeleton} from '@astryxdesign/core';
+import {Banner,Button,Heading,Section,Skeleton} from '@astryxdesign/core';
 import {BrowseTable} from './astryx-tables.jsx';
 import {createApiClient,saveFile as defaultSaveFile} from './api-v1.mjs';
 import {journalBlocks} from './journal-model.mjs';
@@ -11,7 +11,7 @@ export function JournalBlock({block,context,editable,perform,onTool,onOpen,onDel
  const snapshot={key:context+':'+block.key,title:block.title,headers,hasGroups:false,selectable:false,
   rows:block.rows.map(row=>{const values=row.values.map(v=>String(v??''));return {_key:String(row.id),_source:row,_search:values.join(' ').toLocaleLowerCase('ru').replaceAll('ё','е'),...Object.fromEntries(values.map((v,i)=>['c'+i,v])),_cells:[...values.map((text,index)=>({text,content:row.action&&index===row.nameIndex?<Button label={text||'Открыть запись'} variant="ghost" onClick={()=>perform(onOpen,row.action,row.item)}/>:text})),...(deletable?[{text:'',content:row.entity?<Button label="Удалить" aria-label={'Удалить запись: '+(row.values[row.nameIndex??0]||row.id)} variant="destructive" onClick={()=>perform(onDelete,row.entity,row.recordId??row.id)}/>:null}]:[])]};}),
   exportRows:rows=>{const csv='\ufeff'+[block.headers,...rows.map(row=>row.values)].map(row=>row.map(v=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,"'$&").replaceAll('"','""')+'"').join(';')).join('\r\n');saveFile({blob:new Blob([csv],{type:'text/csv;charset=utf-8'}),filename:block.title+'.csv'});},syncChoices:()=>{}};
- return <Card padding={4}><Heading level={2} hasCapsize={false}>{block.title}</Heading>{block.description&&<p className="hint">{block.description}</p>}<div className="toolbar">{block.tools?.filter(tool=>editable||!['assign','special','entry'].includes(tool)).map(tool=><Button key={tool} label={tool==='entry'?entryLabels[block.section]:toolLabels[tool]} variant="secondary" onClick={()=>perform(onTool,tool,block.section)}/>)}</div><BrowseTable key={snapshot.key} snapshot={snapshot}/></Card>;
+ return <Section padding={4}><Heading level={2} hasCapsize={false}>{block.title}</Heading>{block.description&&<p className="hint">{block.description}</p>}<div className="toolbar">{block.tools?.filter(tool=>editable||!['assign','special','entry'].includes(tool)).map(tool=><Button key={tool} label={tool==='entry'?entryLabels[block.section]:toolLabels[tool]} variant="secondary" onClick={()=>perform(onTool,tool,block.section)}/>)}</div><BrowseTable key={snapshot.key} snapshot={snapshot}/></Section>;
 }
 export function JournalRecords({projectId,workspaceId='',role,section,roles={},getToken,onSessionExpired,api:providedApi,onChanged,initialProject,onTool,onOpen,onDelete,isDirty=()=>false,saveFile=defaultSaveFile}){
  const api=useMemo(()=>providedApi||createApiClient({getToken,onSessionExpired}),[providedApi,getToken,onSessionExpired]);

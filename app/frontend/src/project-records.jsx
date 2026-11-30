@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Banner,Button,Card,Collapsible,Heading,Selector,Skeleton} from '@astryxdesign/core';
+import {Banner,Button,Collapsible,Heading,Section,Selector,Skeleton} from '@astryxdesign/core';
 import {BrowseTable} from './astryx-tables.jsx';
 import {createApiClient,saveFile as defaultSaveFile} from './api-v1.mjs';
 import {installedValue,tableValue} from './table-values.js';
@@ -44,11 +44,11 @@ export function ProjectRecords({kind,projectId,role,workspaceId='',getToken,onSe
    ...Object.fromEntries(values.map((v,i)=>['c'+i,v])),_cells:[...values.map((text,index)=>({text,content:index===definition.nameIndex&&onOpen&&(!definition.canOpen||definition.canOpen(item,project))?<Button label={text||'Открыть запись'} variant="ghost" onClick={()=>perform(onOpen,item,project)}/>:text})),...(editable&&onDelete?[{text:'',content:<Button label="Удалить" aria-label={'Удалить запись: '+(values[definition.nameIndex]||item.id)} variant="destructive" onClick={()=>perform(onDelete,definition.entity,item.id)}/>}]:[])]};}),
   exportRows:items=>{const csv='\ufeff'+[kind==='resources'?['ID',...definition.headers]:definition.headers,...items.map(item=>kind==='resources'?[item.id,...definition.values(item,project).map((value,index)=>index===7?(item.qty_proj??''):value)]:definition.values(item,project))].map(row=>row.map(v=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,"'$&").replaceAll('"','""')+'"').join(';')).join('\r\n');saveFile({blob:new Blob([csv],{type:'text/csv;charset=utf-8'}),filename:definition.title+'.csv'});},syncChoices:(items,checked)=>items.forEach(item=>{item._checked=checked;}),
  };
- return <Card padding={4} data-project-records={kind}><Heading level={2} hasCapsize={false}>{definition.title}</Heading>
+ return <Section padding={4} data-project-records={kind}><Heading level={2} hasCapsize={false}>{definition.title}</Heading>
   {definition.description&&<p>{definition.description}</p>}
   {((editable&&(onCreate||onImport))||onExport)&&<div className="toolbar">{editable&&onCreate&&<Button label={definition.create} onClick={()=>perform(onCreate)} isDisabled={loading||!project}/>} {onExport&&<Button label="Экспорт в DOCX" variant="secondary" onClick={()=>perform(onExport)} isDisabled={loading||!project}/>} {editable&&kind!=='resources'&&onImport&&<Button label={definition.import} variant="secondary" onClick={()=>perform(onImport)} isDisabled={loading||!project}/>}</div>}
   {kind==='facts'&&!!project?.resources?.length&&<Collapsible trigger="Монтаж по ресурсу" defaultIsOpen={false}><Selector label="Ресурс" value={resourceId} options={[{value:'',label:'Выберите ресурс…'},...project.resources.map(item=>({value:String(item.id),label:resourceOptionLabel(item)}))]} onChange={setResourceId}/><Button label="Открыть монтаж по ресурсу" variant="secondary" onClick={()=>{if(!resourceId){setError('Выберите ресурс');return;}perform(onResource,Number(resourceId));}}/></Collapsible>}
   {error&&<Banner title="Не удалось выполнить операцию" description={error} status="error"/>}
   {loading?<Skeleton aria-label={'Загрузка: '+definition.title} height={140}/>:project?<BrowseTable key={snapshot.key} snapshot={snapshot}/>:<Button label="Повторить загрузку" variant="secondary" onClick={()=>setRetry(n=>n+1)}/>}
- </Card>;
+ </Section>;
 }
