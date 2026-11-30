@@ -1,5 +1,5 @@
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {Banner,Button,CheckboxInput,DateInput,Heading,Section,Skeleton} from '@astryxdesign/core';
+import {Banner,Button,CheckboxInput,DateInput,Grid,Heading,Section,Skeleton} from '@astryxdesign/core';
 import {BrowseTable} from './astryx-tables.jsx';
 import {createApiClient,saveFile as defaultSaveFile} from './api-v1.mjs';
 import {workCsv,workLabels,workRows,workSearch,workValues} from './work-table.mjs';
@@ -29,7 +29,7 @@ export function WorkRecords({projectId,role,workspaceId='',getToken,onSessionExp
   if(role!=='viewer'&&onDelete)content.push({text:'',content:<Button label="Удалить" aria-label={'Удалить запись: '+entry.title} variant="destructive" onClick={()=>perform(onDelete,'workspace_entries',entry.id)}/>});
   return {_key:String(entry.id),_source:entry,_label:'Работа № '+entry.id+': '+entry.title,_checkbox:entry.act_id?undefined:{disabled:false},_checked:!entry.act_id&&chosen.has(entry.id),_group:filters.group?(entry.entry_date?workValues(entry,project)[0]:'Дата не указана'):undefined,_search:workSearch(entry,project),_cells:content,...Object.fromEntries(values.map((value,i)=>['c'+i,value]))};
  }),[entries,project,role,onDelete,chosen,filters.group,perform,onOpen,onActPreview]);
- const extraFilters=<div className="grid"><CheckboxInput label="Только работы без актов" value={filters.unbound} onChange={value=>setFilters(previous=>({...previous,unbound:value}))}/><CheckboxInput label="Группировать по дате" value={filters.group} onChange={value=>setFilters(previous=>({...previous,group:value}))}/><DateInput label="Дата с" value={filters.from||undefined} onChange={value=>setFilters(previous=>({...previous,from:value||''}))}/><DateInput label="Дата по" value={filters.to||undefined} onChange={value=>setFilters(previous=>({...previous,to:value||''}))}/></div>;
+ const extraFilters=<Grid columns={{minWidth:180,max:4}} gap={2}><CheckboxInput label="Только работы без актов" value={filters.unbound} onChange={value=>setFilters(previous=>({...previous,unbound:value}))}/><CheckboxInput label="Группировать по дате" value={filters.group} onChange={value=>setFilters(previous=>({...previous,group:value}))}/><DateInput label="Дата с" value={filters.from||undefined} onChange={value=>setFilters(previous=>({...previous,from:value||''}))}/><DateInput label="Дата по" value={filters.to||undefined} onChange={value=>setFilters(previous=>({...previous,to:value||''}))}/></Grid>;
  const snapshot={key:'work-api-v2:'+workspaceId+':'+projectId+':'+role,title:'Сведения о выполнении работ',headers,rows,selectable:true,hasGroups:filters.group,initialQuery:initialFilters.search||'',onQueryChange:setQuery,extraFilters,resetExtraFilters:resetFilters,syncChoices:choose,
   exportRows:items=>saveFile({blob:new Blob([workCsv(items,project)],{type:'text/csv;charset=utf-8'}),filename:'Сведения о выполнении работ.csv'}),
  };

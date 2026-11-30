@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Banner,Button,Collapsible,Section,Selector,Skeleton} from '@astryxdesign/core';
+import {Banner,Button,Collapsible,Icon,Section,Selector,Skeleton} from '@astryxdesign/core';
 import {BrowseTable} from './astryx-tables.jsx';
 import {createApiClient,saveFile as defaultSaveFile} from './api-v1.mjs';
 
@@ -50,7 +50,7 @@ export function SourceFiles({projectId,role,workspaceId='',getToken,onSessionExp
     onDragEnter={e=>{e.preventDefault();e.currentTarget.classList.add('drag');}}
     onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.classList.remove('drag');}}
     onDrop={e=>{e.preventDefault();e.currentTarget.classList.remove('drag');if(!loading&&!busy&&project)upload([...e.dataTransfer.files]);}}>
-    <span className="drop-icon"><svg className="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 16V3m-5 5 5-5 5 5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></span>
+    <span className="drop-icon"><Icon icon="itd:upload" size="lg"/></span>
     <p>Перетащите файлы сюда</p>
     <span className="hint">или выберите на компьютере. до 32 МБ на файл</span>
     <div className="toolbar"><input ref={input} type="file" multiple hidden aria-label="Файлы для загрузки" onChange={e=>upload([...e.target.files])}/><Button label="Добавить файлы" onClick={()=>input.current?.click()} isLoading={busy} isDisabled={loading||busy||!project}/><Button label="Проверить файлы" variant="secondary" isDisabled={loading||busy||!project} onClick={check}/></div>

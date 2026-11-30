@@ -145,7 +145,7 @@ function navigate(view){const revealPermits=view==='permits';if(revealPermits)vi
 let renderedTableContext=null;
 function render(){
  const nav=[['overview','Обзор','home'],['object','Объект','building'],['rd','Разделы','file'],['participants','Участники','user'],['registry','Исполнительная документация','list'],['ojr','Журналы','journal'],['tasks','Задачи','check'],['remarks','Замечания','clipboard'],['notifications','Уведомления','clock']];
- if(window.ITDDesign)window.ITDDesign.renderNav(nav.map(([v,n,i])=>[v,n,icon(i)]),workspaceView,navigateGuarded,crumbTrail(workspaceView),{userId:currentUser?.id,role:currentUser?.role,workspaceId:currentUser?.workspace_id,projectId,projectLabel:pdata?.project?.name||state.projects.find(p=>p.id===projectId)?.name,sectionCode:pdata?.project?.section_code||state.projects.find(p=>p.id===projectId)?.section_code,objectId:state.object?.id,objectName:state.object?.name,getToken:registryToken,onSessionExpired:suspendWorkspace});
+ if(window.ITDDesign)window.ITDDesign.renderNav(nav.map(([v,n,i])=>[v,n,i]),workspaceView,navigateGuarded,crumbTrail(workspaceView),{userId:currentUser?.id,role:currentUser?.role,workspaceId:currentUser?.workspace_id,projectId,projectLabel:pdata?.project?.name||state.projects.find(p=>p.id===projectId)?.name,sectionCode:pdata?.project?.section_code||state.projects.find(p=>p.id===projectId)?.section_code,objectId:state.object?.id,objectName:state.object?.name,getToken:registryToken,onSessionExpired:suspendWorkspace});
  $('#sidebar').innerHTML=step===1&&workspaceView==='participants'?orgSidebar():'';
  $('#sidebar').hidden=!(step===1&&workspaceView==='participants');
  $('main').classList.toggle('no-sidebar',$('#sidebar').hidden);

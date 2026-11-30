@@ -3,6 +3,7 @@ import {createAdapters} from './adapters.jsx';
 import {createPortal,flushSync} from 'react-dom';
 import {createTableAdapter} from './astryx-tables.jsx';
 import {Registry} from './registry.jsx';
+import {navIcon} from './icons.jsx';
 import {SourceFiles} from './source-files.jsx';
 import {ProjectRecords} from './project-records.jsx';
 import {ManualRecords} from './manual-records.jsx';
@@ -60,7 +61,7 @@ function primitive(node,key){
 function isReactOwned(node){const island=node.closest?.('[data-astryx-island]');return island&&!(node.closest('[data-native-content]')&&island.contains(node.closest('[data-native-content]')))&&(island.id!=='shell-root'||!node.closest('.workspace-content'));}
 function enhancePrimitives(){
  for(const button of document.querySelectorAll('button')){
-  if(isReactOwned(button)||button.matches('.brand,.account-avatar,.object-tile,.journal-task,.cell-open,.record-name,.journey-link,.link-button,.table-sort,.table-chip,.summary-tile')||button.closest('.org-list,.tabs,.panel-nav,.journal-sections'))continue;
+  if(isReactOwned(button)||button.matches('.account-avatar,.object-tile,.journal-task,.cell-open,.record-name,.journey-link,.link-button,.table-sort,.table-chip,.summary-tile')||button.closest('.org-list,.tabs,.panel-nav,.journal-sections'))continue;
   primitive(button,'button-'+(button.classList.contains('danger')?'destructive':button.classList.contains('ghost')?'ghost':button.classList.contains('secondary')?'secondary':'primary'));
  }
  for(const [selector,key] of [['.card:not(details)','card'],['.pill','badge'],['.table-scroll table','table']])document.querySelectorAll(selector).forEach(node=>{if(!isReactOwned(node)&&!node.closest('.knowledge-text')&&!(key==='table'&&(node.closest('[data-document-table]')||node.closest('form'))))primitive(node,key);});
@@ -117,7 +118,6 @@ function enhanceTabs(){
 function SectionTabs({label,value,items,onChange}){
  return <TabList value={value} onChange={onChange} size="lg" aria-label={label}>{items.map(item=>item.options?<TabMenu key={item.label} label={item.label} options={item.options}/>:<Tab key={item.value} value={item.value} label={item.label}/>)}</TabList>;
 }
-function glyph(markup){return <span className="nav-glyph" aria-hidden="true" dangerouslySetInnerHTML={{__html:markup}}/>;}
 const nativeContentNodes=['#breadcrumbs','.context','main'].map(sel=>document.querySelector(sel)).filter(Boolean);
 const shellHost=document.createElement('div');shellHost.id='shell-root';document.body.prepend(shellHost);
 const workspaceStatus=document.getElementById('workspace-status'),statusSlots=new Set();
@@ -149,7 +149,7 @@ function WorkspaceShell({rail,view,assistant}){const [isOpen,onOpenChange]=useSt
 function renderNav(items,view,go,trail=[],assistant){
  const objectPicker=document.getElementById('overview-object-picker');
  if(objectPicker)objectPicker.hidden=view!=='overview';
- const rail=<SideNav className="workspace-nav" aria-label="Рабочее пространство" footer={<WorkspaceStatus/>} collapsible resizable={{defaultWidth:244,minWidth:160,maxWidth:340,autoSaveId:"itd.workspace.nav"}}><SideNavSection title="Объект">{items.map(([key,label,svg])=><SideNavItem key={key} label={label} title={label} icon={glyph(svg)} isSelected={view===key||key==='registry'&&['documents','schemes','resources','incoming','facts','check','delivery'].includes(view)||key==='ojr'&&['journal','cable','work'].includes(view)} onClick={()=>go(key)}/>)}</SideNavSection><SideNavSection title="Инструменты"><SideNavItem label="Все объекты" title="Все объекты" icon={glyph('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>')} isSelected={view==='objects'} onClick={()=>go('objects')}/><AssistantNavItem config={assistant}/><SideNavItem label="Настройки" title="Настройки" isSelected={view==='account'} data-account-open="" icon={glyph('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>')} onClick={()=>document.getElementById('account-open')?.click()}/></SideNavSection></SideNav>;
+ const rail=<SideNav className="workspace-nav" aria-label="Рабочее пространство" footer={<WorkspaceStatus/>} collapsible resizable={{defaultWidth:244,minWidth:160,maxWidth:340,autoSaveId:"itd.workspace.nav"}}><SideNavSection title="Объект">{items.map(([key,label,svg])=><SideNavItem key={key} label={label} title={label} icon={navIcon(svg)} isSelected={view===key||key==='registry'&&['documents','schemes','resources','incoming','facts','check','delivery'].includes(view)||key==='ojr'&&['journal','cable','work'].includes(view)} onClick={()=>go(key)}/>)}</SideNavSection><SideNavSection title="Инструменты"><SideNavItem label="Все объекты" title="Все объекты" icon="itd:objects" isSelected={view==='objects'} onClick={()=>go('objects')}/><AssistantNavItem config={assistant}/><SideNavItem label="Настройки" title="Настройки" isSelected={view==='account'} data-account-open="" icon="itd:settings" onClick={()=>document.getElementById('account-open')?.click()}/></SideNavSection></SideNav>;
  mount(shellHost,<WorkspaceShell rail={rail} view={view} assistant={assistant}/>);
 
  const crumbs=document.getElementById('breadcrumbs');if(crumbs)mount(crumbs,<Breadcrumbs aria-label="Путь страницы">{trail.map((crumb,i)=>i<trail.length-1&&crumb.view?<BreadcrumbItem key={i} onClick={()=>go(crumb.view)}>{crumb.label}</BreadcrumbItem>:<BreadcrumbItem key={i} isCurrent>{crumb.label}</BreadcrumbItem>)}</Breadcrumbs>);schedule();

@@ -6,8 +6,7 @@ function useApi(config){const latest=useRef(config);latest.current=config;return
 export function AssistantNavItem({config}){
   const api=useApi(config),[visible,setVisible]=useState(false);
   useEffect(()=>{let alive=true;const load=()=>{if(!config?.userId){setVisible(false);return;}api.json('/assistants').then(a=>{if(alive)setVisible(a.length>0);}).catch(()=>{if(alive)setVisible(false);});};load();document.addEventListener('itd:assistants-changed',load);return()=>{alive=false;document.removeEventListener('itd:assistants-changed',load);};},[api,config?.userId]);
-  const icon=<span className="nav-glyph" aria-hidden="true" dangerouslySetInnerHTML={{__html:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9 10h6M9 13.5h3.5"/></svg>'}}/>;
-  return visible?<SideNavItem label="Ассистент" title="Ассистент" icon={icon} data-assistant-open="" onClick={()=>document.dispatchEvent(new Event('itd:assistant-open'))}/>:null;
+  return visible?<SideNavItem label="Ассистент" title="Ассистент" icon="itd:assistant" data-assistant-open="" onClick={()=>document.dispatchEvent(new Event('itd:assistant-open'))}/>:null;
 }
 
 async function readSnapshots(response,onSnapshot,signal){
