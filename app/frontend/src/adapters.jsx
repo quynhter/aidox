@@ -8,7 +8,7 @@ export function NativeContent({nodes,version,className}){
  return <div className={className} data-native-content="" ref={ref}/>;
 }
 export function createAdapters({mount,primitive,isReactOwned,flush}){
- const dates=new WeakMap(),cards=new WeakSet(),banners=new WeakMap(),dialogs=new WeakMap(),progresses=new WeakMap(),lists=new WeakMap(),empties=new WeakMap(),sections=new WeakMap();
+ const dates=new WeakMap(),cards=new WeakSet(),banners=new WeakMap(),dialogs=new WeakMap(),progresses=new WeakMap(),lists=new WeakMap(),empties=new WeakMap(),sections=new WeakMap(),loadings=new WeakSet();
  function fieldLabel(input){return input.getAttribute('aria-label')||input.labels?.[0]?.querySelector('span')?.textContent||input.labels?.[0]?.textContent||input.placeholder||'Дата';}
  function unnestLabel(input){const owner=input.closest('label.field');if(!owner)return;const field=document.createElement('div');for(const a of owner.attributes)if(a.name!=='for')field.setAttribute(a.name,a.value);field.append(...owner.childNodes);owner.replaceWith(field);}
  function NativeDate({input}){
@@ -75,6 +75,14 @@ export function createAdapters({mount,primitive,isReactOwned,flush}){
    mount(host,<EmptyState title={source.dataset.title||'Пусто'} description={source.dataset.description||undefined} isCompact={source.hasAttribute('data-compact')}/>);
   }
  }
+ // In-page transient placeholders keep their status text and get the same skeleton as setLoading.
+ function enhanceLoading(){
+  for(const source of document.querySelectorAll('[data-astryx-loading]')){
+   if(isReactOwned(source)||loadings.has(source))continue;
+   loadings.add(source);source.classList.add('loading-island');
+   mount(source,<><Skeleton width="45%" height={24}/><Skeleton width="75%" height={16}/><Skeleton width="100%" height={80}/></>);
+  }
+ }
  function enhanceBanners(){for(const source of document.querySelectorAll('#notice,#editor-notice,.account-message')){
   const message=source.textContent.trim();let entry=banners.get(source);
   if(!entry){const host=document.createElement('div');host.className='banner-slot';source.after(host);source.hidden=true;entry={host};banners.set(source,entry);}
@@ -90,5 +98,5 @@ export function createAdapters({mount,primitive,isReactOwned,flush}){
   if(!target)return;let host=target.previousElementSibling;if(!host?.classList.contains('loading-skeleton')){host=document.createElement('div');host.className='loading-skeleton';host.setAttribute('role','status');host.setAttribute('aria-label','Загрузка');target.before(host);}
   host.hidden=!active;target.setAttribute('aria-busy',String(active));if(active)mount(host,<><Skeleton width="45%" height={24}/><Skeleton width="75%" height={16}/><Skeleton width="100%" height={80}/></>);
  }
- return {enhance(){enhanceDisclosures();enhanceCards();enhanceFields();enhanceProgress();enhanceSections();enhanceLists();enhanceEmptyStates();enhanceBanners();},openDialog,closeDialog,setLoading};
+ return {enhance(){enhanceDisclosures();enhanceCards();enhanceFields();enhanceProgress();enhanceLoading();enhanceSections();enhanceLists();enhanceEmptyStates();enhanceBanners();},openDialog,closeDialog,setLoading};
 }

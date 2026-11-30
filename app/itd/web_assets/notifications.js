@@ -5,7 +5,7 @@ const notificationKindNames={'remark-new':'Новое замечание','remar
 function notificationKind(kind){return notificationKindNames[kind]||'Событие';}
 function notificationsPage(){
  let html=title('Уведомления','События замечаний: назначение ответственным и смена статуса. Показаны только ваши уведомления.');
- if(!notificationsData)return html+'<div class="card"><p class="small" role="status">Загрузка уведомлений…</p></div>';
+ if(!notificationsData)return html+'<section data-astryx-section><div data-astryx-loading role="status"><span class="sr">Загрузка уведомлений…</span></div></section>';
  const items=notificationsData.items||[];
  html+=`<div class="toolbar"><button type="button" data-notifications-read ${notificationsData.unread?'':'disabled'}>Прочитать все</button>`
   +`<span class="small" role="status">Непрочитанных: ${notificationsData.unread}</span></div>`;

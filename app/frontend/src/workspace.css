@@ -140,6 +140,7 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
 .clickable-card-content strong{font-size:15px;line-height:1.5;font-weight:600}
 .clickable-card-content .tile-link{font-size:13px;margin-top:4px}
 .loading-skeleton{display:grid;gap:16px;padding-block:16px}
+.loading-island{display:grid;gap:16px}
 .astryx-column-filters .astryx-power-search{margin-block:0}
 /* Legacy disclosures added margins to every direct div, including Astryx. */
 .disclosure-adapter>.astryx-collapsible{margin:0;width:100%;max-width:100%}

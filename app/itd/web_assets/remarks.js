@@ -46,7 +46,7 @@ function remarksPage(){
   +(canWrite?`<button type="button" data-remark-new>${icon('plus')}Добавить замечание</button>`:'')
   +'<button type="button" class="secondary" data-remark-export>Экспорт CSV</button></div>';
  if(!remarksData){
-  return html+'<div class="card"><p class="small" role="status">Загрузка реестра замечаний…</p></div>';
+  return html+'<section data-astryx-section><div data-astryx-loading role="status"><span class="sr">Загрузка реестра замечаний…</span></div></section>';
  }
  const counters=remarksData.counters||{total:0,open:0,overdue:0,closed:0};
  html+=`<div class="summary-grid remark-counters"><div><strong>${counters.total}</strong><span>Всего замечаний</span></div>`

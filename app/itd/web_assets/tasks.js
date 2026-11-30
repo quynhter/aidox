@@ -80,7 +80,7 @@ function tasksPage(){
   +'<button type="button" class="secondary" data-task-export>Экспорт CSV</button></div>';
  if(tasksOverdue)html+='<p class="filter-note" role="status">Показаны только просроченные задачи. <button type="button" class="ghost" data-task-filter-reset>Сбросить</button></p>';
  if(!tasksData){
-  return html+'<div class="card"><p class="small" role="status">Загрузка задач…</p></div>';
+  return html+'<section data-astryx-section><div data-astryx-loading role="status"><span class="sr">Загрузка задач…</span></div></section>';
  }
  const counters=tasksData.counters||{};
  html+=`<div class="summary-grid remark-counters"><div><strong>${counters.active??0}</strong><span>Активные</span></div>`

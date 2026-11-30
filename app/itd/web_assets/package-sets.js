@@ -30,7 +30,7 @@ function packageSetsPanel(){
  let html='<div class="toolbar">'
   +(canWrite?`<button type="button" data-package-set-new>${icon('plus')}Добавить комплект</button>`:'')
   +'<button type="button" class="secondary" data-package-csv>Недостающие в CSV</button></div>';
- if(!packageSetsData)return html+'<div class="card"><p class="small" role="status">Загрузка комплектов…</p></div>';
+ if(!packageSetsData)return html+'<section data-astryx-section><div data-astryx-loading role="status"><span class="sr">Загрузка комплектов…</span></div></section>';
  const sets=packageSetsData.sets||[];
  html+=sets.length?`<div class="package-set-grid">${sets.map(packageSetCard).join('')}</div>`
   :`<section data-astryx-section><div class="card-title">${icon('list')}<h3>Начните с комплекта</h3></div>`
