@@ -16,7 +16,7 @@ test('Astryx preserves account actions, native form data, delegated tabs and tab
  const input=d.getElementById('kept-input'),button=d.getElementById('kept-button'),avatar=d.getElementById('account-open'),select=d.querySelector('[name="category"]');
  let clicks=0,profiles=0;button.addEventListener('click',e=>{e.preventDefault();clicks++;});avatar.addEventListener('click',()=>profiles++);
  w.eval(bundle);w.ITDDesign.renderNav([['overview','Обзор',''],['registry','Исполнительная документация','']],'registry',()=>{});
- await until(()=>d.querySelector('.tabs [data-tab-menu]')&&d.querySelector('.workspace-nav [data-account-open]'));
+ await until(()=>d.querySelector('.tabs [data-tab-menu]')&&d.querySelector('.header-actions [data-account-open]'));
  let themeEvents=0;d.addEventListener('itd:theme-toggle',()=>themeEvents++);const themeButton=[...d.querySelectorAll('button')].find(button=>button.textContent==='Тёмная тема');themeButton.click();assert.equal(themeEvents,1);assert.equal(d.querySelector('#theme-toggle'),null);assert.doesNotMatch(d.querySelector('.header-actions').textContent,/Акцентный цвет|Синий|Зелёный/);assert.equal(d.querySelectorAll('.header-actions [role=combobox]').length,1);assert.match(d.querySelector('.header-actions').textContent,/Neutral/);assert.equal(d.querySelector('[data-open-knowledge]'),null);assert.ok(![...d.querySelectorAll('.workspace-nav button, .workspace-nav a')].some(el=>/Ручное ведение|База знаний/.test(el.textContent)));
  assert.equal(d.querySelector('.account-control [aria-haspopup=menu]'),null);assert.ok(d.querySelector('.account-control #session-logout'));
  assert.equal(d.querySelectorAll('#workspace-status').length,1);assert.ok(d.querySelector('.workspace-nav #workspace-status'));
@@ -33,7 +33,7 @@ test('Astryx preserves account actions, native form data, delegated tabs and tab
  trigger.click();await tick();assert.equal(trigger.getAttribute('aria-expanded'),'false');
  assert.equal(d.getElementById('kept-input'),input);assert.equal(input.value,'Несохранённое значение');
  button.click();assert.equal(clicks,1);assert.match(button.className,/astryx-button/);assert.ok(button.querySelector('[data-itd-button-body]'));
- assert.equal(d.getElementById('account-open'),avatar);d.querySelector('.workspace-nav [data-account-open]').click();assert.equal(profiles,1);assert.equal(d.querySelector('.account-control #account-open'),null);
+ assert.equal(d.getElementById('account-open'),avatar);d.querySelector('.header-actions [data-account-open]').click();assert.equal(profiles,1);assert.equal(d.querySelector('.account-control #account-open'),null);
  let tab=null;d.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)tab=b.dataset.tab;});
  assert.equal(d.getElementById('overview-object-picker').hidden,true);
  assert.equal(d.getElementById('new-object').closest('[hidden]'),d.getElementById('overview-object-picker'));
