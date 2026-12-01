@@ -163,7 +163,7 @@ function specializedEntryEditor(kind,e){
 function attachmentSelectForEntry(e){return `<label class="field wide"><span>Документ-основание</span><select name="attachment_id"><option value="">Не выбран</option>${pdata.attachments.filter(a=>pdata.project_attachment_ids.includes(a.id)).map(a=>option(a.id,a.title,e.attachment_id)).join('')}</select></label>`;}
 async function refreshJournals(){
  if(typeof sessionSuspended!=='undefined'&&sessionSuspended)return;
- if(journalRefreshBusy||busy||dirty||formDirty||!projectId||!['journal','incoming','work','resources','ojr','facts','cable','schemes','documents','registry','rd','check','delivery','manage'].includes(workspaceView)||$('#editor-dialog').open||$('#write-preview-dialog')?.open||document.hidden||document.activeElement?.matches?.('input,textarea,select,[role=combobox]'))return;
+ if(journalRefreshBusy||busy||dirty||formDirty||!projectId||!['journal','incoming','work','resources','ojr','facts','cable','schemes','documents','registry','rd','check','delivery'].includes(workspaceView)||$('#editor-dialog').open||$('#write-preview-dialog')?.open||document.hidden||document.activeElement?.matches?.('input,textarea,select,[role=combobox]'))return;
  journalRefreshBusy=true;
  const pid=projectId,view=workspaceView;
  try{const revision=pdata?._revision;const next=await api('/api/project?project_id='+pid+'&poll=1'+(revision&&Date.now()-(pdata._checkedAt||0)<60000?'&revision='+encodeURIComponent(revision):''));if(pid!==projectId||view!==workspaceView||dirty||formDirty||busy||$('#editor-dialog').open||$('#write-preview-dialog')?.open)return;

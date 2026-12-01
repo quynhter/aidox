@@ -11,17 +11,7 @@ const manualOperations={
  'act-composition':'Ресурсы и схемы акта','act-edit':'Реквизиты и поля акта','sources-review':'Повторно сверить источники акта','attachment-edit':'Реквизиты оригинала'
 };
 async function downloadManual(path,name){const r=await fetch(path,{headers:{'X-ITD-Token':token}});if(!r.ok){const {error}=await r.json();throw Error(error?.message||error);}const url=URL.createObjectURL(await r.blob());const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-function manualPage(){
- if(!pdata)return title('Ручное ведение','Выберите рабочий раздел на вкладке «Обзор».')+'<button data-view="overview">Открыть обзор</button>';
- return title('Ручное ведение раздела','Изменения сохраняются в общую БД и доступны агенту.')+`<div id="manual-app"></div>`;
-}
 function originalManualFile(file){return action(()=>downloadManual('/api/v1/original?project_id='+projectId+'&attachment_id='+file.id,file.original_name));}
-function mountManual(){
- const host=$('#manual-app');if(!host)return;
- const pid=projectId,workspace=currentUser.workspace_id;
- window.ITDDesign.renderManualRecords(host,{projectId:pid,workspaceId:workspace,role:currentUser.role,operations:manualOperations,
-  initialProject:pdata,getToken:registryToken,onSessionExpired:suspendWorkspace,onManual:openWorkflowManual,onResource:openResourceItemById,onOriginal:originalManualFile,onDelete:deleteProjectRecord,onChanged:value=>registryChanged(host,pid,workspace,value),isDirty:registryDirty});
-}
 function manualOptions(collection){
  const m=pdata.manual;
  const lists={resources:pdata.resources,acts:pdata.acts,schemes:pdata.schemes,supplies:m.supplies,periods:m.periods,

@@ -10,20 +10,29 @@ let sessionSuspended=false;
 let viewerObserver;
 const viewerRestrictions=new Map();
 const viewerActionStyles=new Map();
-const viewerWriteActions='[type="submit"],[data-action="save"],[data-action="new-object"],[data-action="import"],[data-editor],[data-manual],[data-upload-target],[data-files-check],[data-files-apply],[data-file-delete],[data-record-delete],[data-remove-project],[data-remove-rep],[data-remove-file],[data-copy-entry],[data-material-add],[data-material-remove],[data-incoming-add],[data-incoming-remove],[data-final],[data-preview-draft],[data-resource-import-commit],[data-version-add],[data-signer-remove],[data-signature-toggle],[data-delete-document-version],[data-regenerate-document]';
+const viewerDenied=new Map();
+const viewerWriteActions='[type="submit"],[data-action="save"],[data-action="new-object"],[data-action="import"],[data-action="add-org"],[data-action="add-rep"],[data-action="remove-org"],[data-action="add-project"],[data-editor],[data-manual],[data-pick-file],[data-upload-target],[data-files-check],[data-files-apply],[data-file-delete],[data-record-delete],[data-remove-project],[data-remove-rep],[data-remove-file],[data-copy-entry],[data-material-add],[data-material-remove],[data-incoming-add],[data-incoming-remove],[data-final],[data-preview-draft],[data-resource-import-commit],[data-version-add],[data-signer-remove],[data-signature-toggle],[data-delete-document-version],[data-regenerate-document]';
 function clearViewerRestrictions(){
  viewerObserver?.disconnect();viewerObserver=undefined;
  for(const [control,properties] of viewerRestrictions)for(const [name,value] of Object.entries(properties))control[name]=value;
  viewerRestrictions.clear();
  for(const [control,style] of viewerActionStyles){if(style.value)control.style.setProperty('display',style.value,style.priority);else control.style.removeProperty('display');}
  viewerActionStyles.clear();
+ for(const [control,state] of viewerDenied){if(state.title===null)control.removeAttribute('title');else control.setAttribute('title',state.title);if(state.ariaDisabled===null)control.removeAttribute('aria-disabled');else control.setAttribute('aria-disabled',state.ariaDisabled);}
+ viewerDenied.clear();
  document.querySelectorAll('[data-read-only-note]').forEach(note=>note.remove());
 }
 function restrictViewerAction(control){
  restrictViewerControl(control,'disabled');
- if(!viewerActionStyles.has(control))viewerActionStyles.set(control,{value:control.style.getPropertyValue('display'),priority:control.style.getPropertyPriority('display')});
- // Inline important also wins over the library's layered display rules.
- control.style.setProperty('display','none','important');
+ // Menu items have no usable disabled state, so they remain hidden; ordinary buttons stay visible with a reason.
+ if(control.closest('[role="menu"],[role="menuitem"],.astryx-menu')){
+  if(!viewerActionStyles.has(control))viewerActionStyles.set(control,{value:control.style.getPropertyValue('display'),priority:control.style.getPropertyPriority('display')});
+  control.style.setProperty('display','none','important');
+  return;
+ }
+ if(!viewerDenied.has(control))viewerDenied.set(control,{title:control.getAttribute('title'),ariaDisabled:control.getAttribute('aria-disabled')});
+ control.setAttribute('aria-disabled','true');
+ control.title='Нет прав';
 }
 function restrictViewerControl(control,property){
  if(control[property])return;
@@ -97,6 +106,7 @@ function setProfile(user){
   const readOnly=()=>{
    for(const control of viewerRestrictions.keys())if(!control.isConnected)viewerRestrictions.delete(control);
    for(const control of viewerActionStyles.keys())if(!control.isConnected)viewerActionStyles.delete(control);
+   for(const control of viewerDenied.keys())if(!control.isConnected)viewerDenied.delete(control);
    const content=document.getElementById('editor-content');
    if(content.firstElementChild&&!content.querySelector('[data-read-only-note]')){const note=document.createElement('p');note.dataset.readOnlyNote='';note.className='hint';note.textContent='Просмотр. изменение сведений недоступно для вашей роли.';content.prepend(note);}
 
@@ -149,7 +159,7 @@ function accountTabs(tabs){
 }
 function adminPanels(model){
  const {settings,users}=model;
- return accountCard('assistants','Ассистенты',`<button type="button" class="secondary" data-account-task="assistants">Настроить ассистентов</button>`,'clipboard')
+ return accountCard('assistants','Ассистенты',`<p class="hint">Провайдеры и ассистенты. Используется вся база знаний.</p><div id="assistant-settings-app"></div>`,'clipboard')
  + accountCard('paths','Рабочие пути',`<form class="account-form" data-account-action="settings">
  <label class="field"><span>Файл базы данных на сервере</span><input name="database_path" required value="${esc(settings.database_path)}"></label>
  <p class="hint">Укажите полные пути к существующему файлу .db и отдельной папке ИТД для этой базы. Если папки ещё нет, приложение её создаст.</p>
@@ -201,7 +211,7 @@ function accountPage(){
  const user=currentUser;
  const keys=Object.keys(accountTabLabels).filter(key=>model||!['assistants','paths','users'].includes(key));
  if(!keys.includes(accountTab))accountTab='profile';
- return title('Настройки','Личные данные, рабочие пути, пользователи и токены API.')+`<div id="account-page">
+ return title('Настройки','Личные данные, ассистенты, рабочие пути, пользователи и токены API.')+`<div id="account-page">
  <p class="account-message" role="status"></p>${accountTabs(keys.map(key=>[key,accountTabLabels[key]]))}
  ${accountCard('profile','Личные данные',`<p class="hint">${roleNames[user.role]}</p><form class="account-form" data-account-action="profile">${accountNames(user)}<button type="submit" class="secondary">Сохранить имя</button></form>`,'user')}
  ${model?adminPanels(model):''}
@@ -349,7 +359,7 @@ function startAccount(){
   accountAction(async()=>{
    const task=button.dataset.accountTask;
    const id=Number($('[data-account-action="role"]')?.elements.id.value);
-   if(task==='assistants'){document.dispatchEvent(new Event('itd:assistant-admin'));}else if(task==='token-revoke'){
+   if(task==='token-revoke'){
     if(!await confirmWorkspace('Отозвать токен? Запросы с ним перестанут работать.','Отозвать'))return;
     await api(currentUser.role==='admin'?'/api/admin/tokens/revoke':'/api/account/tokens/revoke',{id:Number(button.dataset.tokenId)});
     await updateAccount();

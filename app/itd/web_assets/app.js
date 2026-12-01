@@ -74,11 +74,11 @@ function crumbTrail(view){
   const idTab={registry:0,documents:0,check:0,delivery:0,'package-sets':0,resources:1,incoming:1,facts:1,schemes:2,templates:3}[view];
   if(idTab===undefined){
    if(view==='objects')return [{label:'Объекты',view:'objects'}];
-   const labels={object:'Объект',participants:'Участники',rd:'Разделы',permits:'Разрешительная документация',overview:'Обзор',manage:'Ручное ведение',remarks:'Замечания',notifications:'Уведомления',tasks:'Задачи'};
+   const labels={object:'Объект',participants:'Участники',rd:'Разделы',permits:'Разрешительная документация',overview:'Обзор',remarks:'Замечания',notifications:'Уведомления',tasks:'Задачи'};
    return [root,{label:labels[view]||'Обзор',view}];
   }
   const trail=[root,{label:'Исполнительная документация',view:'registry'},{label:tabs[idTab],view:tabViews[idTab]}];
-  if(idTab===0)trail.push({label:{registry:'Реестр ИД',documents:'Основные документы','package-sets':'Комплекты',check:'Проверка',delivery:'Сдача'}[packagePanel],view:packagePanel});
+  if(idTab===0)trail.push({label:{registry:'Реестр документации',documents:'Основные документы','package-sets':'Комплект раздела',check:'Проверка',delivery:'Сдача'}[packagePanel],view:packagePanel});
   if(idTab===1)trail.push({label:{list:'Спецификация',incoming:'Входной контроль',facts:'Факт монтажа'}[resourcePanel],view:{list:'resources',incoming:'incoming',facts:'facts'}[resourcePanel]});
   return trail;
 }
@@ -148,7 +148,7 @@ function controlChoice(value,label,checked){return `<label class="choice"><input
 function title(name,sub){return `<div class="title-row"><div><h1>${name}</h1><p class="subtitle">${sub}</p></div></div>`;}
 function card(heading,content,iconName='plus'){return `<section class="card"><h2 class="card-title"><span class="icon" aria-hidden="true">${icon(iconName)}</span>${heading}</h2>${content}</section>`;}
 function option(v,t,selected){return `<option value="${esc(v)}" ${v==selected?'selected':''}>${esc(t)}</option>`;}
-function navigate(view){const revealPermits=view==='permits';if(revealPermits)view='object';workspaceView=view;if(view==='remarks'&&typeof remarksData!=='undefined')remarksData=null;if(view==='tasks'&&typeof tasksData!=='undefined')tasksData=null;if(view==='package-sets'&&typeof packageSetsData!=='undefined')packageSetsData=null;if(view==='overview'){overviewData=null;overviewObject=null;}if(view!=='remarks'&&typeof remarksFilter!=='undefined')remarksFilter={overdue:false};if(view!=='tasks'&&typeof tasksData!=='undefined'){if(typeof tasksScope!=='undefined')tasksScope='all';if(typeof tasksOverdue!=='undefined')tasksOverdue=false;}if(view==='notifications'&&typeof notificationsData!=='undefined')notificationsData=null;const url=new URL(location.href);url.searchParams.set('view',view);history.replaceState(null,'',url.pathname+url.search);const map={object:0,participants:1,rd:2,documents:3,registry:3,schemes:3,templates:3,work:3,incoming:3,journal:3,cable:3,facts:3,check:3,delivery:3,manage:4,resources:3,ojr:3,remarks:0,notifications:0,tasks:0,'package-sets':3};step=map[view]??0;if(view==='work')journalSection='3';if(view==='incoming')resourcePanel='incoming';else if(view==='facts')resourcePanel='facts';else if(view==='resources')resourcePanel='list';if(view==='check')packagePanel='check';else if(view==='delivery')packagePanel='delivery';else if(view==='package-sets')packagePanel='package-sets';else if(['documents','registry'].includes(view))packagePanel=view;const ti=idViews.indexOf(({work:'ojr',journal:'ojr',cable:'ojr',registry:'documents',facts:'resources',incoming:'resources',check:'documents','package-sets':'documents',delivery:'documents'})[view]||view);if(ti>=0)tab=ti;editEntry=null;notice();render();if(revealPermits){const disclosure=document.querySelector('#object-permits');if(disclosure)disclosure.open=true;}window.scrollTo({top:0,behavior:'auto'});window.requestAnimationFrame?.(()=>{const target=document.querySelector(['check','delivery'].includes(view)?'#package-panel-title':'#content h1');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});if(['check','delivery'].includes(view))target.scrollIntoView({block:'start',behavior:'auto'});}});refreshJournals();}
+function navigate(view){const revealPermits=view==='permits';if(revealPermits)view='object';workspaceView=view;if(view==='remarks'&&typeof remarksData!=='undefined')remarksData=null;if(view==='tasks'&&typeof tasksData!=='undefined')tasksData=null;if(view==='package-sets'&&typeof packageSetsData!=='undefined')packageSetsData=null;if(view==='overview'){overviewData=null;overviewObject=null;}if(view!=='remarks'&&typeof remarksFilter!=='undefined')remarksFilter={overdue:false};if(view!=='tasks'&&typeof tasksData!=='undefined'){if(typeof tasksScope!=='undefined')tasksScope='all';if(typeof tasksOverdue!=='undefined')tasksOverdue=false;}if(view==='notifications'&&typeof notificationsData!=='undefined')notificationsData=null;const url=new URL(location.href);url.searchParams.set('view',view);history.replaceState(null,'',url.pathname+url.search);const map={object:0,participants:1,rd:2,documents:3,registry:3,schemes:3,templates:3,work:3,incoming:3,journal:3,cable:3,facts:3,check:3,delivery:3,resources:3,ojr:3,remarks:0,notifications:0,tasks:0,'package-sets':3};step=map[view]??0;if(view==='work')journalSection='3';if(view==='incoming')resourcePanel='incoming';else if(view==='facts')resourcePanel='facts';else if(view==='resources')resourcePanel='list';if(view==='check')packagePanel='check';else if(view==='delivery')packagePanel='delivery';else if(view==='package-sets')packagePanel='package-sets';else if(['documents','registry'].includes(view))packagePanel=view;const ti=idViews.indexOf(({work:'ojr',journal:'ojr',cable:'ojr',registry:'documents',facts:'resources',incoming:'resources',check:'documents','package-sets':'documents',delivery:'documents'})[view]||view);if(ti>=0)tab=ti;editEntry=null;notice();render();if(revealPermits){const disclosure=document.querySelector('#object-permits');if(disclosure)disclosure.open=true;}window.scrollTo({top:0,behavior:'auto'});window.requestAnimationFrame?.(()=>{const target=document.querySelector(['check','delivery'].includes(view)?'#package-panel-title':'#content h1');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});if(['check','delivery'].includes(view))target.scrollIntoView({block:'start',behavior:'auto'});}});refreshJournals();}
 let renderedTableContext=null;
 function render(){
  const nav=[['overview','Обзор','home'],['object','Объект','building'],['rd','Разделы','file'],['participants','Участники','user'],['registry','Исполнительная документация','list'],['ojr','Журналы','journal'],['tasks','Задачи','check'],['remarks','Замечания','clipboard']];
@@ -157,8 +157,8 @@ function render(){
  $('#sidebar').hidden=!(step===1&&workspaceView==='participants');
  $('main').classList.toggle('no-sidebar',$('#sidebar').hidden);
  const tableContext=JSON.stringify([workspaceView,projectId,currentUser?.workspace_id,currentUser?.role,journalSection,packagePanel,resourcePanel]);
- const keepTable=['registry','documents','schemes','templates','resources','incoming','facts','cable','work','journal','ojr','check','delivery','manage'].includes(workspaceView)&&renderedTableContext===tableContext&&!!$('#content [data-astryx-island]')&&!!$('#content [id$="-app"]');
- if(!keepTable)$('#content').innerHTML=workspaceView==='objects'?objectsPage():workspaceView==='overview'?overviewPage():workspaceView==='account'?accountPage():workspaceView==='remarks'?remarksPage():workspaceView==='notifications'?notificationsPage():workspaceView==='tasks'?tasksPage():[objectPage,participantsPage,rdPage,idPage,manualPage][step]();
+ const keepTable=['registry','documents','schemes','templates','resources','incoming','facts','cable','work','journal','ojr','check','delivery'].includes(workspaceView)&&renderedTableContext===tableContext&&!!$('#content [data-astryx-island]')&&!!$('#content [id$="-app"]');
+ if(!keepTable)$('#content').innerHTML=workspaceView==='objects'?objectsPage():workspaceView==='overview'?overviewPage():workspaceView==='account'?accountPage():workspaceView==='remarks'?remarksPage():workspaceView==='notifications'?notificationsPage():workspaceView==='tasks'?tasksPage():[objectPage,participantsPage,rdPage,idPage][step]();
  renderedTableContext=tableContext;
  $('#actions').innerHTML=!dirty&&!['object','participants','rd'].includes(workspaceView)?'':`<span id="save-status" class="status-text ${dirty?'unsaved':''}">${dirty?'Есть несохранённые изменения':state.object.id?'Сведения сохранены':'Новый объект. пока не сохранён'}</span><div class="footer-right">${state.object.id?'<button class="secondary" data-action="import">Импорт</button><button class="secondary" data-action="export">Экспорт</button>':''}<button data-action="save">Сохранить сведения</button></div>`;
  mountRegistry();
@@ -173,7 +173,7 @@ function render(){
  mountWork();
  mountJournal();
  mountWorkflow();
- mountManual();
+ mountAssistantSettings();
  if(typeof mountOverview==='function')mountOverview();
  if(typeof mountPackageSets==='function')mountPackageSets();
  if(typeof mountTasks==='function')mountTasks();
@@ -193,6 +193,11 @@ function openRegistryItem(item){
  if(item.entity==='attachment'){openSourceFileCard(Number(item.id));return;}
  if(item.entity==='release'){action(()=>downloadRelease(Number(item.id)));return;}
  if(item.entity==='journal')navigate(item.id==='incoming'?'journal':item.id);
+}
+function mountAssistantSettings(){
+ const host=$('#assistant-settings-app');if(!host||!window.ITDDesign?.renderAssistantSettings)return;
+ if(currentUser?.role!=='admin'){host.textContent='Настройка ассистентов доступна администратору.';return;}
+ window.ITDDesign.renderAssistantSettings(host,{userId:currentUser.id,workspaceId:currentUser.workspace_id,role:currentUser.role,getToken:registryToken,onSessionExpired:suspendWorkspace});
 }
 function mountRegistry(){
  const host=$('#registry-app');if(!host)return;
@@ -320,7 +325,7 @@ function overviewPage(){
  html+=`<section data-astryx-section><div class="card-title">${icon('plus')}<h3>Ежедневная работа</h3></div><div class="quick-actions"><button data-editor="work">Записать работу в ОЖР</button><button class="secondary" data-view="incoming">Открыть журнал входного контроля</button><button class="secondary" data-view="resources">Открыть спецификацию</button><button class="secondary" data-view="ojr">Открыть общий журнал работ</button></div><p class="hint">Работы и ресурсы относятся к выбранному разделу. ОЖР объединяет разделы объекта.</p></section>`;
  const matrix=pdata.workflow?.matrix||{},packageStats=matrix.stats||{};
  const packageIssues=(pdata.check?.findings||[]).filter(f=>f.code==='requirements_not_configured'||f.code==='set_empty'||String(f.code||'').startsWith('requirement_')).length;
- html+=`<section data-astryx-section><div class="card-title">${icon('list')}<h3>Комплекты ИД</h3></div><div class="split"><div><strong>${packageStats.percent??0}%</strong> готовность активного набора${matrix.set?' «'+esc(matrix.set.name)+'»':''}</div><span class="pill ${packageIssues?'remark-status is-open':'remark-status is-closing'}">${packageIssues?packageIssues+' '+pluralRu(packageIssues,'вопрос','вопроса','вопросов'):'Нет вопросов'}</span></div><p class="hint">${matrix.set?'Готово '+Number(packageStats.complete||0)+', в работе '+Number(packageStats.in_work||0)+', отсутствует '+Number(packageStats.missing||0)+'.':'Состав требований к сдаче не настроен.'} Необязательные требования не уменьшают готовность.</p><div class="toolbar"><button type="button" class="secondary" data-view="package-sets">Открыть комплекты</button></div></section>`;
+ html+=`<section data-astryx-section><div class="card-title">${icon('list')}<h3>Комплект раздела</h3></div><div class="split"><div><strong>${packageStats.percent??0}%</strong> готовность активного набора${matrix.set?' «'+esc(matrix.set.name)+'»':''}</div><span class="pill ${packageIssues?'remark-status is-open':'remark-status is-closing'}">${packageIssues?packageIssues+' '+pluralRu(packageIssues,'вопрос','вопроса','вопросов'):'Нет вопросов'}</span></div><p class="hint">${matrix.set?'Готово '+Number(packageStats.complete||0)+', в работе '+Number(packageStats.in_work||0)+', отсутствует '+Number(packageStats.missing||0)+'.':'Состав требований к сдаче не настроен.'} Необязательные требования не уменьшают готовность.</p><div class="toolbar"><button type="button" class="secondary" data-view="package-sets">Открыть комплект раздела</button></div></section>`;
  return `<div class="content-stack">${html}</div>`;
 }
 const editorWindow=createWorkspaceDialog('editor-dialog',{
@@ -380,7 +385,7 @@ function projectGuard(){return `<section data-astryx-section><div class="card-ti
 function idPage(){
   if(journalViews.includes(workspaceView))return journalsWorkspace();
   const descriptions=['Реестр и основные документы.','Спецификация, входной контроль и монтаж.','Исполнительные схемы.','Шаблоны документов.'];
-  const description={check:'Проверка внесённых данных и состава комплекта.',delivery:'Передача документов и замечания.', 'package-sets':'Комплекты требований и готовность к сдаче.'}[packagePanel]||descriptions[tab];
+  const description={check:'Проверка внесённых данных и состава комплекта.',delivery:'Передача документов и замечания.', 'package-sets':'Комплект раздела: требования и готовность к сдаче.'}[packagePanel]||descriptions[tab];
   let html=title('Исполнительная документация',description)+'<div id="section-tabs" class="section-tabs"></div>';
   if(!pdata)html+=projectGuard();
   else html+=`<div class="content-stack">${[packagePage,resourcePage,()=>'<div id="schemes-app"></div>',()=>'<div id="templates-app"></div>'][tab]()}</div>`;
@@ -421,7 +426,7 @@ function mountSectionTabs(){
   if(!window.ITDDesign)return;
   const idHost=$('#section-tabs'),journalHost=$('#journal-tabs');
   if(idHost){
-   const packageOptions=[{value:'registry',label:'Реестр ИД'},{value:'documents',label:'Основные документы'},{value:'package-sets',label:'Комплекты'},{value:'check',label:'Проверка'},{value:'delivery',label:'Сдача'}];
+   const packageOptions=[{value:'package-sets',label:'Комплект раздела'},{value:'registry',label:'Реестр документации'},{value:'documents',label:'Основные документы'},{value:'check',label:'Проверка'},{value:'delivery',label:'Сдача'}];
    window.ITDDesign.renderSectionTabs(idHost,{label:'Разделы ИД',value:workspaceView,onChange:tabNavigate,items:[
     {label:'Комплект ИД',options:packageOptions},
     {label:'Ресурсы',options:[{value:'resources',label:'Спецификация'},{value:'incoming',label:'Входной контроль'},{value:'facts',label:'Факт монтажа'}]},
@@ -603,7 +608,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const form=e.target;co
 
 window.addEventListener('beforeunload',e=>{if(dirty||formDirty){e.preventDefault();e.returnValue='';}});
 async function startWorkspace(){window.ITDDesign?.setLoading(true);checkDatabaseStatus();setInterval(checkDatabaseStatus,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDatabaseStatus();});
-try{await refreshMeta();const active=meta.projects.find(p=>p.id===meta.active_project_id);await loadObject(active?.object_id||null);const params=new URLSearchParams(location.search),view=params.get('view');navigate(['objects','overview','object','participants','rd','permits','documents','registry','schemes','templates','work','incoming','journal','cable','facts','check','delivery','manage','resources','ojr','remarks','notifications','tasks','package-sets','account'].includes(view)?view:state.object.id?'overview':(meta.objects.length||currentUser?.role==='viewer')?'objects':'object');const remark=Number(params.get('remark'));if(remark>0&&typeof openRemark==='function')action(()=>openRemark(remark));}catch(e){if(e.fields)showWorkspaceErrors(e.fields);notice(e.message);$('#content').textContent='Не удалось открыть базу. Проверьте подключение к серверу.';}finally{window.ITDDesign?.setLoading(false);if(typeof startNotifications==='function')startNotifications();}}
+try{await refreshMeta();const active=meta.projects.find(p=>p.id===meta.active_project_id);await loadObject(active?.object_id||null);const params=new URLSearchParams(location.search),view=params.get('view');navigate(['objects','overview','object','participants','rd','permits','documents','registry','schemes','templates','work','incoming','journal','cable','facts','check','delivery','resources','ojr','remarks','notifications','tasks','package-sets','account'].includes(view)?view:state.object.id?'overview':(meta.objects.length||currentUser?.role==='viewer')?'objects':'object');const remark=Number(params.get('remark'));if(remark>0&&typeof openRemark==='function')action(()=>openRemark(remark));}catch(e){if(e.fields)showWorkspaceErrors(e.fields);notice(e.message);$('#content').textContent='Не удалось открыть базу. Проверьте подключение к серверу.';}finally{window.ITDDesign?.setLoading(false);if(typeof startNotifications==='function')startNotifications();}}
 startAccount();
 
 

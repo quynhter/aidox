@@ -98,7 +98,7 @@ test('registry exports only checked rows and can clear selection without changin
  await until(()=>d.querySelectorAll('tbody input[type=checkbox]').length===2);
  d.querySelector('tbody input[type=checkbox]').click();
  await until(()=>[...d.querySelectorAll('button')].some(b=>b.textContent==='Экспорт выбранных'));
- [...d.querySelectorAll('button')].find(b=>b.textContent==='Экспорт выбранных').click();assert.equal(saved.length,1);assert.equal(saved[0].filename,'Реестр ИД.csv');
+ [...d.querySelectorAll('button')].find(b=>b.textContent==='Экспорт выбранных').click();assert.equal(saved.length,1);assert.equal(saved[0].filename,'Реестр документации.csv');
  const csv=await new Promise((resolve,reject)=>{const reader=new w.FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsText(saved[0].blob);});
  assert.match(csv,/<img src=x onerror=alert\(1\)>/);assert.doesNotMatch(csv,/Тестовый акт 2/);assert.equal(csv.split('\r\n').length,2);
  [...d.querySelectorAll('button')].find(b=>b.textContent==='Снять выбор').click();await until(()=>!d.querySelector('.astryx-table-selection'));assert.equal(d.querySelectorAll('tbody tr').length,2);dom.window.close();

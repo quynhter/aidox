@@ -1,5 +1,5 @@
 'use strict';
-// Комплекты ИД: наборы требований, связи с документами и недостающие позиции.
+// Комплект раздела: наборы требований, связи с документами и недостающие позиции.
 let packageSetsData=null,packageSetsBusy=false,packageSetDetail=null;
 let packageSetTargets=null,packageSetTargetsProject=null;
 
@@ -11,7 +11,7 @@ function packageSetsPanel(){
  if(!packageSetsData)return '<section data-astryx-section><div data-astryx-loading role="status"><span class="sr">Загрузка комплектов…</span></div></section>';
  return '<div id="package-sets-app"></div>';
 }
-function packageSetsPage(){return title('Комплекты ИД','Наборы требований раздела, связи с документами и готовность к сдаче.')+packageSetsPanel();}
+function packageSetsPage(){return title('Комплект раздела','Наборы требований раздела, связи с документами и готовность к сдаче.')+packageSetsPanel();}
 async function loadPackageSets(){
  packageSetsData=await api('/api/package-sets?project_id='+projectId);
 }

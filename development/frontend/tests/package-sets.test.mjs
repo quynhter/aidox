@@ -71,7 +71,7 @@ test('model normalizes progress and counters and keeps role actions explicit',()
 test('page shell defers the list to the island and keeps the native loading placeholder',()=>{
  const loading=setup({role:'editor'});
  const placeholder=loading.w.packageSetsPage();
- assert.match(placeholder,/Комплекты ИД/);
+ assert.match(placeholder,/Комплект раздела/);
  assert.match(placeholder,/Загрузка комплектов/);
  assert.doesNotMatch(placeholder,/package-sets-app/);
  assert.doesNotMatch(placeholder,/data-package-set-open|<table|data-package-set-new|data-package-csv/);
@@ -79,7 +79,7 @@ test('page shell defers the list to the island and keeps the native loading plac
  const loaded=setup({role:'editor'});
  loaded.w.__setPackageSetsData({sets:[set]});
  const page=loaded.w.packageSetsPage();
- assert.match(page,/Комплекты ИД/);
+ assert.match(page,/Комплект раздела/);
  assert.match(page,/<div id="package-sets-app"><\/div>/);
  assert.doesNotMatch(page,/data-package-set-open|<table|data-package-set-new|data-package-csv/);
  loaded.dom.window.close();
