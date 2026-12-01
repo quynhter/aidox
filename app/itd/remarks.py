@@ -520,6 +520,17 @@ def add_status(connection, data):
     return {'statuses': statuses(connection)}
 
 
+def _row_value(row, key):
+    return row[key] if key in row.keys() else None
+
+
+def _display_date(value):
+    try:
+        return date.fromisoformat(value).strftime('%d.%m.%Y')
+    except (TypeError, ValueError):
+        return ''
+
+
 def _target_label(row):
     if row['act_id'] is not None:
         parts = [part for part in (row['act_num'], row['act_type']) if part]
@@ -530,17 +541,30 @@ def _target_label(row):
     if row['attachment_id'] is not None:
         return ('Вложение ' + row['attachment_name']) if row['attachment_name'] else 'Вложение'
     if row['delivery_id'] is not None:
-        return 'Передача № ' + str(row['delivery_id'])
+        number = _row_value(row, 'delivery_number')
+        text = 'Передача № ' + str(number if number is not None else row['delivery_id'])
+        event_date = _display_date(_row_value(row, 'delivery_date'))
+        return text + (' от ' + event_date if event_date else '')
     return ''
 
 
 def _select_rows(connection, where='', parameters=(), limit=None):
-    sql = '''SELECT r.*, s.closing,
+    sql = '''WITH first_event AS (
+                  SELECT delivery_id, MIN(event_date) AS event_date
+                  FROM delivery_events GROUP BY delivery_id
+              ), delivery_numbers AS (
+                  SELECT d.id, f.event_date,
+                         ROW_NUMBER() OVER (PARTITION BY d.project_id
+                           ORDER BY COALESCE(f.event_date,'9999-12-31'), d.id) AS number
+                  FROM deliveries d LEFT JOIN first_event f ON f.delivery_id=d.id
+              )
+           SELECT r.*, s.closing,
                   o.name AS object_name,
                   p.section_code, p.name AS project_name,
                   a.act_num, a.act_type,
                   rel.path AS release_path,
-                  att.original_name AS attachment_name
+                  att.original_name AS attachment_name,
+                  dn.number AS delivery_number, dn.event_date AS delivery_date
            FROM remarks r
            JOIN objects o ON o.id=r.object_id
            JOIN remark_statuses s ON s.name=r.status
@@ -548,6 +572,7 @@ def _select_rows(connection, where='', parameters=(), limit=None):
            LEFT JOIN acts a ON a.id=r.act_id
            LEFT JOIN releases rel ON rel.id=r.target_release_id
            LEFT JOIN attachments att ON att.id=r.attachment_id
+           LEFT JOIN delivery_numbers dn ON dn.id=r.delivery_id
            ''' + where + ' ORDER BY r.remark_date DESC, r.id DESC'
     if limit is not None:
         sql += ' LIMIT ?'

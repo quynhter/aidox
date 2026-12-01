@@ -13,14 +13,14 @@ function factLabel(id){
  return f?[resourceLabel(f.resource_id),f.work_description,f.location].filter(Boolean).join('. '):'Запись монтажа недоступна (ID '+id+')';
 }
 function findingDetails(f){
- const labels={resource_id:'Материал / оборудование',resource_ids:'Материалы / оборудование',fact_id:'Монтаж',fact_ids:'Монтаж',act_id:'Акт',release_id:'Файл',attachment_id:'Исходный файл',review_id:'Контроль качества',requirement_id:'Документ комплекта',delivery_id:'Передача',remark_id:'Замечание',pending_ids:'Вопросы по спецификации',fields:'Поля',message:'Описание',confirmed_total:'Подтверждено записями',qty_fact:'Итог ведомости',unit:'Единица',confirmed_ids:'Подтверждённые записи',unknown_quantity_ids:'Монтаж с неизвестным количеством',note:'Пояснение'};
+ const labels={resource_id:'Материал / оборудование',resource_ids:'Материалы / оборудование',fact_id:'Монтаж',fact_ids:'Монтаж',act_id:'Акт',release_id:'Выпуск',attachment_id:'Исходный файл',review_id:'Контроль качества',requirement_id:'Документ комплекта',delivery_id:'Передача',remark_id:'Замечание',pending_ids:'Вопросы по спецификации',fields:'Поля',message:'Описание',confirmed_total:'Подтверждено записями',qty_fact:'Итог ведомости',unit:'Единица',confirmed_ids:'Подтверждённые записи',unknown_quantity_ids:'Монтаж с неизвестным количеством',note:'Пояснение'};
  const find=(rows,id)=>rows?.find(r=>r.id===Number(id));
  const display=(key,id)=>{
   if(['resource_id','resource_ids'].includes(key))return resourceLabel(id);
   if(['fact_id','fact_ids','confirmed_ids','unknown_quantity_ids'].includes(key))return factLabel(id);
   if(key==='act_id'){const a=find(pdata.acts,id);return a?a.act_num+' «'+actName(a)+'»':'Акт недоступен';}
   if(key==='attachment_id')return find(pdata.attachments,id)?.title||'Исходный файл недоступен';
-  if(key==='release_id')return find(pdata.releases,id)?.title||'Версия файла недоступна';
+  if(key==='release_id')return find(pdata.releases,id)?.title||'Выпуск недоступен';
   if(key==='requirement_id')return find(pdata.workflow.matrix.requirements,id)?.title||'Документ комплекта недоступен';
   if(key==='delivery_id')return find(pdata.workflow.deliveries,id)?.recipient||'Передача недоступна';
   if(key==='remark_id')return find(pdata.workflow.remarks,id)?.description||'Замечание недоступно';

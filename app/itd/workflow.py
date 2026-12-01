@@ -365,11 +365,43 @@ def resolve_remark(c,remark_id,data,expected):
     return remarks.resolve_delivery(c, remark_id, data, expected, enforce=False)
 
 
+def delivery_journal(c,project_id):
+    """Передачи раздела с номером журнала и сведениями о выпуске.
+
+    Номер передачи — порядок её первого события в разделе: дата события, затем id.
+    Это номер журнала передач, а не release_id и не revision. Номер не хранится,
+    поэтому старые базы получают подписи без миграции; удаление передачи сдвигает
+    номера следующих, а дата более раннего события меняет порядок.
+    """
+    return [dict(r) for r in c.execute('''
+        WITH first_event AS (
+            SELECT delivery_id, MIN(event_date) AS event_date
+            FROM delivery_events GROUP BY delivery_id
+        )
+        SELECT d.*, f.event_date AS first_event_date,
+               rel.title AS release_title, rel.kind AS release_kind,
+               act.act_num AS release_act_num,
+               ROW_NUMBER() OVER (ORDER BY COALESCE(f.event_date,'9999-12-31'), d.id) AS number
+        FROM deliveries d
+        LEFT JOIN first_event f ON f.delivery_id=d.id
+        LEFT JOIN releases rel ON rel.id=d.release_id
+        LEFT JOIN acts act ON act.id=rel.act_id
+        WHERE d.project_id=?
+        ORDER BY number''',(project_id,))]
+
+
 def workflow_context(c,project_id):
-    return {'facts':fact_summary(c,project_id),'matrix':matrix(c,project_id),
-            'fact_records':[dict(r) for r in c.execute('SELECT * FROM work_facts WHERE project_id=? ORDER BY id',(project_id,))],
-            'deliveries':[dict(r) for r in c.execute('SELECT * FROM deliveries WHERE project_id=? ORDER BY id',(project_id,))],
-            'remarks':[dict(r) for r in c.execute('''SELECT r.*, s.closing FROM remarks r
+    deliveries=delivery_journal(c,project_id)
+    by_id={item['id']:item for item in deliveries}
+    remarks=[dict(r) for r in c.execute('''SELECT r.*, s.closing FROM remarks r
                 JOIN deliveries d ON d.id=r.delivery_id
                 JOIN remark_statuses s ON s.name=r.status
-                WHERE d.project_id=? ORDER BY r.id''',(project_id,))]}
+                WHERE d.project_id=? ORDER BY r.id''',(project_id,))]
+    for remark in remarks:
+        delivery=by_id.get(remark['delivery_id'])
+        if delivery:
+            remark['delivery_number']=delivery['number']
+            remark['delivery_date']=delivery['first_event_date']
+    return {'facts':fact_summary(c,project_id),'matrix':matrix(c,project_id),
+            'fact_records':[dict(r) for r in c.execute('SELECT * FROM work_facts WHERE project_id=? ORDER BY id',(project_id,))],
+            'deliveries':deliveries,'remarks':remarks}
