@@ -10,6 +10,7 @@
 body{margin:0;display:block;color:var(--ink);background:var(--paper)}
 #shell-root{height:100dvh;min-height:0}#shell-root>div{height:100%}#design-provider-root>[data-astryx-theme]{display:contents}
 .header-actions{display:flex;align-items:center;gap:8px;min-width:0}
+.header-actions [data-account-open] svg{width:19px;height:19px;flex:none}
 .workspace-nav{height:100%;background:var(--surface)}
 .nav-glyph{display:inline-flex;align-items:center;flex:none}.nav-glyph svg{width:16px;height:16px}
 /* Astryx считает размер иконки в rem от базовых 14 px; навигация сохраняет
