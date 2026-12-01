@@ -27,7 +27,7 @@ for(const theme of ['light','dark'])test('Assistant sidebar and keyboard preserv
  const shortcut=new w.KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true,cancelable:true});
  d.dispatchEvent(shortcut);assert.equal(shortcut.defaultPrevented,false);
  const nav=d.querySelector('[data-assistant-open]');assert.equal(nav.title,'Ассистент');assert.ok(nav.tabIndex>=0);
- const labels=[...d.querySelectorAll('.workspace-nav [title]')].map(n=>n.title);assert.equal(labels.indexOf('Ассистент'),labels.indexOf('Все объекты')+1);
+ const labels=[...d.querySelectorAll('.workspace-nav [title]')].map(n=>n.title);assert.ok(labels.includes('Ассистент'));assert.ok(!labels.includes('Все объекты'));assert.ok(!labels.includes('Уведомления'));
  nav.focus();nav.click();await until(()=>d.querySelector('.assistant-panel'));
  assert.equal(d.activeElement.textContent,'Закрыть ассистента');assert.equal(d.activeElement.dataset.variant,'secondary');assert.ok(d.querySelector('.assistant-panel').textContent.includes('Раздел ЭОМ «Электроснабжение».'));assert.ok(!d.querySelector('.assistant-panel').textContent.includes(String.fromCharCode(183)));assert.equal(navigations,0);assert.equal(d.getElementById('unsaved').value,'Несохранённая карточка');
  [...d.querySelectorAll('.assistant-panel button')].find(b=>b.textContent==='Новый чат').click();await until(()=>d.querySelector('[role="log"]')?.textContent.includes('Сохранённый ответ'));

@@ -56,7 +56,7 @@ test('mounting the new registry preserves every main navigation section',async()
  await until(()=>d.querySelector('[data-registry-api] tbody tr')&&d.querySelector('.workspace-nav'));
  const labels=[...d.querySelectorAll('.workspace-nav button')].map(button=>button.textContent.trim());
  for(const [,label] of navigation)assert.ok(labels.includes(label),'Missing main navigation: '+label);
- assert.ok(labels.includes('Все объекты'));assert.equal(errors.length,0);dom.window.close();
+ assert.ok(!labels.includes('Все объекты'));assert.ok(!labels.includes('Уведомления'));assert.equal(errors.length,0);dom.window.close();
 });
 
 test('registry export uses v1 client, prevents repeats, keeps the filename and shows audit errors',async()=>{
