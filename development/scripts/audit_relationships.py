@@ -53,8 +53,8 @@ TABLE_LABELS = {
     'package_requirements': 'Состав комплекта', 'deliveries': 'Сдача',
     'read_events': 'Аудит чтения, предпросмотров, отказов и выдачи ZIP (вне деловой БД)',
     'write_previews': 'Личные предпросмотры с ограниченным сроком действия (вне деловой БД)',
-    'users': 'Пользователи', 'settings': 'Выбранная БД и рабочая папка',
-    'document_roots': 'Разрешённые рабочие папки', 'knowledge_entries': 'Фрагменты нормативов',
+    'users': 'Пользователи', 'settings': 'Сохранённые пути прежних версий (read-only)',
+    'document_roots': 'Разрешённые рабочие папки (история)', 'knowledge_entries': 'Фрагменты нормативов',
     'knowledge_meta': 'Манифест индекса', 'knowledge_fts': 'Полнотекстовый поиск',
 }
 DIRECT_ROOTS = {'object': 'objects', 'project': 'projects', 'act': 'acts',
@@ -376,7 +376,7 @@ def audit_form(item, schemas, c, project_id, tmp):
         provenance = 'Исходник отсутствует в этой копии проекта; хеш не перепроверен'
         if source.is_file():
             if digest(source) != item['source_sha256']:
-                raise ValueError('Хеш исходника отличается от catalog.json')
+                raise ValueError('Хеш исходника отличается от forms.json')
             provenance = 'SHA-256 исходника совпадает'
     return {'item': item, 'raw': raw, 'fields': fields, 'rows': rows, 'refs': refs, 'locations': locations,
             'template': template.relative_to(ROOT).as_posix(), 'template_sha': digest(template),
@@ -416,10 +416,12 @@ def run_audit():
     for path in actual_docx:
         if not re.fullmatch(r'TPL_[a-f0-9]{32}\.docx',path.name) and path.name not in expected_docx:
             errors.append('DOCX вне каталога: ' + str(path.relative_to(ROOT)))
-    expected_fields = {item['fields'] for item in items}
-    for path in (ROOT / 'app/forms').rglob('*.fields.json'):
-        if path.relative_to(ROOT).as_posix() not in expected_fields:
-            errors.append('Определение полей вне каталога: ' + str(path.relative_to(ROOT)))
+    for item in items:
+        if not item.get('fields'):
+            errors.append('Нет определений полей: ' + item['code'])
+        keys = [field['key'] for field in item['fields']]
+        if len(keys) != len(set(keys)):
+            errors.append('Повторяющиеся поля: ' + item['code'])
     for code in set(field_bindings()) - {i['code'] for i in items}:
         errors.append('bindings для неизвестной формы: ' + code)
     bundle_counts = Counter()
@@ -428,7 +430,9 @@ def run_audit():
         native, templates = read_bundle(ROOT / 'app/templates/itd-forms.zip')
         native_count = len(native)
         for location, data in native:
-            path = ROOT / 'app' / location
+            relative = Path('templates') / Path(location).name if location.startswith('templates/') \
+                else Path('templates/forms') / Path(location).name
+            path = ROOT / 'app' / relative
             if not path.is_file() or path.read_bytes() != data:
                 errors.append('Штатный файл в архиве отличается от поставки: ' + location)
         bundle_counts.update(item['form_set'] for item, _ in templates)
@@ -549,11 +553,11 @@ def render_map(result):
              '| Подтверждение изменений | write_previews (отдельный файл), read_events (аудит предпросмотров и отказов), audit_events.preview_id (уникальная отметка применения) | пользователь, БД, раздел, исходное состояние, срок и SHA-256 предпросмотра |',
              '| Настройки и вход | отдельная БД accounts: users / sessions / api_tokens / settings / document_roots | выбор рабочей БД; правами управляет сервер, без FK на участников строительства |', '',
              '<a id="resolution"></a>', '## Порядок разрешения полей', '',
-             '```mermaid', 'flowchart LR', '  C["catalog.json"] --> T["document_types.fields"]',
+             '```mermaid', 'flowchart LR', '  C["app/templates/forms.json"] --> T["document_types.fields"]',
              '  Z["itd-forms.zip"] --> B["bundled_document_templates → document_templates"]',
              '  B --> T',
              '  T --> M["merge_fields: overrides акта по key"]', '  A["acts.fields"] --> M',
-             '  M --> D["apply_form_defaults + bindings.json"]', '  DB["карточки БД + состав + выбранные участники"] --> R["roots build_context"]',
+             '  M --> D["apply_form_defaults + forms.json (bindings)"]', '  DB["карточки БД + состав + выбранные участники"] --> R["roots build_context"]',
              '  D --> F["resolve_fields"]', '  R --> F', '  F --> P["prepare_context для титульника"]',
              '  P --> DOCX["StrictUndefined DOCX"]', '  DOCX --> G["generated_documents → releases → document_versions"]', '```', '',
              '1. `form_catalog.catalog()` читает штатные формы из JSON. Сервер при подготовке БД '
@@ -657,7 +661,7 @@ def render_map(result):
     for col, uses in sorted(reverse.items()):
         lines += [f'<a id="source-{col.replace(".", "-")}"></a>', f'### `{col}`', '', ', '.join('`' + x + '`' for x in uses), '']
     lines += ['### Корни контекста build_context', '', '| Источник | Отбор / происхождение |', '|---|---|',
-              '| _template_context | Общая объектная модель DOCX; object, project, document, organisations, representatives, recipient, consignor, companies, form. JSON template_path связывает сохранённые ключи с публичными свойствами; см. app/forms/template_contracts.json |',
+              '| _template_context | Общая объектная модель DOCX; object, project, document, organisations, representatives, recipient, consignor, companies, form. JSON template_path связывает сохранённые ключи с публичными свойствами; см. app/templates/forms.json |',
               '| object / project / act | Карточка акта → раздел → объект; project.city с fallback objects.city |',
               '| resources | Только act_resources, ORDER BY ordinal; _source из resource_sources (attachment_id, source_key, page, sheet, locator) |',
               '| schemes | Только act_schemes, ORDER BY ordinal |',
@@ -702,7 +706,8 @@ def render_map(result):
     for index, form in enumerate(forms, 1):
         item = form['item']
         lines += ['', f'<a id="form-{index}"></a>', f'### {item["code"]} — {item["name"]}', '',
-                  f'Группа: `{item["group"]}`. DOCX: {link(form["template"])}. Определения: {link(item["fields"])}.', '',
+                  f'Группа: `{item["group"]}`. DOCX: {link(form["template"])}. '
+                  f'Определения: {link("app/templates/forms.json")}.', '',
                   f'SHA-256 рабочего DOCX: `{form["template_sha"]}`.', '']
         if item.get('source'):
             lines += [f'Оригинал по каталогу: {link(item["source"])}. SHA-256: `{item["source_sha256"]}`. {form["provenance"]}.', '']
@@ -722,7 +727,7 @@ def render_map(result):
             lines += ['', 'Дополнительные вычисленные поля DOCX: `pages[].duplicates`, `pages[].volumes_info`, '
                       '`contractors_info`. Контракт задаёт `titles.prepare_context`; copies × volumes определяет число страниц.']
     lines += ['', '<a id="xlsx"></a>', '## Общая ведомость XLSX', '',
-              'Шаблон: ' + link('app/forms/Ведомость оборудования и материалов.xlsx') + '. '
+              'Шаблон: ' + link('app/templates/forms/Ведомость оборудования и материалов.xlsx') + '. '
               'Это отдельный контракт `statement.py` / `statement.mjs`; он не связан с document_types и не использует Jinja.', '',
               '| Ячейка / колонка с 8-й строки | Источник |', '|---|---|',
               '| B3 | objects.name по projects.object_id |', '| B4 | projects.name + projects.code (section_label) |',

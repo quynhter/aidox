@@ -5,13 +5,11 @@
 """
 from copy import deepcopy
 from datetime import date
-from pathlib import Path
-import json
 import re
 
 from .fields import MONTHS
+from .form_data import contracts as bundled_contracts
 
-CONTRACTS = Path(__file__).parents[1] / 'forms/template_contracts.json'
 CONTEXT_KEY = '_template_context'
 PATH = re.compile(r'[a-z][a-z_0-9]*(?:\.[a-z][a-z_0-9]*)*\Z')
 
@@ -41,7 +39,7 @@ def template_schema(code=None):
 
 
 def contracts():
-    return json.loads(CONTRACTS.read_text(encoding='utf-8')) if CONTRACTS.exists() else {}
+    return bundled_contracts()
 
 
 def legacy_paths(code):

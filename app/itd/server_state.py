@@ -5,9 +5,8 @@ import hashlib,hmac,logging,secrets,sqlite3
 from pathlib import Path
 from threading import RLock
 from .accounts import Accounts
-from .db import MIGRATIONS,connect,initialize
-from .paths import ROOT,database_workspace,itd_root,previous_itd_roots
-from .services.context import Actor,ServiceContext,actor_name
+from .db import MIGRATIONS,initialize
+from .paths import database_workspace,itd_root,previous_itd_roots
 DB_LOG=logging.getLogger('itd.db')
 
 def prepare_database(path):
@@ -58,6 +57,8 @@ class WorkspaceState:
         code = self.accounts.initialize() if existing_accounts else None
         settings = self.accounts.settings() if existing_accounts else None
         if settings:
+            # Совместимость: путь, сохранённый прежней версией, остаётся
+            # источником БД. Новые версии не меняют его из UI или API.
             self.database = Path(settings['database_path'])
             self.itd_root = Path(settings['itd_root'])
             if not self.database.is_file():
@@ -72,53 +73,6 @@ class WorkspaceState:
     def settings(self):
         return {'database_path': str(self.database),
                 'itd_root': str(self.itd_root or database_workspace(self.database) / 'ИТД')}
-
-    def configure(self, data, user_id):
-        from .layout import check_path
-        explicit_folder = 'itd_root' in data
-        if not explicit_folder:
-            value = data.get('database_path')
-            if isinstance(value,str) and Path(value.strip()).expanduser().is_absolute():
-                database = Path(value.strip()).expanduser().resolve()
-                if database == self.database:
-                    return {'settings':self.settings()}
-                data = {**data,'itd_root':str(database_workspace(database)/'ИТД')}
-        paths = []
-        for name in ('database_path', 'itd_root'):
-            value = data.get(name)
-            if not isinstance(value, str) or not value.strip() or not Path(value.strip()).expanduser().is_absolute():
-                raise ValueError('Укажите абсолютные пути к БД и папке ИТД')
-            paths.append(Path(value.strip()).expanduser().resolve())
-        database, folder = paths
-        if database.suffix.lower() != '.db' or not database.is_file():
-            raise ValueError('Укажите существующий файл с расширением .db')
-        if not folder.is_dir() and (folder.exists() or not folder.parent.is_dir()):
-            raise ValueError('Укажите папку ИТД или новую папку в существующем каталоге')
-        if any(folder == path or folder.is_relative_to(path) for path in
-               (ROOT / 'app', ROOT / 'ai/skills', ROOT / 'db', ROOT / 'logs', ROOT / '.git',
-                database.parent / 'archive', database.parent / 'work', database.parent / 'backups')):
-            raise ValueError('Выберите отдельную папку ИТД вне служебных каталогов')
-        if database.is_relative_to(folder):
-            raise ValueError('БД должна находиться за пределами папки ИТД')
-        check_path(folder)
-        if self.settings() == {'database_path': str(database), 'itd_root': str(folder)}:
-            return {'settings': self.settings()}
-        self.accounts.check_root(database, folder)
-        from .services.queries import check_workspace_switch
-        user = self.accounts.get(user_id)
-        check_workspace_switch(ServiceContext(database=self.database),
-                               Actor(user_id=user_id, role=user['role'], source='web', name=actor_name(user)))
-        self.prepare_workspace_database(database)
-        if explicit_folder:
-            folder.mkdir(exist_ok=True)
-        self.accounts.save_settings(database, folder)
-        with self.state_lock:
-            self.database, self.itd_root = database, folder
-            self.workspace_id = secrets.token_urlsafe(24)
-            self.accounts.clear_sessions()
-        self.plan_secret = secrets.token_urlsafe(32)
-        DB_LOG.info('Изменены пути к БД или папке ИТД пользователем %s', user_id)
-        return {'settings': self.settings(), 'session': self.accounts.session(user_id)}
 
     @contextmanager
     def workspace_scope(self, *, write=True):

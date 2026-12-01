@@ -56,7 +56,7 @@ class AgentContractTests(unittest.TestCase):
 
     def test_04_all_template_and_form_paths(self):
         entries = manifest_entries(FIXTURES / 'templates.txt')
-        self.assertEqual(len(entries), 13)
+        self.assertEqual(len(entries), 7)
         for name in entries:
             self.assertTrue((ROOT / name).is_file(), name)
 
@@ -66,7 +66,7 @@ class AgentContractTests(unittest.TestCase):
                 if '://' in link or link.startswith('#'):
                     continue
                 path = (doc.parent / unquote(link.split('#')[0])).resolve()
-                if path.is_relative_to(ROOT / 'app/templates') or path.is_relative_to(ROOT / 'app/forms'):
+                if path.is_relative_to(ROOT / 'app/templates'):
                     self.assertTrue(path.exists(), str(path))
 
     def test_06_help_creates_neither_database_nor_tree(self):

@@ -1,9 +1,0 @@
-{
-  "СП_48_И": {
-    "t0_r2_c1": {
-      "kind": "reference",
-      "source": "object.address",
-      "label": "Адрес объекта"
-    }
-  }
-}

@@ -10,6 +10,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 from itd.db import connect
+from itd.form_catalog import catalog, catalog_fields
 from itd.managed import generate_managed, statement_managed
 from itd.releases import export_package, list_releases, publish, verify_releases, workspace
 from itd.paths import default_templates
@@ -103,7 +104,7 @@ class ProjectLayoutTests(unittest.TestCase):
     def test_catalog_and_default_templates_resolve_after_move(self):
         with patch('pathlib.Path.cwd',return_value=self.root):
             self.assertEqual(default_templates(),ROOT/'app/templates')
-        for form in json.loads((ROOT/'app/forms/catalog.json').read_text()):
-            for key in ('template','fields'):
-                with self.subTest(form=form['code'],key=key):
-                    self.assertTrue((ROOT/form[key]).is_file())
+        for form in catalog():
+            with self.subTest(form=form['code']):
+                self.assertTrue((ROOT/form['template']).is_file())
+                self.assertTrue(catalog_fields(form))

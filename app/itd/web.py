@@ -217,7 +217,6 @@ class Handler(BaseHTTPRequestHandler):
             accounts.discard_session(token)
             return result
         user = self.authenticate()
-        user_id = user['id']
         if route in ('/api/account/tokens/create', '/api/account/tokens/revoke', '/api/admin/tokens/revoke'):
             from .services.accounts import execute
             operation = ('token-create' if route.endswith('/create') else
@@ -235,8 +234,6 @@ class Handler(BaseHTTPRequestHandler):
         if route.startswith('/api/admin/'):
             require(self.service_actor(user), 'admin')
             operation = route.rsplit('/', 1)[-1]
-            if operation == 'settings':
-                return self.server.configure(data, user_id)
             if operation == 'create':
                 from .services.accounts import execute
                 return execute(accounts, self.service_actor(user), 'create', data)

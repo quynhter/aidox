@@ -28,7 +28,6 @@ COPY run.py ./
 COPY --from=frontend /build/app/itd/web_assets/ app/itd/web_assets/
 RUN mkdir -p /data/db /data/logs \
     && chown -R itd:itd /data app/templates \
-    && chown itd:itd app/forms \
     && ln -s /data/logs logs
 USER itd
 VOLUME ["/data", "/srv/itd/app/templates"]

@@ -3,16 +3,8 @@ import json
 
 from .acts import register_form
 from .field_ui import describe_fields
+from .form_data import catalog, catalog_fields
 from .form_defaults import apply_form_defaults
-from .paths import default_templates
-
-
-def catalog():
-    return json.loads((default_templates().parent / 'forms/catalog.json').read_text(encoding='utf-8'))
-
-
-def catalog_fields(item):
-    return json.loads((default_templates().parent.parent / item['fields']).read_text())
 
 
 def connect_form(c, code):

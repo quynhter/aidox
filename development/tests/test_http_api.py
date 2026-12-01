@@ -177,26 +177,20 @@ class HttpApiTests(unittest.TestCase):
         self.assertEqual(rejected.headers['content-type'], 'application/json')
         self.assertEqual(self.dump(), before)
 
-    def test_v1_database_switch_revokes_old_sessions_and_uses_new_context(self):
-        old_path = self.state.database
+    def test_v1_rejects_database_switch_and_keeps_current_context(self):
         old_dump = self.dump()
         other = self.root / 'alternate' / 'other.db'
         other.parent.mkdir()
         initialize(other)
-        with connect(other) as c:
-            oid = add_object(c, 'Другая тестовая БД')
-            pid = add_project(c, object_id=oid, section_code='ЭОМ', code='OTHER', name='Другой раздел')
         response = self.client.post('/api/v1/admin/settings', headers=self.headers,
-                                    json={'database_path':str(other), 'itd_root':str(self.root/'other-tree')})
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(self.client.get('/api/v1/bootstrap', headers=self.headers).status_code, 403)
-        headers = {'X-ITD-Token': response.json()['session']}
-        self.assertEqual(self.client.get('/api/v1/bootstrap', headers=headers).json()['objects'][0]['name'], 'Другая тестовая БД')
-        self.assertEqual(self.client.post('/api/v1/activate', headers=headers, json={'project_id':pid}).status_code, 200)
-        with closing(sqlite3.connect(old_path)) as c:
-            self.assertEqual('\n'.join(c.iterdump()), old_dump)
-        with connect(other) as c:
-            self.assertEqual(c.execute('SELECT project_id FROM agent_state').fetchone()[0], pid)
+                                    json={'database_path': str(other),
+                                          'itd_root': str(self.root / 'other-tree')})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()['error']['code'], 'invalid_input')
+        self.assertFalse((self.root / 'other-tree').exists())
+        bootstrap = self.client.get('/api/v1/bootstrap', headers=self.headers)
+        self.assertEqual(bootstrap.status_code, 200)
+        self.assertEqual(self.dump(), old_dump)
 
     def test_api_body_limit_is_enforced_before_dispatch(self):
         with patch('itd.http_api.MAX_BODY', 8):

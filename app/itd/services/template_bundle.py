@@ -8,6 +8,7 @@ from zipfile import BadZipFile, ZipFile
 from ..changes import log_event
 from ..custom_templates import TEMPLATE_CODE, field_shape, inspect_doc, template_operation, write_file
 from ..db import connect
+from ..form_data import bundled_title
 from ..paths import default_templates
 from .context import Actor, ServiceContext
 from .operations import operation
@@ -52,7 +53,7 @@ def _extract_native(native, directory):
         if ('\\' in location or len(path.parts) != 2
                 or (path.parts[0], path.suffix) not in {('templates', '.docx'), ('forms', '.xlsx')}):
             raise ValueError('Недопустимый путь штатного файла в архиве шаблонов')
-        folder = directory if path.parts[0] == 'templates' else directory.parent / 'forms'
+        folder = directory if path.parts[0] == 'templates' else directory / 'forms'
         paths.append((folder / path.name, data))
     for path, data in paths:
         if not path.exists() and not path.is_symlink():
@@ -88,6 +89,9 @@ def _install_template(connection, directory, item, data):
                   and sha256(path.read_bytes()).hexdigest() == item['sha256'] else None)
     else:
         payload = {**item, 'content': base64.b64encode(data).decode()}
+        title = bundled_title(item.get('form_set', ''), item.get('original_name', ''))
+        if title:
+            payload['name'] = title
         code = template_operation(connection, 'save', payload, directory)['code']
         revision, digest = 1, item['sha256']
     connection.execute('''INSERT INTO bundled_document_templates(form_set,original_name,code,sha256,revision)
@@ -96,7 +100,10 @@ def _install_template(connection, directory, item, data):
 
 
 def _replace_installed(connection, directory, path, installed, item, data):
-    payload = {**item, 'code': installed['code'], 'revision': installed['revision']}
+    current = connection.execute('SELECT name FROM document_types WHERE code=?',
+                                 (installed['code'],)).fetchone()
+    payload = {**item, 'name': current['name'] if current else item['name'],
+               'code': installed['code'], 'revision': installed['revision']}
     digest = item['sha256']
     if not path.exists():
         payload['content'] = base64.b64encode(data).decode()

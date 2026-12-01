@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from ..db import connect
 from .operations import operation
-from .permissions import web_policy, require
+from .permissions import web_policy
 from .projections import bootstrap, project_data
 
 
@@ -278,13 +278,3 @@ def query_web(ctx, actor, route, query, *, revision=None):
                 user_id = actor.user_id if type(actor.user_id) is int else None
                 return list_for_user(c, user_id, limit=int(query.get('limit', ['50'])[0]))
             raise ValueError('Страница не найдена')
-
-
-def check_workspace_switch(ctx, actor):
-    require(actor, 'admin')
-    with connect(ctx.database) as c:
-        c.execute('PRAGMA query_only = ON')
-        if c.execute("SELECT 1 FROM file_operations WHERE state='pending'").fetchone():
-            raise ValueError('Сначала завершите восстановление операции с исходными файлами')
-        if c.execute("SELECT 1 FROM release_operations WHERE state='prepared'").fetchone():
-            raise ValueError('Сначала завершите восстановление выпуска документа')

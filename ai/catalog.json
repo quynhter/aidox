@@ -89,7 +89,7 @@
       },
       "limitations": [
         "Подготовленные ИИ выдержки, а не полный текст",
-        "Комплект форм шире выдержек; поля штатной формы № 18 живут в app/forms"
+        "Комплект форм шире выдержек; поля штатной формы № 18 живут в app/templates/forms.json"
       ],
       "updated_at": "2026-12-01"
     },
@@ -286,7 +286,7 @@
       "integrity": null,
       "records": {"files": 1},
       "provenance": {"type": "generated", "command": "PYTHONPATH=app development/.venv/bin/python development/scripts/audit_relationships.py --write-map"},
-      "links": {"sources": ["app/forms", "app/templates", "app/itd"]},
+      "links": {"sources": ["app/templates", "app/itd"]},
       "limitations": ["Производное; не содержит ссылок на ai/knowledge"],
       "updated_at": "2026-12-01"
     },
@@ -309,39 +309,21 @@
       "updated_at": "2026-12-01"
     },
     {
-      "id": "app.forms",
-      "plane": "app",
-      "kind": "forms",
-      "title": "Определения полей и каталог форм приложения",
-      "audience": ["app"],
-      "ui_exposure": "visible",
-      "status": "canonical",
-      "path": "app/forms",
-      "format": ["json", "xlsx"],
-      "indexed": false,
-      "integrity": null,
-      "records": {"files": 9},
-      "provenance": {"type": "authored", "retrieved_at": null},
-      "links": {"consumers": ["app/itd", "ai/MAP.md", "app/templates/itd-forms.zip"]},
-      "limitations": ["Не переносится в ai/: пути завязаны на БД шаблонов и выпуск DOCX"],
-      "updated_at": "2026-12-01"
-    },
-    {
       "id": "app.templates",
       "plane": "app",
       "kind": "templates",
-      "title": "Штатные и пользовательские шаблоны, runtime TPL_*.docx",
+      "title": "Штатные шаблоны, единый реестр форм и runtime TPL_*.docx",
       "audience": ["app"],
       "ui_exposure": "visible",
       "status": "canonical",
       "path": "app/templates",
-      "format": ["docx", "xlsx", "zip"],
+      "format": ["docx", "xlsx", "json", "md", "zip"],
       "indexed": false,
       "integrity": null,
-      "records": {"files": 356},
+      "records": {"files": 359},
       "provenance": {"type": "authored", "retrieved_at": null},
-      "links": {"archive": "app/templates/itd-forms.zip"},
-      "limitations": ["351 runtime TPL_*.docx вне Git; переименование ломает пути в существующих БД"],
+      "links": {"archive": "app/templates/itd-forms.zip", "forms": "app/templates/forms.json", "originals": "app/templates/forms"},
+      "limitations": ["runtime TPL_*.docx вне Git; переименование ломает пути в существующих БД", "Единый forms.json заменил удалённый app/forms: каталог, поля, контракты, связи и группы дат"],
       "updated_at": "2026-12-01"
     },
     {

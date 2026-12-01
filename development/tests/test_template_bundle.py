@@ -33,13 +33,20 @@ class TemplateBundleTests(unittest.TestCase):
         native, _ = read_bundle(BUNDLE)
         self.assertEqual(len(native), 5)
         for location, data in native:
-            self.assertEqual((self.directory / 'app' / location).read_bytes(), data)
-            self.assertEqual((ROOT / 'app' / location).read_bytes(), data)
+            relative = Path('templates') / Path(location).name if location.startswith('templates/') \
+                else Path('templates/forms') / Path(location).name
+            self.assertEqual((self.directory / 'app' / relative).read_bytes(), data)
+            self.assertEqual((ROOT / 'app' / relative).read_bytes(), data)
 
         with connect(self.state.database) as db:
             initial = list_templates(db)
             self.assertEqual(Counter(item['form_set'] for item in initial),
                              {'И 1.13-07': 25, 'Приказ Минстроя №344_пр': 5, 'СП 77.13330.2016': 5})
+            names = {item['name'] for item in initial}
+            self.assertIn('Акт передачи рабочей документации для производства работ по монтажу систем автоматизации', names)
+            self.assertIn('Журнал прокладки кабелей', names)
+            self.assertNotIn('СП_77_А_1', names)
+            self.assertNotIn('И_1_13_07_01', names)
             self.assertEqual(db.execute('SELECT count(*) FROM projects').fetchone()[0], 0)
             self.assertEqual(db.execute('SELECT count(*) FROM acts').fetchone()[0], 0)
         for item in initial:
@@ -62,6 +69,33 @@ class TemplateBundleTests(unittest.TestCase):
             events = db.execute("SELECT source FROM audit_events WHERE operation='install-template-bundle'").fetchall()
             self.assertEqual([row['source'] for row in events], ['background'])
 
+    def test_migration_renames_codes_and_preserves_custom_titles(self):
+        legacy = self.directory / 'legacy.db'
+        migrations = self.directory / 'legacy-migrations'
+        migrations.mkdir()
+        for migration in MIGRATIONS.glob('[0-9][0-9][0-9]_*.sql'):
+            if int(migration.name[:3]) <= 33:
+                (migrations / migration.name).write_bytes(migration.read_bytes())
+        with patch('itd.db.MIGRATIONS', migrations):
+            initialize(legacy)
+        with connect(legacy) as db:
+            for code, name in (('TPL_A', 'СП_77_А_1'), ('TPL_B', 'Моя форма'),
+                               ('TPL_C', 'И_1_13_07_01')):
+                db.execute('INSERT INTO document_types(code,name,fields) VALUES(?,?,?)',
+                           (code, name, '[]'))
+            db.execute("INSERT INTO document_templates(code,form_set,original_name) VALUES"
+                       "('TPL_A','СП 77.13330.2016','СП_77_А_1.docx')")
+            db.execute("INSERT INTO document_templates(code,form_set,original_name) VALUES"
+                       "('TPL_B','СП 77.13330.2016','СП_77_А_2.docx')")
+            db.execute("INSERT INTO document_templates(code,form_set,original_name) VALUES"
+                       "('TPL_C','И 1.13-07','И_1_13_07_01.docx')")
+        initialize(legacy)
+        with connect(legacy) as db:
+            names = dict(db.execute('SELECT code,name FROM document_types'))
+        self.assertEqual(names['TPL_A'], 'Акт передачи рабочей документации для производства работ по монтажу систем автоматизации')
+        self.assertEqual(names['TPL_B'], 'Моя форма')
+        self.assertEqual(names['TPL_C'], 'Ведомость технической документации, предъявляемой при сдаче-приёмке электромонтажных работ')
+
     def test_switch_to_older_db_preserves_existing_and_deleted_templates(self):
         self.state.prepare()
         old = self.directory / 'old.db'
@@ -82,7 +116,8 @@ class TemplateBundleTests(unittest.TestCase):
             template_operation(db, 'delete', {'code': deleted, 'revision': 1}, self.state.templates)
 
         initial_db = self.state.database
-        self.state.configure({'database_path': str(old), 'itd_root': str(self.directory / 'old-ITD')}, 1)
+        self.state.accounts.save_settings(old, self.directory / 'old-ITD')
+        self.state.prepare()
         self.assertEqual(self.state.database, old)
         self.assertEqual(len(list((self.directory / 'backups').glob('*.db'))), 1)
         with connect(initial_db) as db:

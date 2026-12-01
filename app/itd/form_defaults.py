@@ -1,10 +1,8 @@
 """Явные связи полей каталога с текущими карточками. Заполненный ручной текст сохраняется."""
-from functools import lru_cache
-import json
-from pathlib import Path
 import re
 
 from .db import calendar_date
+from .form_data import date_groups, field_bindings
 
 
 def document_date_field(code, fields):
@@ -31,16 +29,6 @@ def legacy_document_date(field):
         except ValueError:
             pass
     return None
-
-
-@lru_cache(maxsize=1)
-def field_bindings():
-    return json.loads((Path(__file__).parents[1]/'forms'/'bindings.json').read_text(encoding='utf-8'))
-
-
-@lru_cache(maxsize=1)
-def date_groups():
-    return json.loads((Path(__file__).parents[1]/'forms'/'date_groups.json').read_text(encoding='utf-8'))
 
 
 def apply_date_fields(code, fields):

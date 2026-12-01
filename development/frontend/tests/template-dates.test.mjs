@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const root=new URL('../../../',import.meta.url);
-const groups=JSON.parse(fs.readFileSync(new URL('app/forms/date_groups.json',root)));
+const groups=JSON.parse(fs.readFileSync(new URL('app/templates/forms.json',root))).date_groups;
 const context=vm.createContext({pdata:{date_groups:groups}});
 vm.runInContext(fs.readFileSync(new URL('app/itd/web_assets/act-fields.js',root),'utf8'),context);
 const normalize=(code,fields)=>context.normalizeDateFields(code,fields);

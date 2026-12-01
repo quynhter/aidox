@@ -107,7 +107,7 @@ class DeliveryUnifiedTests(unittest.TestCase):
         initialize(database)
         with connect(database) as c:
             versions = [row[0] for row in c.execute('SELECT version FROM schema_migrations ORDER BY version')]
-            self.assertEqual(versions[-1], 33)
+            self.assertEqual(versions[-1], 34)
             migrated = [dict(row) for row in c.execute(
                 'SELECT * FROM remarks WHERE legacy_delivery_remark_id IS NOT NULL ORDER BY id')]
             self.assertEqual(len(migrated), 2)

@@ -1,7 +1,7 @@
 'use strict';
 
 const roleNames = {admin:'Администратор', editor:'Редактор', viewer:'Наблюдатель'};
-const accountTabLabels = {profile:'Личные данные', assistants:'Ассистенты', paths:'Рабочие пути', users:'Пользователи', tokens:'Токены API', access:'Вход и сеанс'};
+const accountTabLabels = {profile:'Личные данные', assistants:'Ассистенты', paths:'Текущая база', users:'Пользователи', tokens:'Токены API', access:'Вход и сеанс'};
 let currentUser;
 let accountTab='profile';
 let accountData=null;
@@ -160,12 +160,11 @@ function accountTabs(tabs){
 function adminPanels(model){
  const {settings,users}=model;
  return accountCard('assistants','Ассистенты',`<p class="hint">Провайдеры и ассистенты. Используется вся база знаний.</p><div id="assistant-settings-app"></div>`,'clipboard')
- + accountCard('paths','Рабочие пути',`<form class="account-form" data-account-action="settings">
- <label class="field"><span>Файл базы данных на сервере</span><input name="database_path" required value="${esc(settings.database_path)}"></label>
- <p class="hint">Укажите полные пути к существующему файлу .db и отдельной папке ИТД для этой базы. Если папки ещё нет, приложение её создаст.</p>
- <button type="submit" class="secondary">Применить пути</button>
- <p id="settings-message" class="account-message" role="status" tabindex="-1"></p>
- </form>`,'list')
+ + accountCard('paths','Текущая база',`<div class="account-form">
+ <p class="hint">База назначена конфигурацией приложения при запуске. Переключение из интерфейса недоступно.</p>
+ <label class="field"><span>Файл базы данных</span><input readonly value="${esc(settings.database_path)}"></label>
+ <label class="field"><span>Папка ИТД</span><input readonly value="${esc(settings.itd_root)}"></label>
+ </div>`,'list')
  + accountCard('users','Пользователи',`<form class="account-form" data-account-action="role">
  <label class="field"><span>Пользователь</span><select name="id" required>
  <option value="">Выберите пользователя…</option>
@@ -227,7 +226,7 @@ async function accountAction(run, message=$('#account-page .account-message')){
  if(message)message.textContent='';
  try{await run();}
  catch(error){
-  if(message&&message.id!=='settings-message')message.textContent=error.message;
+  if(message)message.textContent=error.message;
   else notifyWorkspace(error.message);
  }
  finally{accountBusy=false;}
@@ -331,17 +330,6 @@ function startAccount(){
    }else if(operation==='profile'){
     setProfile(await api('/api/account/profile',data));
     $('#account-page .account-message').textContent='Личные данные сохранены.';
-   }else if(operation==='settings'){
-    const message='Применить рабочие пути? При изменении остальные сеансы завершатся.'+
-     (dirty||formDirty?' Несохранённый ввод будет потерян.':'');
-    if(!await confirmWorkspace(message,'Применить'))return;
-    const result=await api('/api/admin/settings',data);
-    if(result.session){
-     keepSession(result.session);
-     dirty=false;
-     formDirty=false;
-     location.replace(location.pathname);
-    }else $('#settings-message').textContent='Рабочие пути уже установлены.';
    }else if(operation==='role'){
     await api('/api/admin/role',{...data,id:Number(data.id)});
     await updateAccount();
@@ -351,7 +339,7 @@ function startAccount(){
     showCode(result.code);
     await updateAccount();
    }
-  },operation==='settings'?$('#settings-message'):undefined);
+  });
  });
  content.addEventListener('click',e=>{
   const button=e.target.closest('[data-account-task]');

@@ -154,8 +154,6 @@ def dispatch(state, route, query, data, token, bearer=False):
         if route.startswith('/api/admin/'):
             require(actor, 'admin')
             operation = route.rsplit('/', 1)[-1]
-            if operation == 'settings':
-                return state.configure(data, actor.user_id)
             if operation in ('create', 'role', 'delete', 'rotate'):
                 return account_operation(state.accounts, actor, 'rotate-user' if operation == 'rotate' else operation, data)
             raise ValueError('Неизвестная операция с пользователями')

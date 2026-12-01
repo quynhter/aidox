@@ -2,7 +2,6 @@ import os
 """Библиотека форм, поиск в подпапках и индивидуальные таблицы."""
 import importlib.util
 import hashlib
-import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +10,7 @@ from itd.acts import find_template, register_form, add_act, generate
 from itd.db import initialize, connect, add_object, add_project
 from itd.fields import resolve_fields
 from itd.fields import merge_fields
+from itd.form_catalog import catalog, catalog_fields
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE_DIR = os.environ.get('ITD_FORM_SOURCE_DIR')
@@ -58,13 +58,13 @@ class TemplateLibraryTests(unittest.TestCase):
     @unittest.skipUnless(importlib.util.find_spec('docxtpl'), 'Нужен docxtpl')
     def test_every_downloaded_form_generates_a_draft_from_database(self):
         from docx import Document
-        catalog = [f for f in json.loads((ROOT / 'app/forms/catalog.json').read_text()) if f.get('source')]
+        source_forms = [f for f in catalog() if f.get('source')]
         if SOURCE_DIR:
             sources = [p for p in Path(SOURCE_DIR).rglob('*')
                        if p.suffix in ('.docx', '.xlsx')]
             # Exact duplicate downloads share a template. A.21 predates the source
             # library and deliberately keeps its existing registration contract.
-            represented = {form['source_sha256'] for form in catalog}
+            represented = {form['source_sha256'] for form in source_forms}
             preserved = next(p for p in sources if p.name == 'Ведомость смонтированных технических средств автоматизации.docx')
             represented.add(hashlib.sha256(preserved.read_bytes()).hexdigest())
             self.assertEqual(represented, {hashlib.sha256(p.read_bytes()).hexdigest() for p in sources})
@@ -74,9 +74,9 @@ class TemplateLibraryTests(unittest.TestCase):
             with connect(db) as conn:
                 obj = add_object(conn, 'Проверочный объект')
                 project = add_project(conn, object_id=obj, section_code='ЭОМ', code='ТЕСТ-ЭОМ', name='Электрооборудование')
-                for form in catalog:
+                for form in source_forms:
                     with self.subTest(form=form['code']):
-                        fields = json.loads((ROOT / form['fields']).read_text())
+                        fields = catalog_fields(form)
                         register_form(conn, code=form['code'], name=form['name'], fields=fields, form_group=form['group'])
                         act = add_act(conn, project_id=project, act_type=form['code'])
                         output = Path(tmp) / (form['code'] + '.docx')
@@ -101,9 +101,9 @@ class TemplateLibraryTests(unittest.TestCase):
 
     def test_catalog_provenance_unique_codes_and_preserved_docx_parts(self):
         from zipfile import ZipFile
-        catalog = [f for f in json.loads((ROOT / 'app/forms/catalog.json').read_text()) if f.get('source')]
-        self.assertEqual(len(catalog), len({f['code'] for f in catalog}))
-        for form in catalog:
+        source_forms = [f for f in catalog() if f.get('source')]
+        self.assertEqual(len(source_forms), len({f['code'] for f in source_forms}))
+        for form in source_forms:
             self.assertRegex(form['source_sha256'], r'^[0-9a-f]{64}$')
             if not SOURCE_DIR:
                 continue

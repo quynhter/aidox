@@ -2,10 +2,6 @@
   "required": [
     "AGENTS.md",
     "ai/MAP.md",
-    "app/forms",
-    "app/forms/И 1.13-07/И_1_13_07_18.fields.json",
-    "app/forms/РЕЕСТР_ИТД.fields.json",
-    "app/forms/СП 48.13330.2019/СП_48_И.fields.json",
     "app/frontend",
     "app/frontend/package-lock.json",
     "app/itd",
@@ -53,7 +49,6 @@
     "ai/knowledge/README.md",
     "run.py",
     "app/templates",
-    "app/forms/catalog.json",
     "app/templates/И_1_13_07_18.docx",
     "app/templates/РЕЕСТР_ИТД.docx",
     "app/templates/СП_48_И.docx",
@@ -67,8 +62,12 @@
     "ai/skills/construction-norm-parser/references/format.md",
     "ai/skills/doc-template-generator",
     "ai/skills/doc-template-generator/SKILL.md",
-    "app/forms/Ведомость оборудования и материалов.xlsx",
-    "app/templates/ОЖР.docx"
+    "app/templates/ОЖР.docx",
+    "app/templates/forms.json",
+    "app/templates/forms/Ведомость оборудования и материалов.xlsx",
+    "app/templates/forms/README.md",
+    "app/itd/form_data.py",
+    "app/itd/migrations/034_bundled_form_titles.sql"
   ],
   "known_missing_originals": [
     "misc/downloads/Исходные формы документов/И 1.13-07/01 - Ведомость технической документации.docx",

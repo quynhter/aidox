@@ -1,4 +1,3 @@
-import base64
 import json
 from pathlib import Path
 import tempfile
@@ -124,51 +123,28 @@ class WebAccountTests(unittest.TestCase):
         self.request('login', data={'code': fresh['code']}, status=403)
         self.request('admin/delete', self.admin, {'id': self.request('account', self.admin)['id']}, status=400)
 
-    def test_switch_database_and_external_itd_root_then_restart(self):
+    def test_database_path_is_read_only_and_restart_keeps_sessions(self):
         _, editor_code = self.add_user('editor')
-        old_editor = self.login(editor_code)
-        old_admin_code = self.code
+        editor = self.login(editor_code)
+        admin_code = self.code
         alternate = self.root / 'test' / 'sample.db'
         alternate.parent.mkdir()
         initialize(alternate)
         with connect(alternate) as conn:
-            object_id = add_object(conn, 'Тестовый объект')
-            project_id = add_project(conn, object_id=object_id, section_code='ТЕСТ', code='001', name='Раздел')
-        docs = self.root / 'Документы'
-        settings = {'database_path': str(alternate), 'itd_root': str(docs)}
-        self.request('admin/settings', self.admin, {**settings, 'database_path': str(self.root / 'missing.db')}, status=400)
+            add_object(conn, 'Тестовый объект')
+        before = self.request('admin', self.admin)['settings']
+        self.request('admin/settings', self.admin,
+                     {'database_path': str(alternate), 'itd_root': str(self.root / 'Документы')}, status=400)
+        self.assertEqual(self.request('admin', self.admin)['settings'], before)
         self.assertEqual(self.request('bootstrap', self.admin)['objects'], [])
-        initial_root = self.request('admin', self.admin)['settings']['itd_root']
-        self.request('admin/settings', self.admin, {**settings, 'itd_root': initial_root}, status=400)
-        switched = self.request('admin/settings', self.admin, settings)
-        self.request('bootstrap', self.admin, status=403)
-        self.request('bootstrap', old_editor, status=403)
-        self.assertEqual(self.request('bootstrap', switched['session'])['objects'][0]['name'], 'Тестовый объект')
-        editor = self.login(editor_code)
-        original = self.request('upload', editor, {'project_id': project_id, 'name': 'source.pdf',
-                                                  'content': base64.b64encode(b'test pdf').decode()})
-        self.assertTrue(Path(original['project_path']).is_relative_to(alternate.parent/'storage'))
-        self.assertTrue(Path(original['project_path']).is_file())
-        report = self.request('files/plan', editor, {'project_id': project_id})
-        self.assertEqual(report['plan']['actions'], [])
-        result = self.request('statement', editor, {'project_id': project_id})
-        self.assertTrue(Path(result['output']).is_relative_to(alternate.parent/'storage'))
-        self.assertTrue(Path(result['output']).is_file())
         self.server.shutdown()
         self.server.server_close()
         self.start()
         self.assertIsNone(self.code)
-        admin = self.login(old_admin_code)
-        self.assertEqual(self.request('admin', admin)['settings'], settings)
-        self.assertEqual(self.request('account', self.login(editor_code))['role'], 'editor')
-        self.assertTrue(Path(result['output']).is_file())
-        second_root = self.root / 'Новое дерево'
-        self.request('admin/settings', admin, {**settings, 'itd_root': str(second_root)})
-        editor = self.login(editor_code)
-        self.assertEqual(self.request('files/plan', editor, {'project_id': project_id})['plan']['actions'], [])
-        self.assertTrue(Path(original['project_path']).is_file())
-        new_statement = self.request('statement', editor, {'project_id': project_id})
-        self.assertTrue(Path(new_statement['output']).is_relative_to(alternate.parent/'storage'))
+        admin = self.login(admin_code)
+        self.assertEqual(self.request('admin', admin)['settings'], before)
+        self.assertEqual(self.request('account', editor)['role'], 'editor')
+        self.assertEqual(self.request('bootstrap', editor)['objects'], [])
 
     def test_reads_remain_available_while_writer_holds_workspace_lock(self):
         # Request runs in another thread while this thread owns the write lock.
