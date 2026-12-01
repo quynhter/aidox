@@ -48,7 +48,7 @@ main.no-sidebar{grid-template-columns:minmax(0,1fr)}
 main{max-width:1380px;margin:30px auto 60px;padding:0 28px;gap:24px;grid-template-columns:230px minmax(0,1fr)}
 .main-content{min-width:0}h1{font-size:26px;font-weight:650;letter-spacing:-.6px;line-height:1.4;overflow-wrap:anywhere}h2{font-size:17px;margin-bottom:20px}h3{font-size:14px}.subtitle{font-size:13px}.title-row{margin-bottom:24px}
 .card{padding:24px;border-radius:12px;box-shadow:var(--shadow-low)}.icon{width:30px;height:30px;border-radius:8px}.field>span{font-size:12px;line-height:1.5;margin-bottom:7px}
-.field input,.field select,.field textarea{border:1px solid var(--line);background:var(--paper);padding:10px 12px;border-radius:7px;min-height:42px}.field textarea{min-height:80px}.field input:focus,.field select:focus,.field textarea:focus{background:var(--surface);box-shadow:0 0 0 3px var(--soft)}
+.field input,.field select,.field textarea{border:1px solid var(--line);background:var(--surface);padding:10px 12px;border-radius:var(--radius-element);min-height:42px;color:var(--ink)}.field textarea{min-height:80px}.field input:focus,.field select:focus,.field textarea:focus{background:var(--surface);border-color:var(--teal);box-shadow:0 0 0 3px var(--soft)}
 .grid{gap:20px 24px}.rep:first-child{border:0;margin-top:0;padding-top:0}.hint{font-size:12px;line-height:1.65;margin:12px 0}.card-title{margin-bottom:20px}
 button{padding:10px 16px;border-radius:7px;font-size:13px}button.secondary:hover{background:var(--soft);border-color:var(--teal)}button.ghost{font-size:12px}.toolbar{margin-bottom:18px;gap:10px}.toolbar input{background:var(--paper);color:var(--ink);min-height:40px;min-width:160px}
 .section-toolbar{display:flex;align-items:end;gap:16px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 20px}.section-toolbar .field{flex:1;min-width:0;width:100%;max-width:none}.section-toolbar button{margin-bottom:1px}
@@ -629,19 +629,22 @@ body[data-role="viewer"] #editor-content .ux-form-intro{display:none}
 
 }
 
-/* Замечания: статус, просрочка, лента комментариев и истории. */
-.remark-card-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+/* Замечания: статус, просрочка, лента комментариев и истории.
+   Блок идёт после закрытия @layer legacy и поэтому перекрывает Astryx.
+   Размеры, отступы и поверхности задаются семантическими токенами, иначе
+   Y2K теряет нулевой радиус и поверхность карточки. */
+.remark-card-head{display:flex;align-items:center;gap:var(--workspace-gap);flex-wrap:wrap;margin-bottom:var(--workspace-caption-space)}
 .remark-card-head h3{margin:0}
 .remark-status.is-open{background:var(--notice-bg);color:var(--notice-ink);border-color:var(--notice-line)}
 .remark-status.is-closing{background:var(--soft);color:var(--teal);border-color:color-mix(in srgb,var(--teal) 22%,transparent)}
 .remark-overdue{color:var(--orange);font-weight:600}
-.remark-feed{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:10px}
-.remark-feed li{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.remark-feed{list-style:none;margin:0 0 var(--workspace-gap);padding:0;display:grid;gap:var(--workspace-gap)}
+.remark-feed li{padding:var(--workspace-padding);border:1px solid var(--line);border-radius:var(--radius-container);background:var(--surface);font-size:13px;line-height:1.55;overflow-wrap:anywhere}
 .remark-feed li.is-unread{border-color:var(--teal);background:var(--soft)}
-.remark-feed small{display:block;margin-top:6px;color:var(--muted);font-size:11px}
+.remark-feed small{display:block;margin-top:var(--workspace-caption-space);color:var(--muted);font-size:11px}
 .remark-feed button.ghost{padding:0;text-align:left;white-space:normal;color:var(--ink);font-weight:600}
-.remark-files{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}
-.remark-files li{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.remark-files{list-style:none;margin:0 0 var(--workspace-gap);padding:0;display:grid;gap:var(--workspace-gap)}
+.remark-files li{display:flex;align-items:baseline;gap:var(--workspace-gap);flex-wrap:wrap;padding:var(--workspace-padding);border:1px solid var(--line);border-radius:var(--radius-element);background:var(--surface)}
 .remark-files small{color:var(--muted);font-size:11px;overflow-wrap:anywhere}
 #editor-content .grid{margin-bottom:16px}
 #editor-content form{margin:24px 0 0;border-top:1px solid var(--line);padding-top:20px}

@@ -38,6 +38,10 @@ main.no-sidebar{grid-template-columns:minmax(0,1fr)}.main-content{min-width:0;wi
 .date-island{width:100%;min-width:0}
 
 .smart-select{--select-bg:var(--surface)}.smart-options{background:var(--color-background-popover);border:1px solid var(--line);border-radius:var(--radius-container);padding:4px;box-shadow:var(--shadow-med)}.smart-option{font-size:14px;padding:8px 10px;border-radius:var(--radius-inner)}.smart-option.highlighted,.smart-option:hover{background:var(--subtle)}
+/* Нативные date/select в карточках не получают Astryx-обёртку: без явного
+   маппинга они сохраняют legacy-фон --paper и радиус 7px, из-за чего в Y2K
+   остаются скруглёнными и залитыми цветом страницы. */
+#editor-content .field input[type="date"],#editor-content .field input[type="datetime-local"],#editor-content .field select{background:var(--surface);border-color:var(--line);border-radius:var(--radius-element);color:var(--ink)}
 .hint,.small{font-size:12px;color:var(--muted);line-height:1.65}.hint{margin-top:10px}.section-toolbar{background:none;padding:0;border:0;gap:12px;align-items:end;margin-bottom:20px}.section-toolbar>.field{flex:1 1 0;width:100%;max-width:none}
 .toolbar,.quick-actions,.table-actions,.ux-form-actions,.footer-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-start}.toolbar{margin-bottom:16px}
 .toolbar-island{min-width:0}.toolbar-island>.astryx-section{min-width:0}.toolbar-content{display:flex;align-items:center;gap:var(--workspace-gap);flex-wrap:wrap;min-width:0;width:100%}.toolbar-content>.field,.toolbar-content>.select-island,.toolbar-content>.itd-field-control{flex:1 1 220px;min-width:180px}
