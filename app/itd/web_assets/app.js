@@ -9,6 +9,13 @@ function formatDateTime(value){
  const pad=n=>String(n).padStart(2,'0');
  return `${pad(date.getDate())}.${pad(date.getMonth()+1)}.${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
+// Русское согласование числительного: 1 вопрос, 2 вопроса, 5 вопросов.
+function pluralRu(value, one, few, many){
+ const mod10=Math.abs(value)%10, mod100=Math.abs(value)%100;
+ if(mod10===1&&mod100!==11)return one;
+ if(mod10>=2&&mod10<=4&&(mod100<12||mod100>14))return few;
+ return many;
+}
 const iconPaths = {
  plus: '<path d="M12 5v14M5 12h14"/>',
  check: '<path d="m5 12 4 4L19 6"/>',
@@ -313,7 +320,7 @@ function overviewPage(){
  html+=`<section data-astryx-section><div class="card-title">${icon('plus')}<h3>Ежедневная работа</h3></div><div class="quick-actions"><button data-editor="work">Записать работу в ОЖР</button><button class="secondary" data-view="incoming">Открыть журнал входного контроля</button><button class="secondary" data-view="resources">Открыть спецификацию</button><button class="secondary" data-view="ojr">Открыть общий журнал работ</button></div><p class="hint">Работы и ресурсы относятся к выбранному разделу. ОЖР объединяет разделы объекта.</p></section>`;
  const matrix=pdata.workflow?.matrix||{},packageStats=matrix.stats||{};
  const packageIssues=(pdata.check?.findings||[]).filter(f=>f.code==='requirements_not_configured'||f.code==='set_empty'||String(f.code||'').startsWith('requirement_')).length;
- html+=`<section data-astryx-section><div class="card-title">${icon('list')}<h3>Комплекты ИД</h3></div><div class="split"><div><strong>${packageStats.percent??0}%</strong> готовность активного набора${matrix.set?' «'+esc(matrix.set.name)+'»':''}</div><span class="pill ${packageIssues?'remark-status is-open':'remark-status is-closing'}">${packageIssues?packageIssues+' вопросов':'Нет вопросов'}</span></div><p class="hint">${matrix.set?'Готово '+Number(packageStats.complete||0)+', в работе '+Number(packageStats.in_work||0)+', отсутствует '+Number(packageStats.missing||0)+'.':'Состав требований к сдаче не настроен.'} Необязательные требования не уменьшают готовность.</p><div class="toolbar"><button type="button" class="secondary" data-view="package-sets">Открыть комплекты</button></div></section>`;
+ html+=`<section data-astryx-section><div class="card-title">${icon('list')}<h3>Комплекты ИД</h3></div><div class="split"><div><strong>${packageStats.percent??0}%</strong> готовность активного набора${matrix.set?' «'+esc(matrix.set.name)+'»':''}</div><span class="pill ${packageIssues?'remark-status is-open':'remark-status is-closing'}">${packageIssues?packageIssues+' '+pluralRu(packageIssues,'вопрос','вопроса','вопросов'):'Нет вопросов'}</span></div><p class="hint">${matrix.set?'Готово '+Number(packageStats.complete||0)+', в работе '+Number(packageStats.in_work||0)+', отсутствует '+Number(packageStats.missing||0)+'.':'Состав требований к сдаче не настроен.'} Необязательные требования не уменьшают готовность.</p><div class="toolbar"><button type="button" class="secondary" data-view="package-sets">Открыть комплекты</button></div></section>`;
  return `<div class="content-stack">${html}</div>`;
 }
 const editorWindow=createWorkspaceDialog('editor-dialog',{

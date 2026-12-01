@@ -4,7 +4,7 @@ let notificationsData=null,notificationsBusy=false;
 const notificationKindNames={'remark-new':'Новое замечание','remark-status':'Смена статуса','remark-assigned':'Назначение ответственным','task-new':'Новая задача','task-status':'Состояние задачи','task-assigned':'Назначение исполнителем'};
 function notificationKind(kind){return notificationKindNames[kind]||'Событие';}
 function notificationsPage(){
- let html=title('Уведомления','События замечаний: назначение ответственным и смена статуса. Показаны только ваши уведомления.');
+ let html=title('Уведомления','События замечаний и задач: назначение ответственным или исполнителем, смена статуса и результата. Показаны только ваши уведомления.');
  if(!notificationsData)return html+'<section data-astryx-section><div data-astryx-loading role="status"><span class="sr">Загрузка уведомлений…</span></div></section>';
  const items=notificationsData.items||[];
  html+=`<div class="toolbar"><button type="button" data-notifications-read ${notificationsData.unread?'':'disabled'}>Прочитать все</button>`
@@ -12,7 +12,7 @@ function notificationsPage(){
  html+=`<section data-astryx-section><div class="card-title">${icon('clock')}<h3>События</h3></div>`+(items.length?`<ul class="remark-feed notifications-list">${items.map(item=>`<li${item.is_read?'':' class="is-unread"'}>`
   +`<button type="button" class="ghost" data-notification-open="${item.id}">${esc(item.text)}</button>`
   +`<small>${esc(notificationKind(item.kind))} · ${esc(formatDateTime(item.created_at))}${item.is_read?'':' · не прочитано'}</small></li>`).join('')}</ul>`
-  :'<div data-astryx-empty data-title="Уведомлений пока нет" data-description="Они появятся при назначении ответственного и смене статуса замечания."></div>')+'</section>';
+  :'<div data-astryx-empty data-title="Уведомлений пока нет" data-description="Они появятся при назначении ответственного или исполнителя и смене статуса замечания или задачи."></div>')+'</section>';
  return html;
 }
 async function loadNotifications(){notificationsData=await api('/api/notifications?limit=100');}

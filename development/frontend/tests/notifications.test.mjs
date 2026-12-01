@@ -9,7 +9,7 @@ const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<'
 function setup(){
  const dom=new JSDOM('<html><body><div id="notifications-control"><button id="notifications-open" hidden><span id="notifications-count" hidden>0</span></button></div></body></html>',{runScripts:'outside-only'}),w=dom.window,d=w.document;
  w.esc=escape;w.$=selector=>d.querySelector(selector);w.workspaceView='overview';
- w.eval(source+'\nwindow.refreshNotifications=refreshNotifications;window.openNotification=openNotification;window.__setNotificationsData=value=>{notificationsData=value;};');
+ w.eval(source+'\nwindow.refreshNotifications=refreshNotifications;window.openNotification=openNotification;window.notificationsPage=notificationsPage;window.__setNotificationsData=value=>{notificationsData=value;};');
  return {dom,w,d};
 }
 
@@ -34,5 +34,17 @@ test('task notification marks itself read and opens the task card',async()=>{
  await w.openNotification(5);
  assert.deepEqual(JSON.parse(JSON.stringify(calls[0])),['/api/notification-read',{ids:[5]}]);
  assert.deepEqual(opened,[9]);
+ dom.window.close();
+});
+
+test('notifications page describes remark and task events',()=>{
+ const {dom,w}=setup();
+ w.title=(heading,subtitle)=>'<h1>'+heading+'</h1><p>'+subtitle+'</p>';
+ w.icon=()=>'';
+ w.__setNotificationsData({unread:0,items:[]});
+ const html=w.notificationsPage();
+ assert.match(html,/События замечаний и задач/);
+ assert.match(html,/исполнител/);
+ assert.match(html,/замечания или задачи/);
  dom.window.close();
 });
