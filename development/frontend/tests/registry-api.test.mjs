@@ -50,7 +50,7 @@ test('empty viewer registry retains filters/footer and has no export controls',a
 });
 
 test('mounting the new registry preserves every main navigation section',async()=>{
- const {dom,w,d,errors}=setup('light'),navigation=[['overview','Обзор',''],['object','Объект',''],['rd','Разделы',''],['participants','Участники',''],['registry','Исполнительная документация','']];
+ const {dom,w,d,errors}=setup('light'),navigation=[['overview','Обзор',''],['object','Объект',''],['rd','Разделы',''],['participants','Участники',''],['registry','Исполнительная документация',''],['resources','Ресурсы',''],['ojr','Журналы',''],['tasks','Задачи',''],['remarks','Замечания','']];
  w.ITDDesign.renderNav(navigation,'registry',()=>{});
  w.ITDDesign.renderRegistry(d.getElementById('registry-app'),{projectId:7,role:'editor',api:{json:async()=>({registry:rows(1)})}});
  await until(()=>d.querySelector('[data-registry-api] tbody tr')&&d.querySelector('.workspace-nav'));

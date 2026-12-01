@@ -15,8 +15,9 @@ test('Astryx preserves account actions, native form data, delegated tabs and tab
  w.HTMLElement.prototype.scrollIntoView=function(){};w.HTMLElement.prototype.scrollTo=function(){};
  const input=d.getElementById('kept-input'),button=d.getElementById('kept-button'),avatar=d.getElementById('account-open'),select=d.querySelector('[name="category"]');
  let clicks=0,profiles=0;button.addEventListener('click',e=>{e.preventDefault();clicks++;});avatar.addEventListener('click',()=>profiles++);
- w.eval(bundle);w.ITDDesign.renderNav([['overview','Обзор',''],['registry','Исполнительная документация','']],'registry',()=>{});
+ w.eval(bundle);w.ITDDesign.renderNav([['overview','Обзор',''],['registry','Исполнительная документация',''],['resources','Ресурсы','']],'registry',()=>{});
  await until(()=>d.querySelector('.tabs [data-tab-menu]')&&d.querySelector('.header-actions [data-account-open]'));
+ assert.ok([...d.querySelectorAll('.workspace-nav button')].some(button=>button.textContent.trim()==='Ресурсы'),'Ресурсы должны быть отдельным пунктом левого меню');
  let themeEvents=0;d.addEventListener('itd:theme-toggle',()=>themeEvents++);const themeButton=[...d.querySelectorAll('button')].find(button=>button.textContent==='Тёмная тема');themeButton.click();assert.equal(themeEvents,1);assert.equal(d.querySelector('#theme-toggle'),null);assert.doesNotMatch(d.querySelector('.header-actions').textContent,/Акцентный цвет|Синий|Зелёный/);assert.equal(d.querySelectorAll('.header-actions [role=combobox]').length,1);assert.match(d.querySelector('.header-actions').textContent,/Neutral/);assert.equal(d.querySelector('[data-open-knowledge]'),null);assert.ok(![...d.querySelectorAll('.workspace-nav button, .workspace-nav a')].some(el=>/Ручное ведение|База знаний/.test(el.textContent)));
  assert.equal(d.querySelector('.account-control [aria-haspopup=menu]'),null);assert.ok(d.querySelector('.account-control #session-logout'));
  assert.equal(d.querySelectorAll('#workspace-status').length,1);assert.ok(d.querySelector('.workspace-nav #workspace-status'));

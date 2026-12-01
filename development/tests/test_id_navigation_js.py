@@ -59,9 +59,12 @@ const text=JSON.stringify(blocks);for(const value of ['Подрядчик','Ив
 
     def test_resource_and_ojr_deep_links_share_one_id_context(self):
         source=(ASSETS/'app.js').read_text()
-        constants='\n'.join(line for line in source.splitlines() if line.startswith(('const idViews=','const tabs=','const journalViews=')))
+        constants='\n'.join(line for line in source.splitlines() if line.startswith(('const idViews=','const tabs=','const tabViews=','const resourceViews=','const journalViews=')))
         navigate=source[source.index('function navigate('):source.index('function render(')]
         page=source[source.index('function projectGuard('):source.index('function actName(')]
+        self.assertIn("['resources','Ресурсы','list']",source)
+        section_tabs=source[source.index('function mountSectionTabs('):source.index('async function journalTabChange(')]
+        self.assertNotIn("label:'Ресурсы'",section_tabs)
         self.run_js(r'''
 const assert=require('node:assert/strict');
 let workspaceView,step,tab,editEntry,journalSection,packagePanel,resourcePanel;
@@ -69,27 +72,40 @@ const state={object:{id:1},projects:[]},pdata={};
 const location={href:'http://127.0.0.1/?view=overview'},history={replaceState(){}};
 const window={scrollTo(){}},notice=()=>{},render=()=>{},refreshJournals=()=>{};
 const title=name=>'<h1>'+name+'</h1>',projectSelector=()=>'<select id="project-select"></select>',icon=()=>'',card=()=>'';
-const packagePage=()=>'',workPage=()=>'',incomingPage=()=>'',journalsPage=()=>'<nav>Разделы ОЖР</nav>',schemesPage=()=>'<section>SCHEMES CONTENT</section>',factsPage=()=>'',checkPage=()=>'';
-const resourcePage=()=>'<section>RESOURCE CONTENT</section>',ojrPage=()=>'<nav aria-label="Разделы ОЖР">Титульный лист / Раздел 1</nav>';
+const packagePage=()=>packagePanel==='registry'?'<div id="registry-app"></div>':packagePanel==='documents'?'<div id="documents-app"></div>':packagePanel==='check'?'<div id="workflow-app" data-kind="check"></div>':packagePanel==='delivery'?'<div id="workflow-app" data-kind="delivery"></div>':'<div id="package-sets-app"></div>';
+const workPage=()=>'',incomingPage=()=>'<div id="incoming-app"></div>',journalsPage=()=>'<nav>Разделы ОЖР</nav>',schemesPage=()=>'<section>SCHEMES CONTENT</section>',factsPage=()=>'',checkPage=()=>'';
+const resourcePage=()=>resourcePanel==='incoming'?incomingPage():resourcePanel==='facts'?'<div id="facts-app"></div>':'<div id="resource-list-app"></div>',ojrPage=()=>'<nav aria-label="Разделы ОЖР">Титульный лист / Раздел 1</nav>';
 CONSTANTS
 NAVIGATE
 PAGE
-for(const [view,marker] of [['resources','RESOURCE CONTENT'],['schemes','schemes-app']]){
+for(const [view,marker] of [['resources','resource-list-app'],['incoming','incoming-app'],['facts','facts-app']]){
+ navigate(view);assert.equal(step,3,'Ресурсы должны оставаться в рабочем разделе');
+ assert.equal(workspaceView,view);const html=resourcesPage();assert.ok(html.includes(marker));
+ assert.equal((html.match(/id="project-select"/g)||[]).length,0);
+ assert.equal((html.match(/<h1>/g)||[]).length,1);
+ assert.ok(html.includes('Ресурсы'));assert.equal(html.includes('Исполнительная документация'),false);
+ assert.ok(idPage().includes(marker));assert.equal(idPage().includes('Исполнительная документация'),false);
+}
+navigate('incoming');assert.equal(resourcePanel,'incoming');
+navigate('facts');assert.equal(resourcePanel,'facts');
+navigate('resources');assert.equal(resourcePanel,'list');
+assert.deepEqual(tabs,['Комплект ИД','Схемы','Шаблоны документов']);
+for(const [view,marker] of [['schemes','schemes-app'],['templates','templates-app']]){
  navigate(view);assert.equal(step,3,'Вкладка должна оставаться внутри ИД');
  assert.equal(idViews[tab],view);const html=idPage();assert.ok(html.includes(marker));
- assert.equal((html.match(/id="project-select"/g)||[]).length,0);
  assert.equal((html.match(/<h1>/g)||[]).length,1);
  assert.ok(html.includes('Исполнительная документация'));
 }
-assert.deepEqual(tabs,['Комплект ИД','Ресурсы','Схемы','Шаблоны документов']);
+navigate('registry');assert.equal(step,3);assert.equal(packagePanel,'registry');assert.equal(idViews[tab],'documents');
+let registryHtml=idPage();assert.ok(registryHtml.includes('registry-app'));assert.ok(registryHtml.includes('Исполнительная документация'));
+navigate('package-sets');assert.equal(packagePanel,'package-sets');assert.match(idPage(),/package-sets-app/);
+navigate('documents');assert.equal(packagePanel,'documents');assert.match(idPage(),/documents-app/);
 navigate('ojr');assert.equal(step,3);assert.ok(journalViews.includes(workspaceView));
 const journalHtml=idPage();assert.ok(journalHtml.includes('Разделы ОЖР'));assert.ok(journalHtml.includes('Журналы'));
 assert.equal((journalHtml.match(/<h1>/g)||[]).length,1);assert.equal(journalHtml.includes('Исполнительная документация'),false);
 navigate('work');assert.equal(journalSection,'3');assert.ok(journalViews.includes(workspaceView));
-navigate('facts');assert.equal(idViews[tab],'resources');
 navigate('check');assert.equal(idViews[tab],'documents');assert.equal(packagePanel,'check');
 navigate('delivery');assert.equal(idViews[tab],'documents');assert.equal(packagePanel,'delivery');
-navigate('incoming');assert.equal(idViews[tab],'resources');assert.equal(resourcePanel,'incoming');
 const disclosure={open:false},document={querySelector:()=>disclosure};
 navigate('permits');assert.equal(workspaceView,'object');assert.equal(step,0);assert.equal(disclosure.open,true);
 '''.replace('CONSTANTS',constants).replace('NAVIGATE',navigate).replace('PAGE',page))
