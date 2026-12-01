@@ -62,7 +62,7 @@ const text=JSON.stringify(blocks);for(const value of ['Подрядчик','Ив
         constants='\n'.join(line for line in source.splitlines() if line.startswith(('const idViews=','const tabs=','const tabViews=','const resourceViews=','const journalViews=')))
         navigate=source[source.index('function navigate('):source.index('function render(')]
         page=source[source.index('function projectGuard('):source.index('function actName(')]
-        self.assertIn("['resources','Ресурсы','list']",source)
+        self.assertIn("['resources','Ресурсы','bricks']",source)
         section_tabs=source[source.index('function mountSectionTabs('):source.index('async function journalTabChange(')]
         self.assertNotIn("label:'Ресурсы'",section_tabs)
         self.run_js(r'''
