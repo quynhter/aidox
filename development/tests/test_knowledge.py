@@ -126,6 +126,10 @@ source_page: null
     def test_all_supplied_corpora_and_multiple_chunks(self):
         rows, _ = kb.load_sources(kb.default_root())
         self.assertEqual(set(r['corpus'] for r in rows), {'sp77', 'i_1_13_07', 'prikaz_344pr', 'rd78_145_93', 'perechni_ispolnitelnaya', 'normativy_ispolnitelnaya'})
+        # Первый сегмент ID — стабильный ID корпуса, а не слой 10/20/30.
+        for row in rows:
+            self.assertEqual(row['id'].split('/')[0], row['corpus'])
+            self.assertFalse(row['id'].startswith(('10_subject', '20_normative', '30_registers')))
         for corpus in set(r['corpus'] for r in rows):
             if corpus != 'normativy_ispolnitelnaya':
                 self.assertTrue(any(r['kind'] == 'rule' and r['corpus'] == corpus for r in rows))
@@ -133,6 +137,29 @@ source_page: null
         self.md.write_text(self.md.read_text() + '\n' + self.md.read_text().replace('"4.2"', '"4.3"'))
         rows, _ = kb.load_sources(self.root)
         self.assertEqual(sum(r['kind'] == 'chunk' for r in rows), 2)
+
+    def test_layered_layout_uses_catalog_for_stable_ids(self):
+        base = self.base / 'repo'
+        root = base / 'ai/knowledge'
+        (root / '10_subject/sample').mkdir(parents=True)
+        (base / 'ai/catalog.json').write_text(json.dumps({'schema_version': 1, 'units': [
+            {'id': 'sample', 'plane': 'agent', 'kind': 'subject', 'path': 'ai/knowledge/10_subject/sample'},
+            {'id': 'app.forms', 'plane': 'app', 'kind': 'forms', 'path': 'app/forms'},
+        ]}), encoding='utf-8')
+        (root / '10_subject/sample/one.md').write_text(self.md.read_text(), encoding='utf-8')
+        rows, manifest = kb.load_sources(root)
+        self.assertEqual([r['corpus'] for r in rows], ['sample'])
+        self.assertEqual(rows[0]['id'], 'sample/one.md#chunk-1')
+        self.assertEqual(rows[0]['source_file'], '10_subject/sample/one.md')
+        self.assertEqual(rows[0]['locator'], 'one.md:1')
+        self.assertEqual(sorted(manifest['files']), ['10_subject/sample/one.md'])
+
+    def test_nested_layout_without_catalog_fails_closed(self):
+        root = self.base / 'staging/knowledge'
+        (root / '10_subject/sample').mkdir(parents=True)
+        (root / '10_subject/sample/one.md').write_text(self.md.read_text(), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'ai/catalog.json'):
+            kb.load_sources(root)
 
     def test_web_auth_search_full_text_and_no_business_writes(self):
         db = self.base / 'itd.db'

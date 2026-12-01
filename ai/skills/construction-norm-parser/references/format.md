@@ -2,7 +2,9 @@
 
 Команды выполняются как `development/.venv/bin/python -m app.itd <команда>`
 (Windows: `development/.venv/Scripts/python.exe`). Каноническая документация:
-`ai/knowledge/README.md`. Структура: `<root>/<corpus>/*.md`, `rules.jsonl`.
+`ai/knowledge/README.md`. Структура: `<root>/<layer>/<corpus>/*.md`, `rules.jsonl`;
+слои — `10_subject`, `20_normative`, `30_registers`. ID корпуса и фрагмента
+считаются от корня корпуса, а не от слоя, и задаются в `ai/catalog.json`.
 README.md не индексируется. Во входе только UTF-8; символическая ссылка
 вместо файла не допускается. Файл в корне без подпапки набора не принимается.
 

@@ -74,7 +74,7 @@ def _frontmatter(lines):
     return data
 
 
-def _entry(corpus, relative, sha, line, kind, metadata, body, ordinal):
+def _entry(corpus, source_file, inside, sha, line, kind, metadata, body, ordinal):
     _text(metadata, 'doc_id')
     _text(metadata, 'clause')
     work = _strings(metadata, 'work_types') if kind == 'chunk' else [_text(metadata, 'work_category')]
@@ -90,13 +90,57 @@ def _entry(corpus, relative, sha, line, kind, metadata, body, ordinal):
                 raise ValueError(f'{key}: требуется конечное число или null')
     if not body.strip():
         raise ValueError('Пустой текст')
-    locator = f'{relative}:{line}'
-    return {'id': f'{relative}#{kind}-{ordinal}', 'corpus': corpus, 'kind': kind,
+    locator = f'{inside}:{line}'
+    return {'id': f'{corpus}/{inside}#{kind}-{ordinal}', 'corpus': corpus, 'kind': kind,
             'doc_id': metadata['doc_id'], 'clause': metadata['clause'],
-            'source_file': relative, 'source_line': line, 'source_sha256': sha,
+            'source_file': source_file, 'source_line': line, 'source_sha256': sha,
             'locator': locator, 'metadata': metadata, 'text': body,
             'work_types': work, 'itd_forms': forms,
             'provenance_status': 'unverified', 'notice': NOTICE}
+
+
+def _corpus_map(root):
+    """Карта каталог корпуса -> стабильный ID корпуса из ai/catalog.json.
+
+    Плоская раскладка (staging без реестра) возвращает None и работает как раньше.
+    Вложенная раскладка без реестра недопустима: иначе слои 10/20/30 слились бы
+    в один корпус, а ID фрагментов изменились бы молча.
+    """
+    root = Path(root).resolve()
+    catalog = root.parent / 'catalog.json'
+    if not catalog.is_file():
+        if any(item.is_dir() and item.name[:2].isdigit() for item in root.iterdir()):
+            raise ValueError('Для вложенной раскладки корпусов нужен ai/catalog.json')
+        return None
+    try:
+        data = _json(catalog.read_text(encoding='utf-8'))
+        units = data['units']
+    except (ValueError, KeyError, TypeError) as error:
+        raise ValueError('ai/catalog.json: ожидается объект с массивом units') from error
+    base = root.parents[1]
+    mapping = []
+    for unit in units:
+        if not isinstance(unit, dict) or unit.get('plane') != 'agent':
+            continue
+        if unit.get('kind') not in ('subject', 'archive', 'registers'):
+            continue
+        identifier = unit.get('id')
+        path = unit.get('path')
+        if not isinstance(identifier, str) or not identifier or not isinstance(path, str) or not path:
+            raise ValueError('ai/catalog.json: у корпуса нужны непустые id и path')
+        mapping.append(((base / path).resolve(), identifier))
+    mapping.sort(key=lambda item: len(item[0].parts), reverse=True)
+    return mapping
+
+
+def _resolve_corpus(path, root, mapping):
+    if mapping is None:
+        relative = path.relative_to(root)
+        return root / relative.parts[0], relative.parts[0]
+    for corpus_root, corpus in mapping:
+        if path.resolve().is_relative_to(corpus_root):
+            return corpus_root, corpus
+    raise ValueError(f'Файл знаний вне зарегистрированных корпусов: {path}')
 
 
 def load_sources(root):
@@ -105,6 +149,7 @@ def load_sources(root):
     if not root.is_dir():
         raise ValueError(f'Папка знаний не найдена: {root}')
     entries, files = [], {}
+    mapping = _corpus_map(root)
     for path in sorted(root.rglob('*')):
         if path.suffix.lower() not in ('.md', '.jsonl') or path.name.lower() == 'readme.md':
             continue
@@ -120,7 +165,8 @@ def load_sources(root):
         files[relative] = sha
         try:
             content = raw.decode('utf-8-sig')
-            corpus = Path(relative).parts[0]
+            corpus_root, corpus = _resolve_corpus(path, root, mapping)
+            inside = path.relative_to(corpus_root).as_posix()
             if path.suffix.lower() == '.jsonl':
                 for line, text in enumerate(content.splitlines(), 1):
                     if not text.strip():
@@ -128,7 +174,7 @@ def load_sources(root):
                     data = _json(text)
                     if not isinstance(data, dict):
                         raise ValueError(f'Строка {line}: требуется JSON-объект')
-                    entries.append(_entry(corpus, relative, sha, line, 'rule', data, data.get('raw_text', ''), line))
+                    entries.append(_entry(corpus, relative, inside, sha, line, 'rule', data, data.get('raw_text', ''), line))
             else:
                 lines = content.splitlines()
                 if not lines or lines[0] != '---':
@@ -141,7 +187,7 @@ def load_sources(root):
                     start, end = starts[offset:offset + 2]
                     stop = starts[offset + 2] if offset + 2 < len(starts) else len(lines)
                     metadata = _frontmatter(lines[start + 1:end])
-                    entries.append(_entry(corpus, relative, sha, start + 1, 'chunk', metadata,
+                    entries.append(_entry(corpus, relative, inside, sha, start + 1, 'chunk', metadata,
                                           '\n'.join(lines[end + 1:stop]), ordinal))
         except (ValueError, UnicodeError, TypeError) as error:
             raise ValueError(f'{relative}: {error}') from error

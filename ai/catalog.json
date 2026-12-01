@@ -1,0 +1,366 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-01",
+  "description": "Единый реестр знаний проекта. Описывает все наборы трёх плоскостей: ai/ (знания агента), app/ (runtime приложения) и db/ (производные). Сам реестр не входит в ai/knowledge-integrity.sha256.",
+  "layers": [
+    {
+      "id": "10_subject",
+      "kind": "subject",
+      "title": "Предметные выдержки и правила ИТД",
+      "path": "ai/knowledge/10_subject",
+      "audience": ["agent"],
+      "ui_exposure": "hidden",
+      "description": "Компактные курируемые требования и правила по видам работ. Цитировать как требование только после сверки с оригиналом."
+    },
+    {
+      "id": "20_normative",
+      "kind": "archive",
+      "title": "Полные тексты и оригиналы",
+      "path": "ai/knowledge/20_normative",
+      "audience": ["agent"],
+      "ui_exposure": "hidden",
+      "description": "Архив публикаций и оригиналов для сверки и цитирования; юридическая актуальность не проверена."
+    },
+    {
+      "id": "30_registers",
+      "kind": "registers",
+      "title": "Перечни-кандидаты и реестры",
+      "path": "ai/knowledge/30_registers",
+      "audience": ["agent"],
+      "ui_exposure": "hidden",
+      "description": "Вторичные перечни документов-кандидатов и кроссвязи форм, норм и журналов; обязательность не подтверждена."
+    }
+  ],
+  "units": [
+    {
+      "id": "sp77",
+      "plane": "agent",
+      "kind": "subject",
+      "layer": "10_subject",
+      "title": "СП 77.13330.2016. Системы автоматизации",
+      "audience": ["agent"],
+      "ui_exposure": "hidden",
+      "status": "unverified",
+      "path": "ai/knowledge/10_subject/sp77",
+      "format": ["md", "jsonl"],
+      "indexed": true,
+      "integrity": "ai/knowledge-integrity.sha256",
+      "records": {"entries": 22, "chunks": 6, "rules": 16, "documents": 1, "files": 8},
+      "provenance": {
+        "type": "norm",
+        "code": "СП 77.13330.2016",
+        "url": "https://www.ispolnitelnaya.ru/normativdocs/SP/SP77.13330.2016.html",
+        "retrieved_at": "2026-11-10"
+      },
+      "links": {
+        "archive_corpus": "normativy_ispolnitelnaya",
+        "archive_doc_id": "doc-1dfeef972b65f011",
+        "form_sets": ["СП 77.13330.2016"]
+      },
+      "limitations": [
+        "Подготовленные ИИ выдержки, а не полный текст",
+        "Редакция, применимость и точность требуют сверки с оригиналом"
+      ],
+      "updated_at": "2026-12-01"
+    },
+    {
+      "id": "i_1_13_07",
+      "plane": "agent",
+      "kind": "subject",
+      "layer": "10_subject",
+      "title": "И 1.13-07. Приёмо-сдаточная документация по электромонтажным работам",
+      "audience": ["agent"],
+      "ui_exposure": "hidden",
+      "status": "unverified",
+      "path": "ai/knowledge/10_subject/i_1_13_07",
+      "format": ["md", "jsonl"],
+      "indexed": true,
+      "integrity": "ai/knowledge-integrity.sha256",
+      "records": {"entries": 8, "chunks": 4, "rules": 4, "documents": 1, "files": 6},
+      "provenance": {
+        "type": "norm",
+        "code": "И 1.13-07",
+        "retrieved_at": "2026-11-10"
+      },
+      "links": {
+        "archive_corpus": "normativy_ispolnitelnaya",
+        "archive_doc_id": "doc-45dfc23b4298fac8",
+        "form_sets": ["И 1.13-07"]
+      },
+      "limitations": [
+        "Подготовленные ИИ выдержки, а не полный текст",
+        "Комплект форм шире выдержек; поля штатной формы № 18 живут в app/forms"
+      ],
+      "updated_at": "2026-12-01"
+    },
+    {
+      "id": "rd78_145_93",
+      "plane": "agent",
+      "kind": "subject",
+      "layer": "10_subject",
+      "title": "РД 78.145-93. Системы и комплексы охранной и пожарной сигнализации",
+      "audience": ["agent"],
+      "ui_exposure": "hidden",
+      "status": "unverified",
+      "path": "ai/knowledge/10_subject/rd78_145_93",
+      "format": ["md", "jsonl"],
+      "indexed": true,
+      "integrity": "ai/knowledge-integrity.sha256",
+      "records": {"entries": 19, "chunks": 4, "rules": 15, "documents": 1, "files": 6},
+      "provenance": {
+        "type": "norm",
+        "code": "РД 78.145-93",
+        "retrieved_at": "2026-11-10"
+      },
+      "links": {
+        "archive_corpus": "normativy_ispolnitelnaya",
+        "archive_doc_id": "doc-8ec5bfe19676541a",
+        "archive_doc_ids": ["doc-8ec5bfe19676541a", "doc-1845dc940bc61855"],
+        "form_sets": []
+      },
+      "limitations": [
+        "Подготовленные ИИ выдержки, а не полный текст",
+        "Комплекта форм в поставке нет: выдержка без бланков"
+      ],
+      "updated_at": "2026-12-01"
+    },
+    {
+      "id": "prikaz_344pr",
+      "plane": "agent",
+      "kind": "subject",
+      "layer": "10_subject",
+      "title": "Приказ Минстроя № 344/пр. Состав и порядок ведения ИД",
+      "audience": ["agent"],
+      "ui_exposure": "hidden",
+      "status": "unverified",
+      "path": "ai/knowledge/10_subject/prikaz_344pr",
+      "format": ["md", "jsonl"],
+      "indexed": true,
+      "integrity": "ai/knowledge-integrity.sha256",
+      "records": {"entries": 10, "chunks": 3, "rules": 7, "documents": 2, "files": 5},
+      "provenance": {
+        "type": "norm",
+        "code": "Приказ Минстроя России № 344/пр от 16.05.2023",
+        "retrieved_at": "2026-11-10"
+      },
+      "links": {
+        "archive_corpus": "normativy_ispolnitelnaya",
+        "archive_doc_id": "doc-7315e2cd4459e567",
+        "form_sets": ["Приказ Минстроя №344_пр"]
+      },
+      "limitations": [
+        "Подготовленные ИИ выдержки, а не полный текст",
+        "Разночтения шифра приказа в MD и JSONL сохранены как данные источника"
+      ],
+      "updated_at": "2026-12-01"
+    },
+    {
+      "id": "normativy_ispolnitelnaya",
+      "plane": "agent",
+      "kind": "archive",
+      "layer": "20_normative",
+      "title": "Архив публикаций Исполнительная.ru",
+      "audience": ["agent"],
+      "ui_exposure": "hidden",
+      "status": "archive",
+      "path": "ai/knowledge/20_normative/normativy_ispolnitelnaya",
+      "format": ["md", "json", "pdf", "html", "doc", "docx", "image"],
+      "indexed": true,
+      "integrity": "ai/knowledge-integrity.sha256",
+      "records": {"entries": 20454, "chunks": 20454, "rules": 0, "documents": 112, "files": 22076},
+      "provenance": {
+        "type": "archive",
+        "source": "Исполнительная.ru",
+        "retrieved_at": "2026-11-13"
+      },
+      "links": {
+        "catalog": "ai/knowledge/20_normative/normativy_ispolnitelnaya/catalog.json",
+        "issues": "ai/knowledge/20_normative/normativy_ispolnitelnaya/issues.json"
+      },
+      "limitations": [
+        "Архив публикаций, а не набор действующих редакций",
+        "Связь с оригиналом по SHA-256; часть оригиналов недоступна",
+        "OCR, формулы и таблицы требуют сверки с оригиналом"
+      ],
+      "updated_at": "2026-12-01"
+    },
+    {
+      "id": "perechni_ispolnitelnaya",
+      "plane": "agent",
+      "kind": "registers",
+      "layer": "30_registers",
+      "title": "Справочные перечни исполнительной документации",
+      "audience": ["agent"],
+      "ui_exposure": "hidden",
+      "status": "unverified",
+      "path": "ai/knowledge/30_registers/perechni_ispolnitelnaya",
+      "format": ["md", "jsonl", "json", "xlsx", "html"],
+      "indexed": true,
+      "integrity": "ai/knowledge-integrity.sha256",
+      "records": {"entries": 1632, "chunks": 581, "rules": 1051, "documents": 1, "files": 192},
+      "provenance": {
+        "type": "register",
+        "source": "Исполнительная.ru",
+        "retrieved_at": "2026-11-13"
+      },
+      "links": {
+        "catalog": "ai/knowledge/30_registers/perechni_ispolnitelnaya/catalog.json",
+        "issues": "ai/knowledge/30_registers/perechni_ispolnitelnaya/issues.json",
+        "cross_links": [
+          "ai/knowledge/30_registers/perechni_ispolnitelnaya/90_forms.md",
+          "ai/knowledge/30_registers/perechni_ispolnitelnaya/91_normative_links.md",
+          "ai/knowledge/30_registers/perechni_ispolnitelnaya/92_journals.md"
+        ]
+      },
+      "limitations": [
+        "Вторичный справочный источник, а не дополнительный норматив",
+        "operator=candidate_document: позиция — кандидат для проверки, не установленная обязательность"
+      ],
+      "updated_at": "2026-12-01"
+    },
+    {
+      "id": "ai.skills",
+      "plane": "agent",
+      "kind": "skills",
+      "title": "Навыки ведения ИТД, разбора норм и подготовки бланков",
+      "audience": ["agent"],
+      "ui_exposure": "none",
+      "status": "canonical",
+      "path": "ai/skills",
+      "format": ["md", "yaml"],
+      "indexed": false,
+      "integrity": null,
+      "records": {"files": 9},
+      "provenance": {"type": "authored", "retrieved_at": null},
+      "links": {"version_source": "skills_version", "agents": ["ai/skills/ai-technical-engineer", "ai/skills/construction-norm-parser", "ai/skills/doc-template-generator"]},
+      "limitations": ["Правка содержимого меняет skills_version и блокирует продолжение старых чатов ассистента"],
+      "updated_at": "2026-12-01"
+    },
+    {
+      "id": "ai.docs",
+      "plane": "agent",
+      "kind": "docs",
+      "title": "Документация приложения и контрактов",
+      "audience": ["both"],
+      "ui_exposure": "none",
+      "status": "canonical",
+      "path": "ai/docs",
+      "format": ["md"],
+      "indexed": false,
+      "integrity": null,
+      "records": {"files": 6},
+      "provenance": {"type": "authored", "retrieved_at": null},
+      "links": {"api": "ai/docs/api-v1.md", "assistants": "ai/docs/assistants.md", "mcp": "ai/docs/mcp.md"},
+      "limitations": ["ai/docs/team-service-prompt.md — исторический этапный промпт, не действующий контракт"],
+      "updated_at": "2026-12-01"
+    },
+    {
+      "id": "ai.reference",
+      "plane": "app",
+      "kind": "reference",
+      "title": "Справочные примеры для подсказок приложения",
+      "audience": ["app"],
+      "ui_exposure": "hidden",
+      "status": "unverified",
+      "path": "ai/reference",
+      "format": ["json"],
+      "indexed": false,
+      "integrity": null,
+      "records": {"files": 1},
+      "provenance": {"type": "third_party", "url": "https://www.ispolnitelnaya.ru/", "retrieved_at": null},
+      "links": {"consumer": "app/itd/document_guidance.py"},
+      "limitations": ["Пояснения стороннего сайта; не нормативное основание"],
+      "updated_at": "2026-12-01"
+    },
+    {
+      "id": "ai.data-map",
+      "plane": "derived",
+      "kind": "data-map",
+      "title": "Карта таблиц, полей и шаблонов",
+      "audience": ["both"],
+      "ui_exposure": "none",
+      "status": "canonical",
+      "path": "ai/MAP.md",
+      "format": ["md"],
+      "indexed": false,
+      "integrity": null,
+      "records": {"files": 1},
+      "provenance": {"type": "generated", "command": "PYTHONPATH=app development/.venv/bin/python development/scripts/audit_relationships.py --write-map"},
+      "links": {"sources": ["app/forms", "app/templates", "app/itd"]},
+      "limitations": ["Производное; не содержит ссылок на ai/knowledge"],
+      "updated_at": "2026-12-01"
+    },
+    {
+      "id": "integrity.manifest",
+      "plane": "integrity",
+      "kind": "manifest",
+      "title": "Манифест целостности знаний",
+      "audience": ["both"],
+      "ui_exposure": "none",
+      "status": "canonical",
+      "path": "ai/knowledge-integrity.sha256",
+      "format": ["text"],
+      "indexed": false,
+      "integrity": null,
+      "records": {"files": 22294, "lines": 22294},
+      "provenance": {"type": "generated", "retrieved_at": null},
+      "links": {"covers": ["ai/knowledge"]},
+      "limitations": ["Fail-closed; при перемещении меняются только пути, хеши не пересчитываются"],
+      "updated_at": "2026-12-01"
+    },
+    {
+      "id": "app.forms",
+      "plane": "app",
+      "kind": "forms",
+      "title": "Определения полей и каталог форм приложения",
+      "audience": ["app"],
+      "ui_exposure": "visible",
+      "status": "canonical",
+      "path": "app/forms",
+      "format": ["json", "xlsx"],
+      "indexed": false,
+      "integrity": null,
+      "records": {"files": 9},
+      "provenance": {"type": "authored", "retrieved_at": null},
+      "links": {"consumers": ["app/itd", "ai/MAP.md", "app/templates/itd-forms.zip"]},
+      "limitations": ["Не переносится в ai/: пути завязаны на БД шаблонов и выпуск DOCX"],
+      "updated_at": "2026-12-01"
+    },
+    {
+      "id": "app.templates",
+      "plane": "app",
+      "kind": "templates",
+      "title": "Штатные и пользовательские шаблоны, runtime TPL_*.docx",
+      "audience": ["app"],
+      "ui_exposure": "visible",
+      "status": "canonical",
+      "path": "app/templates",
+      "format": ["docx", "xlsx", "zip"],
+      "indexed": false,
+      "integrity": null,
+      "records": {"files": 356},
+      "provenance": {"type": "authored", "retrieved_at": null},
+      "links": {"archive": "app/templates/itd-forms.zip"},
+      "limitations": ["351 runtime TPL_*.docx вне Git; переименование ломает пути в существующих БД"],
+      "updated_at": "2026-12-01"
+    },
+    {
+      "id": "derived.knowledge-index",
+      "plane": "derived",
+      "kind": "index",
+      "title": "FTS5-индекс знаний",
+      "audience": ["both"],
+      "ui_exposure": "hidden",
+      "status": "canonical",
+      "path": "db/knowledge.db",
+      "format": ["sqlite"],
+      "indexed": false,
+      "integrity": null,
+      "records": {"entries": 22145, "files": 1},
+      "provenance": {"type": "generated", "command": ".venv/bin/python -m app.itd knowledge-index"},
+      "links": {"sources": ["ai/knowledge"], "manifest": "ai/knowledge-integrity.sha256"},
+      "limitations": ["Производный кэш; пересобирается штатной командой, в Git не хранится"],
+      "updated_at": "2026-12-01"
+    }
+  ]
+}
