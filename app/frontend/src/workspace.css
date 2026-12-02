@@ -439,3 +439,7 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
  .write-preview-compare .write-preview-value-label{position:static;display:block;width:auto;height:auto;clip-path:none;color:var(--muted);font-size:.875rem}
 }
 @layer legacy{.field-invalid .itd-field-control>input,.field-invalid .itd-field-control>textarea,.field-invalid .astryx-date-input input{border-color:transparent!important;box-shadow:none!important}}
+
+/* На мобильном выход перенесён в боковое меню, шапка остаётся компактной. */
+@media(max-width:767.98px){#session-logout{display:none!important}}
+@media(min-width:768px){.nav-mobile-only{display:none!important}}

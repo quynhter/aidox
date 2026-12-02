@@ -172,7 +172,7 @@ function GroupedNav({view,go,assistant}){
    <SideNavItem label="Задачи" icon={navIcon('check')} isSelected={view==='tasks'} onClick={()=>go('tasks')}/>
    <SideNavItem label="Замечания" icon={navIcon('alert')} isSelected={view==='remarks'} onClick={()=>go('remarks')}/>
   </SideNavSection>
-  <SideNavSection title="Инструменты"><AssistantNavItem config={assistant}/></SideNavSection>
+  <SideNavSection title="Инструменты"><AssistantNavItem config={assistant}/><SideNavItem className="nav-mobile-only" label="Выйти из системы" icon={navIcon('logout')} onClick={()=>document.getElementById('session-logout')?.click()}/></SideNavSection>
  </SideNav>;
 }
 function renderNav(items,view,go,trail=[],assistant,options={}){
