@@ -52,18 +52,16 @@ test('No available assistants hides nav; administrators configure them from sett
  await until(()=>d.querySelector('[aria-label="Настройка ассистентов"]'));assert.ok(d.querySelector('.assistant-admin input'));assert.ok(d.querySelector('.assistant-admin').textContent.includes('Используется вся база знаний'));assert.equal(d.querySelector('.assistant-admin [aria-label="Разрешённые инструменты"]'),null);assert.equal(d.querySelector('.assistant-admin [aria-label="Корпуса знаний"]'),null);assert.equal(d.querySelector('.assistant-panel'),null);assert.equal(errors.length,0);dom.window.close();
 });
 
-for(const theme of ['light','dark'])test('Browser provider settings save and clear secret in '+theme,async()=>{
+for(const theme of ['light','dark'])test('Assistant settings hide provider editor and explain key storage in '+theme,async()=>{
  const {dom,w,d,errors,requests}=setup(theme,false);
  w.ITDDesign.renderNav([],'objects',()=>{},[],{userId:1,role:'admin',workspaceId:'admin',getToken:()=> 'fixture'});
  await tick();await tick();
  const host=d.createElement('div');d.body.append(host);w.ITDDesign.renderAssistantSettings(host,{userId:1,role:'admin',workspaceId:'admin',getToken:()=> 'fixture'});
- await until(()=>d.querySelector('input[type="password"]'));assert.equal(d.querySelector('.assistant-provider-settings details'),null);assert.ok(d.querySelector('.assistant-provider-settings .astryx-collapsible-trigger'));
- const field=label=>[...d.querySelectorAll('input')].find(n=>n.labels?.[0]?.textContent.includes(label));
- const fill=(label,value)=>{const input=field(label);assert.ok(input,label);Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype,'value').set.call(input,value);input.dispatchEvent(new w.Event('input',{bubbles:true}));};
- fill('Название подключения','own');fill('Адрес API','https://example.test/v1');fill('Ключ API','fixture-secret');
- await tick();const save=[...d.querySelectorAll('button')].find(b=>b.textContent==='Сохранить подключение');assert.equal(save.disabled,false);save.click();
- await until(()=>d.querySelector('.assistant-provider-settings')?.textContent.includes('Подключение сохранено'));
- const body=JSON.parse(requests.find(([url])=>url==='/api/v1/assistant/provider')[1]);assert.equal(body.api_key,'fixture-secret');assert.equal(body.name,'own');assert.equal(field('Ключ API').value,'');assert.ok(!d.body.textContent.includes('fixture-secret'));
- assert.equal(d.body.textContent.includes('перезапустите сервер'),false);
+ await until(()=>d.querySelector('.assistant-admin'));
+ assert.equal(d.querySelector('.assistant-provider-settings'),null);
+ assert.ok(!d.body.textContent.includes('Подключения к моделям'));
+ assert.equal(d.querySelector('input[type="password"]'),null);
+ assert.match(d.querySelector('.assistant-admin > p').textContent,/Выберите подключение и модель, задайте имя и инструкцию ассистента\. Ключ хранится на сервере, после сохранения поле очищается\. Подключение доступно сразу\./);
+ assert.ok(!requests.some(([url])=>url==='/api/v1/assistant/provider'));
  assert.equal(errors.length,0,errors.map(e=>e.message).join('\n'));dom.window.close();
 });

@@ -17,6 +17,7 @@ LABELS = {
     'acts':'Документы', 'releases':'Выпуски', 'attachments':'Исходные файлы',
     'special_journals':'Специальные журналы', 'object_units':'Части объекта',
     'participant_periods':'Периоды участия', 'package_requirements':'Требования к комплекту',
+    'package_sets':'Комплекты ИТД', 'package_set_deliveries':'Передачи комплекта',
     'deliveries':'Передачи документов', 'delivery_events':'События передачи',
     'document_versions':'Версии документов', 'generated_documents':'Сведения о созданных файлах',
     'act_resources':'Ресурсы документов', 'act_schemes':'Схемы документов', 'act_facts':'Факты документов',
@@ -239,33 +240,80 @@ def _remarks_admin(table):
         raise PermissionError('Удалять замечания может администратор')
 
 
-def preview(c,pid,table,identity):
-    _remarks_admin(table)
-    deleted,updated,reasons=_build(c,pid,table,identity)
-    database=c.execute('PRAGMA database_list').fetchone()[2]
-    encode=lambda value:json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'))
-    signature=encode([database,pid,table,identity,[[t,r,row] for (t,r),row in sorted(deleted.items())],
-                      [[t,r,item] for (t,r),item in sorted(updated.items())]])
-    token=hashlib.sha256(signature.encode()).hexdigest()
+def _identity_list(identities):
+    if not isinstance(identities,(list,tuple)) or not identities:
+        raise ValueError('Выберите хотя бы одну запись')
+    result=[]
+    for value in identities:
+        if type(value) is not int or value<=0:
+            raise ValueError('Идентификатор записи должен быть положительным целым числом')
+        if value not in result:
+            result.append(value)
+    if len(result)>500:
+        raise ValueError('За один раз можно удалить не более 500 записей')
+    return result
+
+
+def _aggregate(c,pid,table,identities):
+    """Один план на несколько корневых записей без повторных удалений."""
+    deleted={};updated={};reasons={}
+    for identity in identities:
+        part_deleted,part_updated,part_reasons=_build(c,pid,table,identity)
+        for key,row in part_deleted.items():
+            if key not in deleted:
+                deleted[key]=row
+                reasons[key]=part_reasons[key]
+                updated.pop(key,None)
+        for key,item in part_updated.items():
+            if key in deleted:
+                continue
+            if key not in updated:
+                updated[key]={'before':item['before'],'values':{},'reasons':[]}
+            updated[key]['values'].update(item['values'])
+            for reason in item['reasons']:
+                if reason not in updated[key]['reasons']:
+                    updated[key]['reasons'].append(reason)
+    return deleted,updated,reasons
+
+
+def _plan_items(c,deleted,updated,reasons):
     items=[]
     for (t,r),row in sorted(deleted.items()):
         items.append({'action':'delete','table':t,'entity':LABELS.get(t,t),'id':row.get('id',r),
-                      'name':_caption(t,row),'reason':reasons[(t,r)],'project_id':row.get('project_id'),'scope':_scope_label(c,row)})
+                      'name':_caption(t,row),'reason':reasons[(t,r)],'project_id':row.get('project_id'),
+                      'scope':_scope_label(c,row)})
     for (t,r),item in sorted(updated.items()):
         items.append({'action':'clear','table':t,'entity':LABELS.get(t,t),'id':item['before'].get('id',r),
                       'name':_caption(t,item['before']),'fields':list(item['values']),
-                      'reason':'. '.join(item['reasons']),'project_id':item['before'].get('project_id'),'scope':_scope_label(c,item['before'])})
-    return {'entity':table,'id':identity,'token':token,'items':items,
-            'delete_count':len(deleted),'clear_count':len(updated),
+                      'reason':'. '.join(item['reasons']),'project_id':item['before'].get('project_id'),
+                      'scope':_scope_label(c,item['before'])})
+    return items
+
+
+def preview_many(c,pid,table,identities):
+    identities=_identity_list(identities)
+    _remarks_admin(table)
+    deleted,updated,reasons=_aggregate(c,pid,table,identities)
+    database=c.execute('PRAGMA database_list').fetchone()[2]
+    encode=lambda value:json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'))
+    signature=encode([database,pid,table,identities,[[t,r,row] for (t,r),row in sorted(deleted.items())],
+                      [[t,r,item] for (t,r),item in sorted(updated.items())]])
+    token=hashlib.sha256(signature.encode()).hexdigest()
+    items=_plan_items(c,deleted,updated,reasons)
+    return {'entity':table,'id':identities[0] if len(identities)==1 else None,'ids':identities,
+            'token':token,'items':items,'delete_count':len(deleted),'clear_count':len(updated),
             'archive_note':'Архивные файлы и сохранённые снимки выпущенных документов не изменяются.'}
 
 
-@atomic_operation
-def apply(c,pid,table,identity,token):
-    plan=preview(c,pid,table,identity)
+def preview(c,pid,table,identity):
+    return preview_many(c,pid,table,[identity])
+
+
+def _apply_plan(c,pid,table,identities,token):
+    plan=preview_many(c,pid,table,identities)
     if not isinstance(token,str) or token!=plan['token']:
         raise ValueError('Связи или данные изменились. Откройте предупреждение заново и проверьте последствия')
-    deleted,updated,_=_build(c,pid,table,identity)
+    deleted,updated,_=_aggregate(c,pid,table,identities)
     # Все промежуточные состояния остаются внутри одной транзакции.
     c.execute('PRAGMA defer_foreign_keys=ON')
     for (t,r),item in updated.items():
@@ -273,12 +321,22 @@ def apply(c,pid,table,identity,token):
         c.execute(f'UPDATE {quote(t)} SET '+','.join(quote(k)+'=?' for k in values)+' WHERE rowid=?',(*values.values(),r))
     for t,r in deleted:c.execute(f'DELETE FROM {quote(t)} WHERE rowid=?',(r,))
     # Уведомления о замечании или задаче не должны вести на удалённую запись.
-    removed_links=[(f'remark:{row.get("id")}',) for (table,_),row in deleted.items() if table=='remarks']
-    removed_links.extend((f'task:{row.get("id")}',) for (table,_),row in deleted.items() if table=='tasks')
+    removed_links=[(f'remark:{row.get("id")}',) for (t,_),row in deleted.items() if t=='remarks']
+    removed_links.extend((f'task:{row.get("id")}',) for (t,_),row in deleted.items() if t=='tasks')
     if removed_links and c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='notifications'").fetchone():
         c.executemany('DELETE FROM notifications WHERE link=?', removed_links)
     if c.execute('PRAGMA foreign_key_check').fetchone():raise ValueError('Нарушена связь данных. Удаление отменено')
-    log_event(c,'records-delete',entity=table,entity_id=identity,
-              after={'deleted':plan['delete_count'],'cleared':plan['clear_count'],
+    log_event(c,'records-delete',entity=table,entity_id=identities[0] if len(identities)==1 else None,
+              after={'deleted':plan['delete_count'],'cleared':plan['clear_count'],'ids':identities,
                      'records':[{'table':i['table'],'id':i['id'],'action':i['action']} for i in plan['items']]})
     return {'deleted':plan['delete_count'],'cleared':plan['clear_count']}
+
+
+@atomic_operation
+def apply_many(c,pid,table,identities,token):
+    return _apply_plan(c,pid,table,_identity_list(identities),token)
+
+
+@atomic_operation
+def apply(c,pid,table,identity,token):
+    return _apply_plan(c,pid,table,[identity],token)

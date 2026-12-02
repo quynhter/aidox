@@ -11,7 +11,7 @@ from contextlib import closing
 
 ROLES = ('admin', 'editor', 'viewer')
 KEY_PATTERN = re.compile(r'[A-Za-z0-9_-]{43}')
-PUBLIC_FIELDS = 'id, first_name, last_name, role'
+PUBLIC_FIELDS = 'id, first_name, last_name, position, role'
 SESSION_LIFETIME = 8 * 60 * 60
 SESSION_IDLE = 30 * 60
 MAX_USER_SESSIONS = 10
@@ -35,6 +35,12 @@ def names(data):
         if not isinstance(value, str) or not 1 <= len(value.strip()) <= 80:
             raise ValueError('Заполните имя и фамилию (до 80 символов)')
         result.append(value.strip())
+    position = data.get('position', '')
+    if position is None:
+        position = ''
+    if not isinstance(position, str) or len(position.strip()) > 150:
+        raise ValueError('Заполните должность (до 150 символов)')
+    result.append(position.strip())
     return tuple(result)
 
 
@@ -123,11 +129,15 @@ class Accounts:
                     c.execute("ALTER TABLE messages ADD COLUMN attachments TEXT NOT NULL DEFAULT '[]'")
                 c.execute("INSERT INTO account_schema_migrations VALUES(4,'chat_attachments')")
             c.execute("UPDATE messages SET status='interrupted' WHERE status='running'")
+            if not c.execute('SELECT 1 FROM account_schema_migrations WHERE version=5').fetchone():
+                if 'position' not in {r[1] for r in c.execute('PRAGMA table_info(users)')}:
+                    c.execute("ALTER TABLE users ADD COLUMN position TEXT NOT NULL DEFAULT ''")
+                c.execute("INSERT INTO account_schema_migrations VALUES(5,'user_position')")
             if c.execute('SELECT 1 FROM users LIMIT 1').fetchone():
                 return None
             key = secrets.token_urlsafe(32)
-            c.execute('INSERT INTO users(first_name,last_name,role,code_hash) VALUES (?,?,?,?)',
-                      ('Администратор', 'ИТД', 'admin', key_digest(key)))
+            c.execute('INSERT INTO users(first_name,last_name,position,role,code_hash) VALUES (?,?,?,?,?)',
+                      ('Администратор', 'ИТД', '', 'admin', key_digest(key)))
             return key
 
     def get(self, user_id):
@@ -240,7 +250,7 @@ class Accounts:
         with self.connect() as c, c:
             if touch:
                 c.execute('BEGIN IMMEDIATE')
-            row = c.execute('''SELECT users.id,first_name,last_name,role FROM api_tokens
+            row = c.execute('''SELECT users.id,first_name,last_name,position,role FROM api_tokens
                 JOIN users ON users.id=api_tokens.user_id
                 WHERE token_hash=? AND revoked_at IS NULL AND expires_at>?''',
                 (key_digest(token), now)).fetchone()
@@ -256,7 +266,7 @@ class Accounts:
 
     def save_profile(self, user_id, data):
         with self.connect() as c, c:
-            c.execute('UPDATE users SET first_name=?,last_name=? WHERE id=?', (*names(data), user_id))
+            c.execute('UPDATE users SET first_name=?,last_name=?,position=? WHERE id=?', (*names(data), user_id))
         return self.get(user_id)
 
     def create(self, data):
@@ -265,7 +275,7 @@ class Accounts:
             raise ValueError('Выберите роль пользователя')
         key = secrets.token_urlsafe(32)
         with self.connect() as c, c:
-            user_id = c.execute('INSERT INTO users(first_name,last_name,role,code_hash) VALUES (?,?,?,?)',
+            user_id = c.execute('INSERT INTO users(first_name,last_name,position,role,code_hash) VALUES (?,?,?,?,?)',
                                 (*names(data), role, key_digest(key))).lastrowid
         return {'user': self.get(user_id), 'code': key}
 

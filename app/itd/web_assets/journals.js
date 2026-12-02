@@ -64,7 +64,7 @@ function incomingEntryEditor(entry){
  const sameDay=entry.id&&entry.entry_date?pdata.journals.incoming.filter(row=>row.entry_date===entry.entry_date):[];
  const unique=new Set(sameDay.map(row=>row.resource_id));
  const entries=sameDay.length&&unique.size===sameDay.length&&!unique.has(null)?sameDay:entry.id?[entry]:[];
- return `<form id="incoming-day-form"><div class="grid">${input('date','Дата контроля *',entry.entry_date,'date')}</div>
+ return `<form id="incoming-day-form"><div class="grid">${input('date','Дата входного контроля *',entry.entry_date,'date')}</div>
  <div data-incoming-blocks>${entries.map(incomingBlock).join('')}</div>
  <div class="toolbar"><button type="button" class="secondary" data-incoming-add>Добавить ресурс</button></div>
  <div class="ux-form-actions"><button type="submit">Сохранить запись</button><button type="button" class="secondary" data-action="cancel-entry">Отменить</button></div></form>`;
@@ -112,7 +112,7 @@ document.addEventListener('click',event=>{
  if(!form)return;
  if(button.hasAttribute('data-incoming-add')){
   const date=form.elements.namedItem('date');
-  if(!date.value){notice('Сначала выберите дату контроля');date.focus();return;}
+  if(!date.value){notice('Сначала выберите дату входного контроля');date.focus();return;}
   if(form.querySelectorAll('[data-incoming-resource]').length>=pdata.resources.length){notice('Все доступные ресурсы уже добавлены');return;}
   form.querySelector('[data-incoming-blocks]').insertAdjacentHTML('beforeend',incomingBlock());
   decorateSelects();

@@ -26,7 +26,7 @@ def require(actor, role):
                               else 'Наблюдателю доступен просмотр сведений')
 
 
-ACTION_READS = {'context', 'delete-preview', 'resource-import-preview'}
+ACTION_READS = {'context', 'delete-preview', 'delete-preview-many', 'resource-import-preview'}
 
 
 WORKSPACE_ACTIONS = [
@@ -38,7 +38,9 @@ WORKSPACE_ACTIONS = [
     'assign',
     'context',
     'delete-apply',
+    'delete-apply-many',
     'delete-preview',
+    'delete-preview-many',
     'delivery-add',
     'delivery-set',
     'designer-add',
@@ -49,6 +51,9 @@ WORKSPACE_ACTIONS = [
     'fact-set',
     'form-connect',
     'journal-add',
+    'package-delivery-add',
+    'package-delivery-delete',
+    'package-delivery-set',
     'package-set-activate',
     'package-set-add',
     'package-set-delete',

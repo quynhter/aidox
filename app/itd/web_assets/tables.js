@@ -287,7 +287,7 @@ function enhanceDataTable(table){
   const headers=[...table.tHead.rows[0].cells].filter(cell=>!cell.hasAttribute('data-table-fill'));
   let model=dataTableModels.get(table);
   if(!model){
-   const context=[projectId,workspaceView,journalSection,resourcePanel,packagePanel];
+   const context=[projectId,workspaceView,journalSection,resourcePanel];
    const key=JSON.stringify([...context,headers.map(th=>th.textContent.trim()),[...document.querySelectorAll('#content table')].indexOf(table)]);
    const prefs=dataTablePreferences.get(key)||{query:'',page:0,filters:{},dates:{},...savedTablePreferences(key,headers.length)};
    dataTablePreferences.set(key,prefs);

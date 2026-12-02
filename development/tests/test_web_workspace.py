@@ -331,6 +331,26 @@ class HttpTests(WorkspaceFixture, unittest.TestCase):
             self.assertFalse(c.execute('SELECT 1 FROM resources WHERE id=?',(rid,)).fetchone())
             self.assertFalse(c.execute('PRAGMA foreign_key_check').fetchone())
 
+    def test_delete_many_preview_and_apply_remove_selected_rows(self):
+        from itd.resources import add_resource, CATEGORIES
+        state=self.create();pid=state['projects'][0]['id']
+        with connect(self.path) as c:
+            ids=[add_resource(c,project_id=pid,name='Первый',unit='шт',category=CATEGORIES[0]),
+                 add_resource(c,project_id=pid,name='Второй',unit='шт',category=CATEGORIES[0])]
+        packet={'project_id':pid,'action':'delete-preview-many','data':{'entity':'resources','ids':ids}}
+        status,body=self.request('/api/action',packet)
+        self.assertEqual(status,200)
+        plan=json.loads(body)
+        self.assertEqual(plan['ids'],ids)
+        self.assertIsNone(plan['id'])
+        packet={'project_id':pid,'action':'delete-apply-many','data':{'entity':'resources','ids':ids,'token':plan['token']}}
+        status,body=self.request('/api/action',packet)
+        self.assertEqual(status,200)
+        self.assertEqual(json.loads(body)['deleted'],2)
+        with connect(self.path) as c:
+            self.assertIsNone(c.execute('SELECT 1 FROM resources WHERE id IN (?,?)',ids).fetchone())
+            self.assertFalse(c.execute('PRAGMA foreign_key_check').fetchone())
+
     def test_preview_labels_overrides_tables_and_review_state(self):
         saved = self.create()
         pid = saved['projects'][0]['id']

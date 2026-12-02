@@ -73,6 +73,18 @@ class DeletionTests(WorkspaceFixture, unittest.TestCase):
             fields=json.loads(c.execute('SELECT work_fields FROM workspace_entries WHERE id=?',(entry,)).fetchone()[0])
             self.assertIsNone(fields['supply_id'])
 
+    def test_many_preview_merges_and_applies_in_one_plan(self):
+        with connect(self.path) as c:
+            second=save_entry(c,self.pid,{'kind':'work','title':'Второй монтаж','resource_id':self.rid})['id']
+            plan=deletion.preview_many(c,self.pid,'workspace_entries',[self.entry,second])
+            self.assertEqual(plan['ids'],[self.entry,second])
+            self.assertEqual(plan['id'],None)
+            self.assertGreaterEqual(plan['delete_count'],2)
+            deletion.apply_many(c,self.pid,'workspace_entries',[self.entry,second],plan['token'])
+            self.assertIsNone(c.execute('SELECT 1 FROM workspace_entries WHERE id IN (?,?)',
+                                        (self.entry,second)).fetchone())
+            self.assertFalse(c.execute('PRAGMA foreign_key_check').fetchall())
+
     def test_changed_values_or_dependencies_require_new_confirmation(self):
         with connect(self.path) as c:
             plan=deletion.preview(c,self.pid,'work_facts',self.fact)

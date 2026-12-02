@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {AlertDialog,Collapsible,Button,Selector,TextInput,TextArea,CheckboxInput,SideNavItem,ChatMessageList,ChatMessage,ChatMessageBubble,ChatToolCalls,Markdown,ChatComposer} from '@astryxdesign/core';
+import {AlertDialog,Button,Selector,TextInput,TextArea,SideNavItem,ChatMessageList,ChatMessage,ChatMessageBubble,ChatToolCalls,Markdown,ChatComposer} from '@astryxdesign/core';
 import {createApiClient} from './api-v1.mjs';
 
 function useApi(config){const latest=useRef(config);latest.current=config;return useMemo(()=>createApiClient({getToken:()=>latest.current?.getToken?.()||'',onSessionExpired:()=>latest.current?.onSessionExpired?.()}),[config?.userId,config?.workspaceId]);}
@@ -50,40 +50,6 @@ function Message({message,editable}){
     {message.tool_calls.length>0&&<ChatToolCalls calls={toolCallItems(message)}/>}<small>{statusLabels[message.status]}</small></ChatMessage>;
 }
 
-const newProvider={name:'',protocol:'chat',base_url:'',api_key:'',allow_anonymous:false};
-function ProviderSettings({api,model,onSaved}){
-  const [draft,setDraft]=useState(newProvider),[busy,setBusy]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState(''),[expanded,setExpanded]=useState(!model.providers.length);
-  const field=(key,value)=>setDraft(d=>({...d,[key]:value}));
-  const profiles=model.provider_profiles||[],presets=model.provider_presets||[];
-  const selected=profiles.find(p=>p.name===draft.name);
-  function choose(name){
-    const profile=profiles.find(p=>p.name===name)||presets.find(p=>p.name===name);
-    setDraft({...newProvider,...profile,name:profile?.name||'',api_key:''});setStatus('');setError('');
-  }
-  async function save(){
-    setBusy(true);setError('');setStatus('');
-    try{
-      const {name,protocol,base_url,api_key,allow_anonymous}=draft;
-      await api.json('/assistant/provider',{name,protocol,base_url,api_key,allow_anonymous});
-      setDraft(d=>({...d,api_key:''}));
-      await onSaved(name);
-      document.dispatchEvent(new Event('itd:assistants-changed'));
-      setStatus('Подключение сохранено. Теперь выберите его в настройках ассистента.');
-    }catch(e){setError(e.message);}finally{setBusy(false);}
-  }
-  return <div className="assistant-provider-settings"><Collapsible trigger="Подключения к моделям" isOpen={expanded} onOpenChange={setExpanded}><p>Укажите провайдера и ключ API. Ключ хранится на сервере, после сохранения поле очищается. Подключение доступно сразу.</p>
-    <Selector label="Подключение" value={[...profiles,...presets].some(p=>p.name===draft.name)?draft.name:'new'} options={[{value:'new',label:'Новое подключение'},...[...new Set([...profiles,...presets].map(p=>p.name))].map(name=>({value:name,label:name}))]} onChange={choose}/>
-    <TextInput label="Название подключения" value={draft.name} onChange={v=>field('name',v)} isDisabled={busy}/>
-    <Selector label="Протокол" value={draft.protocol} options={[{value:'chat',label:'OpenAI-совместимый'},{value:'anthropic',label:'Anthropic'},{value:'gemini',label:'Gemini'}]} onChange={v=>field('protocol',v)}/>
-    <TextInput label="Адрес API" value={draft.base_url} onChange={v=>field('base_url',v)} isDisabled={busy}/>
-    <TextInput label="Ключ API" type="password" autoComplete="new-password" value={draft.api_key} onChange={v=>field('api_key',v)} isDisabled={busy}/>
-    {selected?.key_configured&&<p className="hint">Ключ сохранён. Оставьте поле пустым, чтобы сохранить текущий ключ.</p>}
-    <CheckboxInput label="Подключение без ключа (например, локальная модель)" value={draft.allow_anonymous} onChange={v=>field('allow_anonymous',v)}/>
-    <Button label="Сохранить подключение" variant="secondary" onClick={save} isDisabled={busy||!draft.name||!draft.base_url||(!draft.api_key&&!selected?.key_configured&&!draft.allow_anonymous)}/>
-    {error&&<p role="alert">{error}</p>}{status&&<p role="status">{status}</p>}
-  </Collapsible></div>;
-}
-
 const blank={name:'',instruction:'',provider:'',model:'',allowed_tools:[],knowledge_bases:[],active:true,skill_path:'ai/skills/ai-technical-engineer/SKILL.md'};
 function AssistantAdmin({api,onSaved}){
   const [model,setModel]=useState(null),[draft,setDraft]=useState(blank),[error,setError]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
@@ -101,7 +67,7 @@ function AssistantAdmin({api,onSaved}){
       setStatus('Ассистент «'+draft.name+'» сохранён.');
     }catch(e){setError(e.message);}finally{setBusy(false);}
   }
-  return <section aria-label="Настройка ассистентов" className="assistant-admin"><h3>Настройка ассистентов</h3><p>Выберите подключение и модель, задайте имя и инструкцию ассистента.</p>{model&&<><ProviderSettings api={api} model={model} onSaved={async name=>{await load();field('provider',name);}}/><Selector label="Редактировать" value={String(draft.id||'new')} options={[{value:'new',label:'Новый ассистент'},...model.assistants.map(a=>({value:String(a.id),label:a.name}))]} onChange={v=>{setStatus('');setDraft(v==='new'?{...blank}:{...model.assistants.find(a=>String(a.id)===v)});}}/><TextInput label="Название" value={draft.name} onChange={v=>field('name',v)}/>{model.providers.length?<Selector label="Провайдер" value={draft.provider} options={[...model.providers,...(draft.provider&&!model.providers.includes(draft.provider)?[draft.provider]:[])].map(v=>({value:v,label:v}))} onChange={v=>field('provider',v)}/>:<p role="status">Добавьте подключение к модели выше, затем сохраните ассистента.</p>}<TextInput label="Модель" value={draft.model} onChange={v=>field('model',v)}/><TextArea label="Инструкция" value={draft.instruction} onChange={v=>field('instruction',v)}/><p className="hint">Используется вся база знаний. Все инструменты подключены автоматически и работают в пределах прав пользователя.</p><TextInput label="Ссылка на навык" value={draft.skill_path} onChange={v=>field('skill_path',v)}/><Selector label="Доступность" value={draft.active?'true':'false'} options={[{value:'true',label:'Включён'},{value:'false',label:'Отключён'}]} onChange={v=>field('active',v==='true')}/><Button label="Сохранить ассистента" onClick={save} isDisabled={busy||!draft.name||!draft.model||!draft.provider}/>{status&&<p role="status">{status}</p>}</>}{error&&<p role="alert">{error}</p>}</section>;
+  return <section aria-label="Настройка ассистентов" className="assistant-admin"><h3>Настройка ассистентов</h3><p>Выберите подключение и модель, задайте имя и инструкцию ассистента. Ключ хранится на сервере, после сохранения поле очищается. Подключение доступно сразу.</p>{model&&<><Selector label="Редактировать" value={String(draft.id||'new')} options={[{value:'new',label:'Новый ассистент'},...model.assistants.map(a=>({value:String(a.id),label:a.name}))]} onChange={v=>{setStatus('');setDraft(v==='new'?{...blank}:{...model.assistants.find(a=>String(a.id)===v)});}}/><TextInput label="Название" value={draft.name} onChange={v=>field('name',v)}/>{model.providers.length?<Selector label="Провайдер" value={draft.provider} options={[...model.providers,...(draft.provider&&!model.providers.includes(draft.provider)?[draft.provider]:[])].map(v=>({value:v,label:v}))} onChange={v=>field('provider',v)}/>:<p role="status">Провайдеры задаются конфигурацией сервера.</p>}<TextInput label="Модель" value={draft.model} onChange={v=>field('model',v)}/><TextArea label="Инструкция" value={draft.instruction} onChange={v=>field('instruction',v)}/><p className="hint">Используется вся база знаний. Все инструменты подключены автоматически и работают в пределах прав пользователя.</p><TextInput label="Ссылка на навык" value={draft.skill_path} onChange={v=>field('skill_path',v)}/><Selector label="Доступность" value={draft.active?'true':'false'} options={[{value:'true',label:'Включён'},{value:'false',label:'Отключён'}]} onChange={v=>field('active',v==='true')}/><Button label="Сохранить ассистента" onClick={save} isDisabled={busy||!draft.name||!draft.model||!draft.provider}/>{status&&<p role="status">{status}</p>}</>}{error&&<p role="alert">{error}</p>}</section>;
 }
 
 export function AssistantSettings({config}){

@@ -28,13 +28,14 @@ for(const theme of ['light','dark'])for(const role of ['viewer','admin'])test(`A
  w.startAccount();
  await w.updateAccount();
  assert.ok(enhanced);assert.equal(d.querySelector('[data-account-panel="tokens"] img'),null);
+ if(role==='admin'){assert.equal(d.querySelector('[data-account-panel="paths"]'),null);assert.doesNotMatch(d.body.textContent,/Текущая база/);}
  assert.ok(d.querySelector('[data-account-panel="tokens"] table'));assert.equal(d.querySelector('input[name=name]').disabled,false);
  assert.ok(calls.some(c=>c.route===(role==='admin'?'/api/admin/tokens':'/api/account/tokens')));
  const form=d.querySelector('[data-account-action="token-create"]');
- form.elements.name.value='Новый';form.elements.expires_at.value='2030-01-02T12:00';
+ form.elements.name.value='Новый';form.elements.expires_at.value='2030-01-02';
  form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await tick();await tick();
  const request=calls.find(c=>c.route.endsWith('/tokens/create'));
- assert.equal(request.data.name,'Новый');assert.equal(typeof request.data.expires_at,'number');
+ assert.equal(request.data.name,'Новый');assert.equal(form.elements.expires_at.type,'date');assert.equal(request.data.expires_at,new Date(2030,0,2,23,59,59,999).getTime()/1000,'дата действует включительно');
  assert.equal(d.querySelector('#issued-token').value,'one-time-secret');
  assert.equal(d.activeElement.id,'copy-token');
  assert.equal(w.sessionStorage.length,0);assert.equal(w.localStorage.length,0);
@@ -50,7 +51,7 @@ for(const count of [0,63])test(`token table uses common controls and footer with
  const w=dom.window,d=w.document;
  w.esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
  w.enhanceSelect=()=>{};
- for(const name of ['projectId','workspaceView','journalSection','resourcePanel','packagePanel'])w[name]='tokens';
+ for(const name of ['projectId','workspaceView','journalSection','resourcePanel'])w[name]='tokens';
  w.eval(asset('ui.js').slice(asset('ui.js').indexOf('function displayTableDate('),asset('ui.js').indexOf('function addTableFiller('))+'\nwindow.tableColumnType=tableColumnType;window.formatTableNumber=formatTableNumber;window.displayTableDate=displayTableDate;');
  w.eval(asset('journals.js').split('function journalValue')[0]+'\nwindow.journalTable=journalTable;');
  w.eval(asset('tables.js')+'\nwindow.enhanceDataTable=enhanceDataTable;');

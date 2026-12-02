@@ -262,7 +262,8 @@ def execute(c,project_id,action,data):
         return tasks.execute(c,action,data)
     project=row(c,'projects',project_id)
     if not isinstance(data,dict): raise ValueError('Ожидается объект данных')
-    if action.startswith('package-set-') or action in ('requirement-add','requirement-set',
+    if action.startswith(('package-set-', 'package-delivery-')) or action in (
+            'requirement-add','requirement-set',
             'requirement-delete','requirement-link-add','requirement-link-remove'):
         from . import package_sets
         return package_sets.execute(c,project_id,action,data)
@@ -273,6 +274,12 @@ def execute(c,project_id,action,data):
         d=payload(data,allowed,allowed)
         if action=='delete-preview':return deletion.preview(c,project_id,d['entity'],d['id'])
         return deletion.apply(c,project_id,d['entity'],d['id'],d['token'])
+    if action in ('delete-preview-many','delete-apply-many'):
+        from . import deletion
+        allowed=('entity','ids','token') if action=='delete-apply-many' else ('entity','ids')
+        d=payload(data,allowed,allowed)
+        if action=='delete-preview-many':return deletion.preview_many(c,project_id,d['entity'],d['ids'])
+        return deletion.apply_many(c,project_id,d['entity'],d['ids'],d['token'])
     if action=='resource-card-save':
         from .resource_card import save_card
         return save_card(c,project_id,data)

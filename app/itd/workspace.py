@@ -208,6 +208,9 @@ def save_workspace(c, data):
         fields = clean(project, ('section_code', 'code', 'name', 'city', 'gip', 'inv_num', 'form_set', 'unit_id', 'designer_org_id', *DATE_FIELDS))
         if pid is None:
             pid = add_project(c, object_id=object_id, **{k: fields.get(k) for k in ('section_code', 'code', 'name', 'city')})
+            from .package_sets import ensure_default_set
+            from .services.context import actor_responsible, current_actor
+            ensure_default_set(c, pid, actor_responsible(current_actor.get()))
         elif pid not in known_projects:
             raise ValueError('Раздел не принадлежит объекту')
         elif fields.get('section_code') != known_projects[pid]['section_code']:

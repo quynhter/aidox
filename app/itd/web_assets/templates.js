@@ -5,6 +5,7 @@ let templateDraft;
 const templateApi=(op,data)=>api('/api/v1/templates/'+op,{project_id:projectId,...data});
 function mountTemplates(){
  const host=$('#templates-app');if(!host)return;
+ if(!pdata||!projectId){host.innerHTML='<p class="hint">Сначала выберите рабочий раздел — шаблоны привязаны к текущей базе.</p>';return;}
  window.ITDDesign.renderProjectRecords(host,{kind:'templates',role:currentUser.role,projectId,workspaceId:currentUser.workspace_id,
   initialProject:pdata,getToken:registryToken,onSessionExpired:suspendWorkspace,onCreate:()=>openTemplate(),
   onOpen:openTemplate,onDelete:async(_,code)=>{

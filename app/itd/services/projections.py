@@ -18,7 +18,11 @@ def project_data(c, project_id):
     if project is None:
         raise ValueError('Раздел не найден')
     from ..registry import registry_rows
-    result = {'project': dict(project), 'registry': registry_rows(c, project_id, detailed=True)}
+    from ..package_sets import default_set
+    active_set = default_set(c, project_id)
+    result = {'project': dict(project), 'package_set': active_set,
+              'registry': registry_rows(c, project_id, detailed=True,
+                                        set_id=active_set['id'] if active_set else None)}
     for table in ('resources', 'schemes', 'acts', 'workspace_entries', 'releases'):
         result[table] = rows(c, f'SELECT * FROM {table} WHERE project_id=? ORDER BY id', (project_id,))
     result['attachments'] = rows(c, '''SELECT a.* FROM attachments a WHERE a.id IN (

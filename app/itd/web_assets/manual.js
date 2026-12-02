@@ -20,6 +20,7 @@ function manualOptions(collection){
   releases:pdata.releases.filter(r=>r.selected&&r.mode==='final'),attachments:pdata.attachments.filter(a=>pdata.project_attachment_ids.includes(a.id)),forms:pdata.forms,
   catalog:pdata.catalog.filter(f=>!pdata.forms.some(x=>x.code===f.code))};
  return (lists[collection]||[]).map(r=>[r.code&&['forms','catalog'].includes(collection)?r.code:r.id,
+   collection==='resources'?[r.name,r.unit].filter(Boolean).join('. '):
    collection==='signatories'?r.name:r.act_num?r.act_num+' «'+(pdata.forms.find(f=>f.code===r.act_type)?.name||r.act_type)+'»':(r.id?'№ '+r.id+'. ':'')+(r.name||r.full_name||r.title||r.description||r.source_key||r.recipient||r.work_description||r.code||'Организация № '+r.org_id)]);
 }
 function manualField(name,label,type='text',options=null,value=null,required=false){

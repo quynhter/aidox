@@ -36,11 +36,8 @@ function recordDeleteButton(entity,id){
  return typeof currentUser!=='undefined'&&currentUser?.role!=='viewer'&&id?`<button type="button" class="ghost danger" data-record-delete="${esc(entity)}" data-record-id="${esc(id)}">Удалить</button>`:'';
 }
 let recordDeleteWindow=null;
-async function previewRecordDeletion(entity,id){
- if(dirty||formDirty)throw Error('Сначала сохраните изменения.');
- if(!projectId)throw Error('Выберите раздел объекта.');
+async function showRecordDeletion(entity,ids,plan){
  const pid=projectId,objectId=state.object.id;
- const plan=await api('/api/action',{project_id:pid,action:'delete-preview',data:{entity,id}});
  let dialog=document.getElementById('record-delete-dialog');
  if(!dialog){
   dialog=document.createElement('dialog');dialog.id='record-delete-dialog';dialog.className='workspace-dialog workspace-dialog--settings';
@@ -50,7 +47,8 @@ async function previewRecordDeletion(entity,id){
   document.body.append(dialog);recordDeleteWindow=createWorkspaceDialog(dialog.id);
  }
  const groups=[['delete','Будут удалены'],['clear','Будут очищены ссылки']];
- dialog.querySelector('.dialog-content').innerHTML=`<p id="record-delete-description" class="delete-plan-warning">Удаление выбранной записи и обязательных дочерних записей нельзя отменить. Проверьте весь список последствий.</p>${groups.map(([action,label])=>{
+ const subject=ids.length>1?'выбранных записей':'выбранной записи';
+ dialog.querySelector('.dialog-content').innerHTML=`<p id="record-delete-description" class="delete-plan-warning">Удаление ${subject} и обязательных дочерних записей нельзя отменить. Проверьте весь список последствий.</p>${groups.map(([action,label])=>{
   const items=plan.items.filter(item=>item.action===action);if(!items.length)return '';
   return `<section class="delete-plan-section"><h3>${label}: ${items.length}</h3><ul class="delete-plan-list">${items.map(item=>`<li><strong>${esc(item.entity)}. ${esc(item.name)}</strong>${item.scope?`<p>${esc(item.scope)}</p>`:''}<p class="hint">${esc(item.reason)}</p></li>`).join('')}</ul></section>`;
  }).join('')}<p class="hint">${esc(plan.archive_note)}</p><p role="alert" data-delete-error hidden></p>`;
@@ -59,17 +57,33 @@ async function previewRecordDeletion(entity,id){
   const button=event.currentTarget;if(button.dataset.busy)return;button.dataset.busy='1';
   try{
    if(pid!==projectId||objectId!==state.object.id)throw Error('Выбран другой объект или раздел. Откройте предупреждение заново.');
-   await api('/api/action',{project_id:pid,action:'delete-apply',data:{entity,id,token:plan.token}});
+   const action=ids.length===1?'delete-apply':'delete-apply-many';
+   const data=ids.length===1?{entity,id:ids[0],token:plan.token}:{entity,ids,token:plan.token};
+   await api('/api/action',{project_id:pid,action,data});
    recordDeleteWindow.close(true);closeEditor(true);formDirty=false;documentVersionState=null;
    await refreshMeta();
    if(meta.objects.some(o=>o.id===objectId)){
     state=await api('/api/workspace?object_id='+objectId);
     await loadProject(state.projects.some(p=>p.id===pid)?pid:state.projects[0]?.id||null);
    }else{state={object:{},participants:[],projects:[],token:null};await loadProject(null);workspaceView='objects';}
-   render();toast('Запись удалена. Связанные данные обновлены.');
+   render();toast(ids.length>1?'Записи удалены. Связанные данные обновлены.':'Запись удалена. Связанные данные обновлены.');
   }catch(error){const message=dialog.querySelector('[data-delete-error]');message.textContent=error.message;message.hidden=false;}finally{delete button.dataset.busy;}
  };
  recordDeleteWindow.open({focus:dialog.querySelector('.ux-form-actions [data-dialog-close]')});
+}
+async function previewRecordDeletion(entity,id){
+ if(dirty||formDirty)throw Error('Сначала сохраните изменения.');
+ if(!projectId)throw Error('Выберите раздел объекта.');
+ const plan=await api('/api/action',{project_id:projectId,action:'delete-preview',data:{entity,id}});
+ await showRecordDeletion(entity,[id],plan);
+}
+async function previewRecordDeletionMany(entity,ids){
+ if(dirty||formDirty)throw Error('Сначала сохраните изменения.');
+ if(!projectId)throw Error('Выберите раздел объекта.');
+ const unique=[...new Set(ids.map(Number).filter(id=>Number.isInteger(id)&&id>0))];
+ if(!unique.length)throw Error('Выберите хотя бы одну запись.');
+ const plan=await api('/api/action',{project_id:projectId,action:'delete-preview-many',data:{entity,ids:unique}});
+ await showRecordDeletion(entity,unique,plan);
 }
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-record-delete]');if(!button)return;

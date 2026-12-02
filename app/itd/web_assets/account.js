@@ -1,7 +1,7 @@
 'use strict';
 
 const roleNames = {admin:'Администратор', editor:'Редактор', viewer:'Наблюдатель'};
-const accountTabLabels = {profile:'Личные данные', assistants:'Ассистенты', paths:'Текущая база', users:'Пользователи', tokens:'Токены API', access:'Вход и сеанс'};
+const accountTabLabels = {profile:'Личные данные', templates:'Шаблоны документов', assistants:'Ассистенты', users:'Пользователи', tokens:'Токены API', access:'Вход и сеанс'};
 let currentUser;
 let accountTab='profile';
 let accountData=null;
@@ -131,7 +131,7 @@ function setProfile(user){
  const avatar=$('#account-open');
  avatar.textContent='Настройки';
  avatar.setAttribute('aria-label','Настройки');
- avatar.title=`${user.first_name} ${user.last_name}. ${roleNames[user.role]}`;
+ avatar.title=`${[user.position,user.last_name,user.first_name].filter(Boolean).join(' ')}. ${roleNames[user.role]}`;
  avatar.hidden=false;
  $('#session-logout').hidden=false;
 }
@@ -144,8 +144,9 @@ async function logoutWorkspace(){
 
 function accountNames(user={}){
  return `<div class="grid">
- <label class="field"><span>Имя</span><input name="first_name" autocomplete="given-name" required maxlength="80" value="${esc(user.first_name)}"></label>
+ <label class="field wide"><span>Должность</span><input name="position" autocomplete="organization-title" maxlength="150" value="${esc(user.position||'')}"></label>
  <label class="field"><span>Фамилия</span><input name="last_name" autocomplete="family-name" required maxlength="80" value="${esc(user.last_name)}"></label>
+ <label class="field"><span>Имя</span><input name="first_name" autocomplete="given-name" required maxlength="80" value="${esc(user.first_name)}"></label>
  </div>`;
 }
 function roleField(value){
@@ -155,20 +156,15 @@ function accountCard(key, heading, body, iconName){
   return `<section data-astryx-section data-account-panel="${key}"${key===accountTab?'':' hidden'}><div class="card-title">${icon(iconName)}<h3>${heading}</h3></div>${body}</section>`;
 }
 function accountTabs(tabs){
-  return `<nav class="tabs" aria-label="Разделы настроек">${tabs.map(([key,label])=>`<button type="button" data-account-tab="${key}" class="${key===accountTab?'active':''}" ${key===accountTab?'aria-current="page"':''}>${label}</button>`).join('')}</nav>`;
+  return `<nav class="tabs" data-tabs-horizontal aria-label="Разделы настроек">${tabs.map(([key,label])=>`<button type="button" data-account-tab="${key}" class="${key===accountTab?'active':''}" ${key===accountTab?'aria-current="page"':''}>${label}</button>`).join('')}</nav>`;
 }
 function adminPanels(model){
- const {settings,users}=model;
+ const {users}=model;
  return accountCard('assistants','Ассистенты',`<p class="hint">Провайдеры и ассистенты. Используется вся база знаний.</p><div id="assistant-settings-app"></div>`,'clipboard')
- + accountCard('paths','Текущая база',`<div class="account-form">
- <p class="hint">База назначена конфигурацией приложения при запуске. Переключение из интерфейса недоступно.</p>
- <label class="field"><span>Файл базы данных</span><input readonly value="${esc(settings.database_path)}"></label>
- <label class="field"><span>Папка ИТД</span><input readonly value="${esc(settings.itd_root)}"></label>
- </div>`,'list')
  + accountCard('users','Пользователи',`<form class="account-form" data-account-action="role">
  <label class="field"><span>Пользователь</span><select name="id" required>
  <option value="">Выберите пользователя…</option>
- ${users.map(u=>option(u.id,`${u.last_name} ${u.first_name}. ${roleNames[u.role]}${u.id===currentUser.id?' (вы)':''}`)).join('')}
+ ${users.map(u=>option(u.id,`${[u.position,u.last_name,u.first_name].filter(Boolean).join(' ')}. ${roleNames[u.role]}${u.id===currentUser.id?' (вы)':''}`)).join('')}
  </select></label>
  <div id="account-user-tools" hidden>${roleField('viewer')}
  <div class="account-actions"><button type="submit" class="secondary" id="account-save-role">Сохранить роль</button>
@@ -179,16 +175,24 @@ function adminPanels(model){
  <form class="account-form" data-account-action="create">${accountNames()}${roleField('viewer')}<button type="submit">Добавить пользователя</button></form>
  </div></details>`,'user');
 }
+function endOfSelectedDay(value){
+ const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value??''));
+ if(!match)return NaN;
+ const end=new Date(Number(match[1]),Number(match[2])-1,Number(match[3]),23,59,59,999);
+ return end.getTime()/1000;
+}
 function tokenPanel(tokens, users=[]){
- const date=value=>value?esc(new Date(value*1000).toLocaleString('ru-RU')):'—';
+ const dateTime=value=>value?esc(new Date(value*1000).toLocaleString('ru-RU')):'—';
+ const dateOnly=value=>value?esc(new Date(value*1000).toLocaleDateString('ru-RU')):'—';
  return accountCard('tokens','Токены API',`<p class="hint">Токен действует с правами владельца. При смене роли он отзывается. Сохраните новый токен: он показывается один раз.</p>
  <form class="account-form" data-account-action="token-create"><label class="field"><span>Название токена</span><input name="name" required maxlength="80" autocomplete="off"></label>
- <label class="field"><span>Действует до</span><input type="datetime-local" name="expires_at" required></label>
+ <label class="field"><span>Действует до</span><input type="date" name="expires_at" required aria-label="Действует до"></label>
+ <p class="hint">Дата действует включительно: токен остаётся рабочим до конца выбранного дня.</p>
  <button type="submit" class="secondary">Создать токен</button></form>
  ${journalTable(['Название','Владелец','Создан','Действует до','Последнее использование','Состояние','Действия'],tokens.map(t=>{
   const owner=users.find(u=>u.id===t.user_id)||currentUser;
   const active=!t.revoked_at&&t.expires_at>Date.now()/1000;
-  return [esc(t.name),esc(`${owner.last_name} ${owner.first_name}`),date(t.created_at),date(t.expires_at),date(t.last_used_at),t.revoked_at?'Отозван':active?'Действует':'Истёк',active?`<button type="button" class="secondary" data-account-task="token-revoke" data-token-id="${t.id}">Отозвать</button>`:'—'];
+  return [esc(t.name),esc([owner.position,owner.last_name,owner.first_name].filter(Boolean).join(' ')),dateTime(t.created_at),dateOnly(t.expires_at),dateTime(t.last_used_at),t.revoked_at?'Отозван':active?'Действует':'Истёк',active?`<button type="button" class="secondary" data-account-task="token-revoke" data-token-id="${t.id}">Отозвать</button>`:'—'];
  }))}`,'file');
 }
 function showToken(value){
@@ -208,11 +212,12 @@ function accountPage(){
  }
  const {model,tokens}=accountData;
  const user=currentUser;
- const keys=Object.keys(accountTabLabels).filter(key=>model||!['assistants','paths','users'].includes(key));
+ const keys=Object.keys(accountTabLabels).filter(key=>model||!['assistants','users'].includes(key));
  if(!keys.includes(accountTab))accountTab='profile';
- return title('Настройки','Личные данные, ассистенты, рабочие пути, пользователи и токены API.')+`<div id="account-page">
+ return title('Настройки','Личные данные, шаблоны, ассистенты, пользователи и токены API.')+`<div id="account-page">
  <p class="account-message" role="status"></p>${accountTabs(keys.map(key=>[key,accountTabLabels[key]]))}
- ${accountCard('profile','Личные данные',`<p class="hint">${roleNames[user.role]}</p><form class="account-form" data-account-action="profile">${accountNames(user)}<button type="submit" class="secondary">Сохранить имя</button></form>`,'user')}
+ ${accountCard('profile','Личные данные',`<p class="hint">${roleNames[user.role]}</p><form class="account-form" data-account-action="profile">${accountNames(user)}<button type="submit" class="secondary">Сохранить сведения</button></form>`,'user')}
+ ${accountCard('templates','Шаблоны документов',`<p class="hint">Общие бланки DOCX для выбранной базы. Для настройки полей выберите рабочий раздел.</p><div id="templates-app"></div>`,'file')}
  ${model?adminPanels(model):''}
  ${tokenPanel(tokens,model?.users)}
  ${accountCard('access','Вход и сеанс',`<div class="account-actions"><button type="button" class="secondary" data-account-task="self-rotate">Сменить код входа</button><button type="button" class="secondary" data-account-task="logout">Выйти из системы</button></div>`,'clock')}
@@ -324,7 +329,7 @@ function startAccount(){
   const data=Object.fromEntries(new FormData(form));
   accountAction(async()=>{
    if(operation==='token-create'){
-    const result=await api('/api/account/tokens/create',{name:data.name,expires_at:new Date(data.expires_at).getTime()/1000});
+    const result=await api('/api/account/tokens/create',{name:data.name,expires_at:endOfSelectedDay(data.expires_at)});
     showToken(result.token);
     await updateAccount();
    }else if(operation==='profile'){

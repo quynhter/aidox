@@ -5,7 +5,7 @@
 export const packageSetCounterLabels = [
  ['complete','Готово'],
  ['in_work','В работе'],
- ['missing','Нет'],
+ ['missing','Не закрыто'],
  ['not_applicable','Не применяется'],
 ];
 

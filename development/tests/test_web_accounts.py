@@ -68,6 +68,21 @@ class WebAccountTests(unittest.TestCase):
         self.assertEqual(saved['object']['name'], 'Тестовый объект')
         self.assertEqual(self.request('bootstrap', viewer)['objects'][0]['name'], 'Тестовый объект')
 
+    def test_user_position_is_stored_and_named_in_default_package_set(self):
+        profile = self.request('account/profile', self.admin,
+                               {'first_name': 'Иван', 'last_name': 'Петров', 'position': 'Инженер'})
+        self.assertEqual(profile['position'], 'Инженер')
+        self.assertEqual(self.request('account', self.admin)['position'], 'Инженер')
+        saved = self.request('save', self.admin, {
+            'object': {'name': 'Объект с должностью'}, 'participants': [],
+            'projects': [{'section_code': 'АР', 'code': 'РД-АР', 'name': 'Архитектура'}]})
+        project_id = saved['projects'][0]['id']
+        sets = self.request('package-sets?project_id=' + str(project_id), self.admin)['sets']
+        self.assertEqual([(item['name'], item['responsible'], item['is_active']) for item in sets],
+                         [('Основной комплект', 'Инженер Петров Иван', 1)])
+        self.assertEqual(self.request('project?project_id=' + str(project_id), self.admin)['package_set']['id'],
+                         sets[0]['id'])
+
     def test_viewer_document_context_preserves_template_headers_without_business_writes(self):
         from unittest.mock import patch
         from docx import Document

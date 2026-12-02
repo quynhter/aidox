@@ -109,8 +109,11 @@ function enhanceTabs(){
   commands.hidden=true;
   commands.append(...buttons);
   host.append(commands);
+  // Настройки показывают разделы горизонтально; выпадающий TabMenu остаётся
+  // для тесных вкладок рабочего раздела.
+  const horizontal=host.hasAttribute('data-tabs-horizontal');
   mount(host,<TabList value={String(Math.max(active,0))} onChange={value=>buttons[Number(value)].click()} size="lg" aria-label={label}>
-   <TabMenu label={label} options={options}/>
+   {horizontal?options.map(option=><Tab key={option.value} value={option.value} label={option.label}/>):<TabMenu label={label} options={options}/>}
   </TabList>);
  }
 }
@@ -146,7 +149,7 @@ function ConnectionIndicator(){
 function Header(){const [,redraw]=useState(0);React.useEffect(()=>{const refresh=()=>redraw(n=>n+1);document.addEventListener('itd:appearance',refresh);return()=>document.removeEventListener('itd:appearance',refresh);},[]);return <TopNav label="АСУПС" heading={<TopNavHeading heading={<span className="brand-title" title="Автоматизированная система управления процессом стройки">АСУПС<ConnectionIndicator/></span>} logo={<span className="workspace-logo" aria-hidden="true" dangerouslySetInnerHTML={{__html:headerLogo}}/>}/>} endContent={<div className="header-actions"><Selector label="Тема оформления" isLabelHidden variant="ghost" value={selectedTheme} options={Object.keys(themes).map(value=>({value,label:({neutral:'Neutral',stone:'Stone',butter:'Butter',gothic:'Gothic',y2k:'Y2K'})[value]}))} onChange={changeTheme}/><Button label={document.documentElement.dataset.theme==='dark'?'Светлая тема':'Тёмная тема'} variant="ghost" onClick={()=>document.dispatchEvent(new Event('itd:theme-toggle'))}/><NotificationsControl/><IconButton data-account-open="" label="Настройки" tooltip="Настройки" variant="secondary" icon={<Icon icon="itd:settings"/>} onClick={()=>document.getElementById('account-open')?.click()}/><AccountControl/></div>}/>;}
 function WorkspaceShell({rail,view,assistant}){const [isOpen,onOpenChange]=useState(false);React.useEffect(()=>onOpenChange(false),[view]);React.useEffect(()=>{const close=()=>onOpenChange(false);document.addEventListener('itd:assistant-open',close);return()=>document.removeEventListener('itd:assistant-open',close);},[]);return <AppShell variant="section" contentPadding={0} topNav={<Header/>} sideNav={rail} mobileNav={{breakpoint:'md',isOpen,onOpenChange}}><div className="assistant-workspace"><NativeContent/><AssistantPanel key={(assistant?.workspaceId||'')+':'+(assistant?.userId||'')} config={assistant}/></div></AppShell>;}
 // Пункты меню «Документация» повторяют вкладки раздела ИД; «Комплекты» открывают первыми.
-const DOC_NAV_ITEMS=[['package-sets','Комплекты'],['registry','Реестр документации'],['documents','Основные документы'],['delivery','Сдача'],['schemes','Схемы'],['templates','Шаблоны документов']];
+const DOC_NAV_ITEMS=[['package-sets','Комплекты ИТД'],['registry','Реестр ИТД'],['documents','Основные документы'],['schemes','Исполнительные схемы']];
 const JOURNAL_NAV_ITEMS=[['ojr','Общий журнал'],['journal','Входной контроль'],['cable','Прокладка кабеля']];
 const DOC_VIEWS=DOC_NAV_ITEMS.map(([value])=>value),JOURNAL_VIEWS=JOURNAL_NAV_ITEMS.map(([value])=>value);
 const JOURNAL_ACTIVE=[...JOURNAL_VIEWS,'work'];
@@ -155,21 +158,21 @@ function GroupedNav({view,go,assistant}){
  React.useEffect(()=>{setOpen(current=>{const next={...current};if(DOC_VIEWS.includes(view))next.docs=true;if(JOURNAL_ACTIVE.includes(view))next.journals=true;return next.docs===current.docs&&next.journals===current.journals?current:next;});},[view]);
  const collapsed=(key)=>({isCollapsed:!open[key],onCollapsedChange:isCollapsed=>setOpen(current=>({...current,[key]:!isCollapsed}))});
  return <SideNav className="workspace-nav" aria-label="Рабочее пространство" footer={<WorkspaceStatus/>} collapsible resizable={{defaultWidth:244,minWidth:160,maxWidth:340,autoSaveId:"itd.workspace.nav"}}>
+  <SideNavItem label="Обзор" icon={navIcon('home')} isSelected={view==='overview'} onClick={()=>go('overview')}/>
+  <SideNavItem label="Задачи" icon={navIcon('check')} isSelected={view==='tasks'} onClick={()=>go('tasks')}/>
   <SideNavSection title="Объект">
-   <SideNavItem label="Обзор" icon={navIcon('home')} isSelected={view==='overview'} onClick={()=>go('overview')}/>
    <SideNavItem label="Объект" icon={navIcon('building')} isSelected={view==='object'} onClick={()=>go('object')}/>
    <SideNavItem label="Разделы РД" icon={navIcon('file')} isSelected={view==='rd'} onClick={()=>go('rd')}/>
    <SideNavItem label="Участники" icon={navIcon('user')} isSelected={view==='participants'} onClick={()=>go('participants')}/>
-   <SideNavItem label="Ресурсы" icon={navIcon('bricks')} isSelected={['resources','incoming','facts'].includes(view)} onClick={()=>go('resources')}/>
   </SideNavSection>
-  <SideNavSection title="Работа">
+  <SideNavSection title="Выполнение">
+   <SideNavItem label="Ресурсы" icon={navIcon('bricks')} isSelected={['resources','incoming','facts'].includes(view)} onClick={()=>go('resources')}/>
    <SideNavItem label="Документация" icon={navIcon('list')} collapsible={collapsed('docs')}>
     {DOC_NAV_ITEMS.map(([value,label])=><SideNavItem key={value} label={label} isSelected={view===value} onClick={()=>go(value)}/>)}
    </SideNavItem>
    <SideNavItem label="Журналы" icon={navIcon('journal')} collapsible={collapsed('journals')}>
     {JOURNAL_NAV_ITEMS.map(([value,label])=><SideNavItem key={value} label={label} isSelected={view===value||(value==='ojr'&&view==='work')} onClick={()=>go(value)}/>)}
    </SideNavItem>
-   <SideNavItem label="Задачи" icon={navIcon('check')} isSelected={view==='tasks'} onClick={()=>go('tasks')}/>
    <SideNavItem label="Замечания" icon={navIcon('alert')} isSelected={view==='remarks'} onClick={()=>go('remarks')}/>
   </SideNavSection>
   <SideNavSection title="Инструменты"><AssistantNavItem config={assistant}/><SideNavItem className="nav-mobile-only" label="Выйти из системы" icon={navIcon('logout')} onClick={()=>document.getElementById('session-logout')?.click()}/></SideNavSection>

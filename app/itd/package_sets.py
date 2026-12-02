@@ -9,7 +9,7 @@
 from pathlib import Path
 
 from .changes import log_event
-from .db import required_text
+from .db import calendar_date, required_text
 from .errors import NotFoundError
 from .workflow import expect, payload
 
@@ -26,6 +26,7 @@ TARGET_COLUMNS = {'act': 'act_id', 'attachment': 'attachment_id',
 COLUMN_KINDS = {column: kind for kind, column in TARGET_COLUMNS.items()}
 LINK_FIELDS = tuple(TARGET_COLUMNS.values())
 SET_FIELDS = ('name', 'responsible', 'note', 'is_active')
+DELIVERY_FIELDS = ('transfer_date', 'recipient', 'basis')
 REQUIREMENT_FIELDS = ('title', 'work_scope', 'basis', 'kind', 'act_type',
                       'attachment_type', 'state', 'reason', 'is_required', 'sort_order')
 RANK = {'complete': 4, 'in_work': 3, 'inactive': 2, 'binding_mismatch': 2, 'missing': 1}
@@ -99,8 +100,30 @@ def default_set(connection, project_id, *, create=False):
     if row is not None:
         return dict(row)
     if create:
-        return create_set(connection, {'project_id': project_id, 'name': 'Комплект ИД'})
+        return create_set(connection, {'project_id': project_id, 'name': 'Основной комплект'})
     return None
+
+
+def ensure_default_set(connection, project_id, responsible=None):
+    """В разделе всегда есть ровно один активный комплект.
+
+    Вызывается после создания раздела; повторный вызов не создаёт дубль.
+    """
+    if not connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='package_sets'").fetchone():
+        return None
+    project = _project(connection, project_id)
+    existing = default_set(connection, project['id'])
+    if existing is not None:
+        if not existing['is_active']:
+            activate_set(connection, existing['id'])
+        return default_set(connection, project['id'])
+    return create_set(connection, {'project_id': project['id'], 'name': 'Основной комплект',
+                                   'responsible': responsible, 'is_active': 1})
+
+
+def _active_count(connection, project_id):
+    return connection.execute('SELECT count(*) FROM package_sets WHERE project_id=? AND is_active=1',
+                              (project_id,)).fetchone()[0]
 
 
 def create_set(connection, data):
@@ -112,6 +135,10 @@ def create_set(connection, data):
     responsible = _optional_text(d.get('responsible'), 'Ответственный', limit=150)
     note = _optional_text(d.get('note'), 'Примечание', limit=2000)
     active = _flag(d.get('is_active', 1), 'Активный комплект')
+    if not active and not _active_count(connection, project['id']):
+        active = 1
+    first_set = not connection.execute('SELECT 1 FROM package_sets WHERE project_id=?',
+                                       (project['id'],)).fetchone()
     now = _now()
     cursor = connection.execute(
         '''INSERT INTO package_sets (project_id, name, responsible, note, is_active, created_at, updated_at)
@@ -119,6 +146,12 @@ def create_set(connection, data):
         (project['id'], name, responsible, note, active, now, now),
     )
     set_id = cursor.lastrowid
+    if first_set:
+        # Документы, созданные до первого комплекта, становятся его документами.
+        connection.execute('UPDATE acts SET package_set_id=? WHERE project_id=? AND package_set_id IS NULL',
+                           (set_id, project['id']))
+        connection.execute('UPDATE schemes SET package_set_id=? WHERE project_id=? AND package_set_id IS NULL',
+                           (set_id, project['id']))
     if active:
         _deactivate_others(connection, project['id'], set_id)
     log_event(connection, 'package-set-create', entity='package_sets', entity_id=set_id,
@@ -140,6 +173,8 @@ def update_set(connection, set_id, data):
         normalized['note'] = _optional_text(d.get('note'), 'Примечание', limit=2000)
     if 'is_active' in d:
         normalized['is_active'] = _flag(d.get('is_active'), 'Активный комплект')
+        if not normalized['is_active'] and before['is_active'] and _active_count(connection, before['project_id']) <= 1:
+            raise ValueError('В разделе должен оставаться активный комплект')
     normalized['updated_at'] = _now()
     assignments = ', '.join(f'{field}=?' for field in normalized)
     connection.execute(f'UPDATE package_sets SET {assignments} WHERE id=?',
@@ -164,10 +199,88 @@ def delete_set(connection, set_id):
     item = _set(connection, set_id)
     if connection.execute('SELECT 1 FROM package_requirements WHERE set_id=?', (set_id,)).fetchone():
         raise ValueError('В комплекте есть требования: сначала удалите их или перенесите в другой набор')
-    connection.execute('DELETE FROM package_sets WHERE id=?', (set_id,))
+    next_set = connection.execute(
+        'SELECT * FROM package_sets WHERE project_id=? AND id<>? ORDER BY is_active DESC, id LIMIT 1',
+        (item['project_id'], set_id)).fetchone()
+    if next_set is None:
+        raise ValueError('Нельзя удалить единственный комплект раздела')
+    # Сначала переносим документы: FK ON DELETE SET NULL иначе обнулит ссылки.
+    connection.execute('UPDATE acts SET package_set_id=? WHERE package_set_id=?',
+                       (next_set['id'], set_id))
+    connection.execute('UPDATE schemes SET package_set_id=? WHERE package_set_id=?',
+                       (next_set['id'], set_id))
+    removed = connection.execute('DELETE FROM package_sets WHERE id=?', (set_id,))
+    if removed.rowcount and item['is_active'] and not _active_count(connection, item['project_id']):
+        connection.execute('UPDATE package_sets SET is_active=1, updated_at=? WHERE id=?',
+                           (_now(), next_set['id']))
     log_event(connection, 'package-set-delete', entity='package_sets', entity_id=set_id,
               before={'name': item['name']})
     return {'id': set_id, 'deleted': True}
+
+
+def deliveries(connection, set_id):
+    _set(connection, set_id)
+    return [dict(row) for row in connection.execute(
+        'SELECT * FROM package_set_deliveries WHERE set_id=? ORDER BY transfer_date DESC, id DESC',
+        (set_id,))]
+
+
+def _delivery(connection, delivery_id):
+    delivery_id = _optional_id(delivery_id, 'Передача')
+    row = connection.execute('SELECT * FROM package_set_deliveries WHERE id=?', (delivery_id,)).fetchone()
+    if row is None:
+        raise NotFoundError('Передача комплекта не найдена')
+    return dict(row)
+
+
+def _normalize_delivery(data):
+    transfer_date = calendar_date(required_text(data.get('transfer_date'), 'дата передачи'))
+    if transfer_date is None:
+        raise ValueError('Укажите дату передачи')
+    recipient = required_text(data.get('recipient'), 'получатель')
+    if len(recipient) > 200:
+        raise ValueError('Получатель: не длиннее 200 символов')
+    basis = _optional_text(data.get('basis'), 'Основание', limit=2000)
+    return {'transfer_date': transfer_date, 'recipient': recipient, 'basis': basis}
+
+
+def add_delivery(connection, set_id, data):
+    selected = _set(connection, set_id)
+    d = payload(data, DELIVERY_FIELDS)
+    normalized = _normalize_delivery(d)
+    now = _now()
+    delivery_id = connection.execute(
+        '''INSERT INTO package_set_deliveries
+           (set_id, transfer_date, recipient, basis, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?)''',
+        (selected['id'], normalized['transfer_date'], normalized['recipient'],
+         normalized['basis'], now, now)).lastrowid
+    log_event(connection, 'package-delivery-add', entity='package_set_deliveries',
+              entity_id=delivery_id, after={'set_id': selected['id']})
+    return _delivery(connection, delivery_id)
+
+
+def update_delivery(connection, delivery_id, data):
+    before = _delivery(connection, delivery_id)
+    d = payload(data, DELIVERY_FIELDS)
+    normalized = {**before, **_normalize_delivery({**before, **d})}
+    connection.execute(
+        '''UPDATE package_set_deliveries
+           SET transfer_date=?, recipient=?, basis=?, updated_at=? WHERE id=?''',
+        (normalized['transfer_date'], normalized['recipient'], normalized['basis'],
+         _now(), delivery_id))
+    log_event(connection, 'package-delivery-update', entity='package_set_deliveries',
+              entity_id=delivery_id, before={'recipient': before['recipient']},
+              after={'recipient': normalized['recipient']})
+    return _delivery(connection, delivery_id)
+
+
+def delete_delivery(connection, delivery_id):
+    before = _delivery(connection, delivery_id)
+    connection.execute('DELETE FROM package_set_deliveries WHERE id=?', (delivery_id,))
+    log_event(connection, 'package-delivery-delete', entity='package_set_deliveries',
+              entity_id=delivery_id, before={'recipient': before['recipient']})
+    return {'id': delivery_id, 'deleted': True}
 
 
 def _normalize_requirement(connection, data, kind):
@@ -211,6 +324,8 @@ def _validate_target(connection, requirement, kind, target_id):
             raise ValueError('Акт не найден')
         if target['project_id'] != requirement['project_id']:
             raise ValueError('Акт относится к другому разделу')
+        if target['package_set_id'] != requirement['set_id']:
+            raise ValueError('Акт относится к другому комплекту')
         if requirement['act_type'] and target['act_type'] != requirement['act_type']:
             raise ValueError('Форма акта не соответствует требованию')
     elif kind == 'attachment':
@@ -228,12 +343,17 @@ def _validate_target(connection, requirement, kind, target_id):
             raise ValueError('Схема не найдена')
         if target['project_id'] != requirement['project_id']:
             raise ValueError('Схема относится к другому разделу')
+        if target['package_set_id'] != requirement['set_id']:
+            raise ValueError('Схема относится к другому комплекту')
     else:
         target = connection.execute('SELECT * FROM releases WHERE id=?', (target_id,)).fetchone()
         if target is None:
             raise ValueError('Выпуск не найден')
         if target['project_id'] != requirement['project_id']:
             raise ValueError('Выпуск относится к другому разделу')
+        if target['act_id'] and connection.execute('SELECT package_set_id FROM acts WHERE id=?',
+                                                   (target['act_id'],)).fetchone()[0] != requirement['set_id']:
+            raise ValueError('Выпуск относится к другому комплекту')
         if target['kind'] != 'xlsx':
             raise ValueError('Требуется выпуск XLSX')
     return target_id
@@ -267,6 +387,24 @@ def _legacy_targets(connection, requirement_id):
     return result
 
 
+def _signed_with_scan(connection, act_id):
+    """Документ готов для комплекта: все подписанты подписали и есть скан.
+
+    Текущая (последняя) версия документа должна быть подписана, а её
+    подписанный оригинал — приложен. Черновик, неполные подписи и документ
+    без скана готовность не увеличивают.
+    """
+    row = connection.execute(
+        '''SELECT s.state, v.signed_attachment_id FROM document_versions v
+           LEFT JOIN act_execution_status s ON s.act_id=v.act_id
+           WHERE v.act_id=? ORDER BY v.ordinal DESC LIMIT 1''', (act_id,)).fetchone()
+    if row is None or row['state'] != 'signed':
+        return False, 'Документ не подписан всеми подписантами'
+    if not row['signed_attachment_id']:
+        return False, 'Не приложен скан подписанного документа'
+    return True, None
+
+
 def _link_state(connection, requirement, link):
     kind = link['kind']
     if kind == 'act':
@@ -278,16 +416,16 @@ def _link_state(connection, requirement, link):
         label = f"Документ {row['act_num']} · {row['form_name'] or row['act_type']}"
         if row['project_id'] != requirement['project_id']:
             return 'binding_mismatch', 'binding_mismatch', 'Акт относится к другому разделу', label
+        if row['package_set_id'] != requirement['set_id']:
+            return 'binding_mismatch', 'binding_mismatch', 'Акт относится к другому комплекту', label
         if requirement['act_type'] and row['act_type'] != requirement['act_type']:
             return 'binding_mismatch', 'binding_mismatch', 'Форма акта не соответствует требованию', label
         if not row['is_active']:
             return 'inactive', 'inactive', 'Акт неактивен', label
-        release = connection.execute('SELECT * FROM releases WHERE act_id=? AND selected=1', (row['id'],)).fetchone()
-        if release is None:
-            return 'in_work', 'prepared', 'Файл ещё не создан', label
-        if release['mode'] == 'final':
-            return 'complete', 'final', None, label
-        return 'in_work', 'draft', 'Создан черновик выпуска', label
+        ready, reason = _signed_with_scan(connection, row['id'])
+        if ready:
+            return 'complete', 'signed', None, label
+        return 'in_work', 'prepared', reason, label
     if kind == 'attachment':
         row = connection.execute('SELECT * FROM attachments WHERE id=?', (link['attachment_id'],)).fetchone()
         if row is None:
@@ -306,6 +444,8 @@ def _link_state(connection, requirement, link):
         label = f"Схема {row['num']} · {row['name']}"
         if row['project_id'] != requirement['project_id']:
             return 'binding_mismatch', 'binding_mismatch', 'Схема относится к другому разделу', label
+        if row['package_set_id'] != requirement['set_id']:
+            return 'binding_mismatch', 'binding_mismatch', 'Схема относится к другому комплекту', label
         return 'complete', 'registered', None, label
     row = connection.execute('SELECT * FROM releases WHERE id=?', (link['release_id'],)).fetchone()
     if row is None:
@@ -313,6 +453,9 @@ def _link_state(connection, requirement, link):
     label = 'Выпуск ' + (Path(row['path']).name or str(row['id']))
     if row['project_id'] != requirement['project_id']:
         return 'binding_mismatch', 'binding_mismatch', 'Выпуск относится к другому разделу', label
+    if row['act_id'] and connection.execute('SELECT package_set_id FROM acts WHERE id=?',
+                                            (row['act_id'],)).fetchone()[0] != requirement['set_id']:
+        return 'binding_mismatch', 'binding_mismatch', 'Выпуск относится к другому комплекту', label
     if row['kind'] != 'xlsx':
         return 'binding_mismatch', 'binding_mismatch', 'Требуется выпуск XLSX', label
     if not row['selected']:
@@ -365,8 +508,7 @@ def _stats(requirements):
     missing = total - complete - in_work - not_applicable
     required = [item for item in requirements if item['is_required'] and item['state_value'] != 'not_applicable']
     denominator = len(required)
-    numerator = sum(1 for item in required if item['state_value'] == 'complete') \
-        + 0.5 * sum(1 for item in required if item['state_value'] == 'in_work')
+    numerator = sum(1 for item in required if item['state_value'] == 'complete')
     percent = round(numerator / denominator * 100) if denominator else 0
     optional = [item for item in requirements if not item['is_required']]
     return {'total': total, 'complete': complete, 'in_work': in_work, 'missing': missing,
@@ -414,17 +556,19 @@ def detail(connection, set_id):
     item = _set(connection, set_id)
     data = matrix(connection, item['project_id'], item['id'])
     return {'set': data['set'], 'requirements': data['requirements'],
-            'stats': data['stats'], 'scope': data['scope']}
+            'stats': data['stats'], 'scope': data['scope'],
+            'deliveries': deliveries(connection, item['id'])}
 
 
-def _candidate_targets(connection, project_id):
+def _candidate_targets(connection, project_id, set_id=None):
     acts = [{'id': row['id'], 'kind': 'act', 'act_type': row['act_type'],
              'label': f"Документ {row['act_num']} · {row['form_name'] or row['act_type']}"}
             for row in connection.execute(
                 '''SELECT a.id, a.act_num, a.act_type, dt.name AS form_name
                    FROM acts a JOIN projects p ON p.id=a.project_id
                    LEFT JOIN document_types dt ON dt.code=a.act_type
-                   WHERE p.id=? ORDER BY a.id DESC''', (project_id,))]
+                   WHERE p.id=?''' + (' AND a.package_set_id=?' if set_id is not None else '') +
+                ' ORDER BY a.id DESC', (project_id, *((set_id,) if set_id is not None else ())))]
     attachments = [{'id': row['id'], 'kind': 'attachment', 'doc_type': row['doc_type'],
                     'label': 'Вложение ' + (row['title'] or row['original_name'])}
                    for row in connection.execute(
@@ -434,18 +578,28 @@ def _candidate_targets(connection, project_id):
     schemes = [{'id': row['id'], 'kind': 'scheme',
                 'label': f"Схема {row['num']} · {row['name']}"}
                for row in connection.execute(
-                   'SELECT id, num, name FROM schemes WHERE project_id=? ORDER BY id DESC', (project_id,))]
+                   'SELECT id, num, name FROM schemes WHERE project_id=?' +
+                   (' AND package_set_id=?' if set_id is not None else '') + ' ORDER BY id DESC',
+                   (project_id, *((set_id,) if set_id is not None else ())))]
     releases = [{'id': row['id'], 'kind': 'xlsx', 'mode': row['mode'], 'selected': row['selected'],
                  'label': 'Выпуск ' + (Path(row['path']).name or str(row['id']))}
                 for row in connection.execute(
-                    "SELECT id, path, mode, selected FROM releases WHERE project_id=? AND kind='xlsx' ORDER BY id DESC",
-                    (project_id,))]
+                    '''SELECT r.id, r.path, r.mode, r.selected FROM releases r
+                       LEFT JOIN acts a ON a.id=r.act_id
+                       WHERE r.project_id=? AND r.kind='xlsx' ''' +
+                    (' AND (r.act_id IS NULL OR a.package_set_id=?)' if set_id is not None else '') +
+                    ' ORDER BY r.id DESC',
+                    (project_id, *((set_id,) if set_id is not None else ())))]
     return {'acts': acts, 'attachments': attachments, 'schemes': schemes, 'releases': releases}
 
 
-def targets(connection, project_id):
+def targets(connection, project_id, set_id=None):
     project = _project(connection, project_id)
-    return {'project_id': project['id'], **_candidate_targets(connection, project['id'])}
+    selected = _set(connection, set_id) if set_id is not None else default_set(connection, project['id'])
+    if selected is not None and selected['project_id'] != project['id']:
+        raise ValueError('Комплект относится к другому разделу')
+    return {'project_id': project['id'], 'set_id': selected['id'] if selected else None,
+            **_candidate_targets(connection, project['id'], selected['id'] if selected else None)}
 
 
 def _target_from_data(connection, requirement, data):
@@ -595,6 +749,14 @@ def execute(connection, project_id, action, data):
         return activate_set(connection, data.get('id'))
     if action == 'package-set-delete':
         return delete_set(connection, data.get('id'))
+    if action == 'package-delivery-add':
+        return add_delivery(connection, data.get('set_id'),
+                            {key: data[key] for key in DELIVERY_FIELDS if key in data})
+    if action == 'package-delivery-set':
+        return update_delivery(connection, data.get('id'),
+                               {key: data[key] for key in DELIVERY_FIELDS if key in data})
+    if action == 'package-delivery-delete':
+        return delete_delivery(connection, data.get('id'))
     if action == 'requirement-add':
         return add_requirement_for_project(connection, project_id, data)
     if action == 'requirement-set':

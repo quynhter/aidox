@@ -65,17 +65,33 @@ def add_resource(
 def add_scheme(
     connection: sqlite3.Connection, *, project_id: int, num: str, name: str,
     ref_code: str | None = None, sheets_count: int | None = None, note: str | None = None,
+    package_set_id: int | None = None,
 ) -> int:
     if sheets_count is not None and (
         isinstance(sheets_count, bool) or not isinstance(sheets_count, int) or sheets_count <= 0
     ):
         raise ValueError("Количество листов должно быть положительным целым числом")
-    cursor = connection.execute(
-        "INSERT INTO schemes (project_id, num, name, ref_code, sheets_count, note) "
-        "VALUES (?, ?, ?, ?, ?, ?)",
-        (project_id, required_text(num, "номер схемы"), required_text(name, "название схемы"),
-         ref_code, sheets_count, note),
-    )
+    has_sets = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='package_sets'").fetchone()
+    if package_set_id is None:
+        if has_sets:
+            row = connection.execute(
+                "SELECT id FROM package_sets WHERE project_id=? ORDER BY is_active DESC, id LIMIT 1",
+                (project_id,)).fetchone()
+            package_set_id = row[0] if row else None
+    elif has_sets and not connection.execute("SELECT 1 FROM package_sets WHERE id=? AND project_id=?",
+                                             (package_set_id, project_id)).fetchone():
+        raise ValueError("Комплект относится к другому разделу")
+    values = (project_id, required_text(num, "номер схемы"), required_text(name, "название схемы"),
+              ref_code, sheets_count, note)
+    if connection.execute("SELECT 1 FROM pragma_table_info('schemes') WHERE name='package_set_id'").fetchone():
+        cursor = connection.execute(
+            "INSERT INTO schemes (project_id, num, name, ref_code, sheets_count, note, package_set_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)", (*values, package_set_id))
+    else:
+        cursor = connection.execute(
+            "INSERT INTO schemes (project_id, num, name, ref_code, sheets_count, note) "
+            "VALUES (?, ?, ?, ?, ?, ?)", values)
     return cursor.lastrowid
 
 

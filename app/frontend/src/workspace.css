@@ -74,7 +74,7 @@ main.no-sidebar{grid-template-columns:minmax(0,1fr)}.main-content{min-width:0;wi
 #actions:empty{display:none}#actions{position:sticky;bottom:0;z-index:35;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;padding:12px 16px;margin:16px 0 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-container);box-shadow:none}.status-text{display:flex;align-items:center;min-height:36px;margin:0;padding:0;font-size:13px;line-height:20px;color:var(--muted);max-width:none}
 #workspace-status{display:block;text-align:left;width:100%;max-width:none;margin:0;padding:12px 0 0;border-top:1px solid var(--line);background:none;z-index:40}#workspace-status .connection-tools{margin:0;width:100%;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:8px}.agent-status{border:0;background:none;color:var(--muted)}.agent-popover{background:var(--color-background-popover);color:var(--ink);border-color:var(--line)}
 #toast{background:var(--ink);color:var(--paper);border-radius:var(--radius-container);padding:12px 20px;box-shadow:var(--shadow-med);z-index:100}
-:focus-visible{outline-offset:3px}#content h1:focus:not(:focus-visible){outline:none}
+:focus-visible{outline-offset:3px}#content h1:focus:not(:focus-visible){outline:none}#content{padding-bottom:12px}
 
 @media(max-width:1100px){.header-actions{gap:4px}}
 @media(max-width:760px){.context{align-items:end;gap:12px}.context .smart-input{font-size:13px}main,main.no-sidebar{display:block}.title-row h1{font-size:22px}.grid,.grid.three{grid-template-columns:1fr;gap:16px}.object-cards{grid-template-columns:1fr}.quick-actions{gap:8px}.section-toolbar{flex-wrap:wrap}.section-toolbar>.field{flex-basis:100%;max-width:none}.summary-grid{gap:8px}.summary-grid>div{padding:14px 10px}.table-pagination>div{gap:12px}.workspace-dialog,.workspace-dialog--wide{width:calc(100vw - 16px);max-height:94dvh}.workspace-dialog .dialog-bar{padding:16px;gap:8px}.dialog-content{padding:16px}.workspace-dialog>.dialog-footer{padding:16px}.dialog-tools{gap:4px}.document-actions,.journal-tasks{grid-template-columns:1fr}#sidebar{margin-bottom:20px}.table-pagination nav{max-width:100%;flex-wrap:wrap}}
@@ -105,6 +105,14 @@ button.account-avatar{width:36px;height:36px;min-height:36px;border-radius:50%;p
 th,.astryx-table-header-cell{text-align:center!important}
 .astryx-table-header-cell>div{text-align:center}
 .astryx-table-header-cell button,.table-scroll th button{justify-content:center;text-align:center}
+/* Колонка выбора: Astryx задаёт фиксированную ширину и центрирует содержимое
+   собственным flex-контейнером, но ячейка и чекбокс оставались у левого края. */
+.astryx-table-header-cell[data-column-key="__xds_selection"],
+.astryx-table-body .astryx-table-cell:first-child:has(.astryx-checkbox-input){padding-inline:0;text-align:center!important}
+.astryx-table-header-cell[data-column-key="__xds_selection"]>div,
+.astryx-table-body .astryx-table-cell:first-child:has(.astryx-checkbox-input)>div{width:100%;justify-content:center}
+.astryx-table-header-cell[data-column-key="__xds_selection"] .astryx-checkbox-input,
+.astryx-table-body .astryx-table-cell:first-child:has(.astryx-checkbox-input) .astryx-checkbox-input{margin-inline:auto}
 .table-scroll .table-sized th{background:var(--subtle);font-size:12px;font-weight:600}
 .table-scroll .table-sized .table-fill{padding:0}
 .table-scroll td.empty{height:100px}
@@ -353,6 +361,9 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
 .astryx-section [data-native-content]>:is(.card-title,.hint,.subtitle,h1,h2,h3,h4){padding-bottom:0}
 .astryx-section [data-native-content]>:is(.card-title,h1,h2,h3,h4){margin-block-start:var(--workspace-caption-space)}
 .astryx-section [data-native-content]>.project-row{padding:0;margin:0}
+/* Astryx Toolbar оборачивает содержимое в Section; общий column-стек
+   секции не должен превращать кнопки toolbar-content в вертикальную колонку. */
+.astryx-section .toolbar-content[data-native-content]{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:var(--workspace-gap);flex-wrap:wrap;min-width:0;width:100%}
 .astryx-card{display:flex;flex-direction:column;padding:var(--workspace-padding);gap:var(--workspace-gap);min-width:0;margin:0}
 .astryx-card>:not([hidden]){margin-block:0}
 .astryx-card>:is(h2,h3,h4,.hint,.subtitle){padding-bottom:var(--workspace-caption-space)}

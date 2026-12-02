@@ -149,7 +149,7 @@ class ServiceTests(unittest.TestCase):
                         SimpleNamespace(command='list', entity='audit_events', project_id=None))
 
     def test_each_mutating_workspace_action_rejects_viewer_before_payload_io(self):
-        reads = {'context', 'delete-preview', 'resource-import-preview'}
+        reads = {'context', 'delete-preview', 'delete-preview-many', 'resource-import-preview'}
         for action in set(WORKSPACE_ACTIONS) - reads:
             with self.subTest(action=action), self.assertRaises(PermissionError):
                 execute_cli(self.ctx, self.actor('viewer', 'cli'),

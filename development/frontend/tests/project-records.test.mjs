@@ -37,6 +37,8 @@ test('documents preserve active rows, title, date, status, creation and upload; 
   const project={acts:[{id:1,act_num:'А-01',act_type:'TEST',is_active:1,date_signed:'2026-11-17'},{id:2,act_type:'HIDDEN',is_active:0}],forms:[{code:'TEST',name:'Учебный акт'}],act_statuses:[{act_id:1,state:'signed'}]};
   w.ITDDesign.renderProjectRecords(d.querySelector('#records-app'),{kind:'documents',projectId:1,role,api:{json:async()=>project},onCreate:()=>calls.push('create'),onImport:()=>calls.push('upload'),onOpen:item=>calls.push(item.id),onDelete:()=>calls.push('delete')});
   await until(()=>d.querySelector('tbody button'));assert.match(d.querySelector('tbody').textContent,/А-01/);assert.match(d.querySelector('tbody').textContent,/17\.11\.2026/);assert.match(d.querySelector('tbody').textContent,/Подписан/);assert.doesNotMatch(d.body.textContent,/HIDDEN/);
+  const dateCell=[...d.querySelector('tbody tr').cells].find(cell=>cell.textContent.trim()==='17.11.2026');
+  assert.equal(dateCell.style.textAlign,'center','Столбец даты выровнен по центру');
   button(d,'Учебный акт').click();assert.deepEqual(calls,[1]);
   if(role==='editor'){button(d,'Создать').click();button(d,'Загрузить').click();assert.deepEqual(calls,[1,'create','upload']);assert.ok(button(d,'Удалить'));}
   else for(const label of ['Создать','Загрузить','Удалить'])assert.equal(button(d,label),undefined);
@@ -49,10 +51,37 @@ test('resource inventory keeps all columns, import menu actions and a single ins
  const inventory=[{id:1,spec_num:'01',name:'Кабель',category:'Материалы',type_mark:'Тест',manufacturer:'Завод',supplier:'Склад',unit:'м',qty_proj:0,qty_fact:10,consumed:8,note:'Примечание'},{id:2,name:'Ноль',qty_fact:0},{id:3,name:'Неизвестно',qty_fact:null}];
  w.ITDDesign.renderProjectRecords(d.querySelector('#records-app'),{kind:'resources',projectId:7,role:'editor',api:{json:async()=>({inventory,workflow:{facts:[{resource_id:1,confirmed_ids:[1],confirmed_total:8}]}})},onCreate:()=>calls.push('create'),onImport:()=>calls.push('import'),onOpen:item=>calls.push(item.id),onDelete:()=>{}});
  await until(()=>d.querySelectorAll('tbody tr').length===3);
- const cells=[...d.querySelector('tbody tr').cells].map(cell=>cell.textContent.trim());assert.deepEqual(cells.slice(0,10),['01','Кабель','Материалы','Тест','Завод','Склад','м','0','10','Примечание']);
- assert.equal(d.querySelectorAll('tbody tr')[1].cells[8].textContent,'0');assert.equal(d.querySelectorAll('tbody tr')[2].cells[8].textContent,'Не указано');
+ const cells=[...d.querySelector('tbody tr').cells].map(cell=>cell.textContent.trim());assert.deepEqual(cells.slice(1,11),['01','Кабель','Материалы','Тест','Завод','Склад','м','0','10','Примечание']);
+ assert.equal(d.querySelectorAll('tbody tr')[1].cells[9].textContent,'0');assert.equal(d.querySelectorAll('tbody tr')[2].cells[9].textContent,'Не указано');
+ assert.equal(d.querySelectorAll('tbody tr')[0].cells[8].style.textAlign,'center','Числовой столбец выровнен по центру');
+ assert.equal(d.querySelectorAll('tbody tr')[0].cells[9].style.textAlign,'center','Числовой столбец выровнен по центру');
+ assert.equal(d.querySelectorAll('tbody tr')[0].cells[2].style.textAlign,'start','Текстовый столбец остаётся слева');
  assert.equal(d.querySelectorAll('.astryx-data-footer').length,1);assert.equal(d.querySelector('.astryx-table-totals'),null);
  assert.deepEqual([...d.querySelectorAll('.toolbar button')].map(b=>b.textContent.trim()),['Добавить ресурс']);d.querySelector('[aria-label="Действия с таблицей"]').click();await until(()=>[...d.querySelectorAll('[role=menuitem]')].some(item=>item.textContent.includes('Импорт Excel / CSV')));const menu=[...d.querySelectorAll('[role=menuitem]')];assert.match(menu[0].textContent,/Импорт Excel/);assert.match(menu[1].textContent,/Экспорт CSV/);menu[0].click();button(d,'Добавить ресурс').click();button(d,'Кабель').click();assert.deepEqual(calls,['import','create',1]);dom.window.close();
+});
+
+test('resource tables select rows and delete them in bulk for editors',async()=>{
+ const cases=[
+  ['resources',{inventory:[{id:1,name:'Кабель',unit:'м'}]}],
+  ['incoming',{journals:{incoming:[{id:1,kind:'incoming',entry_date:'2026-11-05',title:'Контроль'}]}}],
+  ['facts',{resources:[{id:1,name:'Кабель'}],workflow:{fact_records:[{id:1,resource_id:1,quantity:1,status:'confirmed'}]}}],
+ ];
+ for(const [kind,project] of cases){
+  const {dom,w,d}=setup('light'),deleted=[];
+  w.ITDDesign.renderProjectRecords(d.querySelector('#records-app'),{kind,projectId:1,role:'editor',api:{json:async()=>project},onDeleteSelected:items=>deleted.push(items.map(item=>item.id))});
+  await until(()=>d.querySelector('tbody input[type=checkbox]'));
+  d.querySelector('tbody input[type=checkbox]').click();
+  await until(()=>button(d,'Удалить выбранные'));
+  button(d,'Удалить выбранные').click();
+  assert.deepEqual(deleted,[[1]],kind+' must offer bulk deletion');
+  dom.window.close();
+ }
+ const {dom,w,d}=setup('light');
+ w.ITDDesign.renderProjectRecords(d.querySelector('#records-app'),{kind:'incoming',projectId:1,role:'viewer',api:{json:async()=>({journals:{incoming:[{id:1,kind:'incoming',entry_date:'2026-11-05',title:'Контроль'}]}})},onDeleteSelected:()=>{}});
+ await until(()=>d.querySelector('tbody input[type=checkbox]'));
+ d.querySelector('tbody input[type=checkbox]').click();await tick();
+ assert.equal(button(d,'Удалить выбранные'),undefined,'viewer has no bulk deletion');
+ dom.window.close();
 });
 
 test('viewer table preferences cannot hide editor actions after reauthentication',async()=>{
@@ -79,7 +108,7 @@ test('installation facts preserve dates, zero/unknown, status, work links and th
  const project={resources:[{id:1,name:'Кабель',spec_num:'01'}],workspace_entries:[{id:10,title:'Работа в ОЖР',kind:'work'}],work_materials:[{fact_id:1,entry_id:10}],workflow:{fact_records:[{id:1,resource_id:1,quantity:0,unit:'м',start_date:'2026-11-17',status:'confirmed'},{id:2,resource_id:1,quantity:null,end_date:'2026-11-18',work_entry_id:10,status:'pending'},{id:3,status:'void'},{id:4,resource_id:1,quantity:5,status:'pending'}]}};
  w.ITDDesign.renderProjectRecords(d.querySelector('#records-app'),{kind:'facts',projectId:1,role:'viewer',api:{json:async()=>project},onOpen:(item,p)=>opened.push([item.id,p===project]),onResource:id=>resources.push(id)});
  await until(()=>d.querySelectorAll('tbody tr').length===3);
- const rows=[...d.querySelectorAll('tbody tr')];assert.match(rows[0].textContent,/18\.11\.2026/);assert.match(rows[0].textContent,/Не указано/);assert.match(rows[0].textContent,/Ожидает проверки/);assert.equal(rows[1].cells[2].textContent,'0');assert.match(rows[1].textContent,/Подтверждён/);assert.equal(rows[2].querySelector('button'),null);
+ const rows=[...d.querySelectorAll('tbody tr')];assert.match(rows[0].textContent,/18\.11\.2026/);assert.match(rows[0].textContent,/Не указано/);assert.match(rows[0].textContent,/Ожидает проверки/);assert.equal(rows[1].cells[3].textContent,'0');assert.match(rows[1].textContent,/Подтверждён/);assert.equal(rows[2].querySelector('button'),null);
  rows[0].querySelector('button').click();rows[1].querySelector('button').click();assert.deepEqual(opened,[[2,true],[1,true]]);
  button(d,'Монтаж по ресурсу').click();await until(()=>button(d,'Открыть монтаж по ресурсу'));button(d,'Открыть монтаж по ресурсу').click();await until(()=>d.body.textContent.includes('Выберите ресурс'));assert.equal(resources.length,0);
  d.querySelector('[role=combobox]').click();await until(()=>[...d.querySelectorAll('[role=option]')].some(option=>option.textContent.includes('Кабель')));[...d.querySelectorAll('[role=option]')].find(option=>option.textContent.includes('Кабель')).click();await tick();button(d,'Открыть монтаж по ресурсу').click();assert.deepEqual(resources,[1]);dom.window.close();
@@ -91,7 +120,7 @@ test('incoming control keeps its six fields, zero before supply fallback, result
   const incoming=[{id:1,kind:'incoming',entry_date:'2026-11-05',title:'Старое имя',resource:{name:'Кабель'},quantity:0,unit:'м',supply:{quantity:99},work_fields:{incoming_result:'accepted'},details:'Примечание'},{id:2,kind:'incoming',entry_date:'2026-11-05',title:'Манометр',quantity:null,supply:{quantity:2,unit:'шт'},work_fields:{}},{id:3,kind:'incoming',entry_date:'2026-11-04',title:'Отклонено',work_fields:{incoming_result:'rejected'}},{id:4,kind:'work',title:'Не входной контроль'}];
   w.ITDDesign.renderProjectRecords(d.querySelector('#records-app'),{kind:'incoming',projectId:1,role,api:{json:async()=>({journals:{incoming}})},onOpen:item=>calls.push(item.id),onCreate:()=>calls.push('create'),onDelete:(entity,id)=>calls.push([entity,id])});
   await until(()=>d.querySelectorAll('tbody tr').length===3);const rows=[...d.querySelectorAll('tbody tr')];
-  assert.deepEqual([...rows[0].cells].slice(0,6).map(cell=>cell.textContent),['05.11.2026','Манометр','2','шт','Проверка не завершена','']);assert.equal(rows[1].cells[2].textContent,'0');assert.match(rows[1].textContent,/Входной контроль пройден/);assert.match(rows[2].textContent,/Не принято/);assert.doesNotMatch(d.body.textContent,/Не входной контроль/);
+  assert.deepEqual([...rows[0].cells].slice(1,7).map(cell=>cell.textContent),['05.11.2026','Манометр','2','шт','Проверка не завершена','']);assert.equal(rows[1].cells[3].textContent,'0');assert.match(rows[1].textContent,/Входной контроль пройден/);assert.match(rows[2].textContent,/Не принято/);assert.doesNotMatch(d.body.textContent,/Не входной контроль/);
   button(d,'Манометр').click();assert.equal(calls[0],2);
   if(role==='editor'){button(d,'Добавить запись').click();assert.equal(calls[1],'create');rows[0].querySelector('[aria-label^="Удалить запись"]').click();assert.deepEqual(calls[2],['workspace_entries',2]);}
   else {assert.equal(button(d,'Добавить запись'),undefined);assert.equal(button(d,'Удалить'),undefined);}

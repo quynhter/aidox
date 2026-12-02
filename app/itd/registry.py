@@ -22,10 +22,12 @@ def _references_number(fields):
     return False
 
 
-def registry_rows(connection, project_id, *, registry_act_id=None, detailed=False):
+def registry_rows(connection, project_id, *, registry_act_id=None, detailed=False, set_id=None):
     project = connection.execute("SELECT object_id, code FROM projects WHERE id=?", (project_id,)).fetchone()
     if project is None:
         raise ValueError("Раздел не найден")
+    set_filter = " AND a.package_set_id=?" if set_id is not None else ""
+    set_args = (set_id,) if set_id is not None else ()
     if registry_act_id is not None:
         selected = connection.execute(
             "SELECT 1 FROM acts a JOIN document_types t ON t.code=a.act_type "
@@ -36,7 +38,9 @@ def registry_rows(connection, project_id, *, registry_act_id=None, detailed=Fals
     rows = []
     for act in connection.execute(
         "SELECT a.*, t.name AS type_name, t.form_group, t.fields AS form_fields, j.entry_kind, j.work_type FROM acts a "
-        "JOIN document_types t ON t.code=a.act_type LEFT JOIN act_journals j ON j.act_id=a.id WHERE a.project_id=? AND a.is_active=1 ORDER BY a.id", (project_id,)
+        "JOIN document_types t ON t.code=a.act_type LEFT JOIN act_journals j ON j.act_id=a.id "
+        "WHERE a.project_id=? AND a.is_active=1" + set_filter + " ORDER BY a.id",
+        (project_id, *set_args)
     ):
         # При формировании конкретного реестра его прежние альтернативные
         # экземпляры не включаются отдельными первыми строками.
@@ -60,14 +64,17 @@ def registry_rows(connection, project_id, *, registry_act_id=None, detailed=Fals
                      "note": note, "group": act["form_group"]})
     attachment_ids = set()
     queries = [
-        ("SELECT attachment_id FROM object_attachments WHERE object_id=?", project["object_id"]),
-        ("SELECT attachment_id FROM project_attachments WHERE project_id=?", project_id),
-        ("SELECT ra.attachment_id FROM resource_attachments ra JOIN resources r ON r.id=ra.resource_id WHERE r.project_id=?", project_id),
-        ("SELECT sa.attachment_id FROM scheme_attachments sa JOIN schemes s ON s.id=sa.scheme_id WHERE s.project_id=?", project_id),
-        ("SELECT aa.attachment_id FROM act_attachments aa JOIN acts a ON a.id=aa.act_id WHERE a.project_id=? AND a.is_active=1", project_id),
+        ("SELECT attachment_id FROM object_attachments WHERE object_id=?", (project["object_id"],)),
+        ("SELECT attachment_id FROM project_attachments WHERE project_id=?", (project_id,)),
+        ("SELECT ra.attachment_id FROM resource_attachments ra JOIN resources r ON r.id=ra.resource_id WHERE r.project_id=?", (project_id,)),
+        ("SELECT sa.attachment_id FROM scheme_attachments sa JOIN schemes s ON s.id=sa.scheme_id "
+         "WHERE s.project_id=?" + (" AND s.package_set_id=?" if set_id is not None else ""),
+         (project_id, *set_args)),
+        ("SELECT aa.attachment_id FROM act_attachments aa JOIN acts a ON a.id=aa.act_id "
+         "WHERE a.project_id=? AND a.is_active=1" + set_filter, (project_id, *set_args)),
     ]
-    for query, value in queries:
-        attachment_ids.update(row[0] for row in connection.execute(query, (value,)))
+    for query, values in queries:
+        attachment_ids.update(row[0] for row in connection.execute(query, values))
     # Приказы действующих назначенных подписантов также входят в комплект.
     from .participants import participants_context
     for signer in participants_context(connection, project_id)["signatories"].values():
@@ -87,7 +94,10 @@ def registry_rows(connection, project_id, *, registry_act_id=None, detailed=Fals
                      "number": doc["doc_num"] or "", "date": doc["doc_date"],
                      "sheets_count": doc["sheets_count"], "note": note, "group": group})
     if detailed:
-        for scheme in connection.execute('SELECT * FROM schemes WHERE project_id=?', (project_id,)):
+        for scheme in connection.execute(
+                'SELECT * FROM schemes WHERE project_id=?' +
+                (' AND package_set_id=?' if set_id is not None else ''),
+                (project_id, *set_args)):
             linked = connection.execute(
                 'SELECT a.id, a.doc_date FROM scheme_attachments s JOIN attachments a ON a.id=s.attachment_id WHERE s.scheme_id=?',
                 (scheme['id'],)).fetchall()

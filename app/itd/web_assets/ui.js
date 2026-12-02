@@ -149,7 +149,7 @@ function decorateDataTables(root=document){
    const cells=[th,...[...table.tBodies].flatMap(body=>[...body.rows].filter(row=>row.cells.length===headers.length&&row.cells[i].colSpan===1).map(row=>row.cells[i]))];
    cells.forEach(cell=>{
     cell.classList.remove('text-left','text-right','text-center','sticky-actions','table-number','table-date','table-text','table-check');
-    cell.classList.add('table-'+type,type==='number'?'text-right':['date','check'].includes(type)?'text-center':'text-left');
+    cell.classList.add('table-'+type,['number','date','check'].includes(type)?'text-center':'text-left');
     cell.classList.toggle('tabular-nums',type==='number'||type==='date');cell.classList.toggle('sticky-name',i===stickyIndex);cell.classList.toggle('name-column',i===nameIndex);
     if(cell.tagName==='TH')return;
     const walker=document.createTreeWalker(cell,NodeFilter.SHOW_TEXT);let node;

@@ -110,7 +110,9 @@ def dispatch(state, route, query, data, token, bearer=False):
             state.accounts.discard_session(token)
             return result
         user = authenticate(state, token, touch=route != '/api/status' and 'poll' not in query, bearer=bearer)
-        actor = Actor(user_id=user['id'], role=user['role'], source='web', name=actor_name(user))
+        actor = Actor(user_id=user['id'], role=user['role'], source='web', name=actor_name(user),
+                      position=user.get('position'), first_name=user.get('first_name'),
+                      last_name=user.get('last_name'))
         ctx = context(state, database)
         if route in ('/api/write-previews', '/api/write-previews/apply'):
             from .services import previews

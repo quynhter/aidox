@@ -513,6 +513,9 @@ body[data-role="viewer"] :is(#content,#editor-content) :is([data-upload-target],
 #prompt-content > p{white-space:pre-line}
 
 #incoming-day-form>.toolbar{margin-block-start:var(--ui-gap)}
+#editor-content [data-incoming-blocks]{display:flex;flex-direction:column;gap:var(--ui-gap);margin:0;padding:0}
+#editor-content [data-incoming-blocks]>.preview-section{padding:0;border:0;background:transparent;margin:0}
+#editor-content [data-incoming-blocks]>.preview-section>legend{padding-inline:0}
 .incoming-resource{min-inline-size:0}
 .incoming-resource legend{padding-inline:6px;font-weight:600}
 .incoming-resource .file-drop{margin-top:12px}
@@ -648,7 +651,7 @@ body[data-role="viewer"] #editor-content .ux-form-intro{display:none}
 .remark-files small{color:var(--muted);font-size:11px;overflow-wrap:anywhere}
 #editor-content .grid{margin-bottom:16px}
 #editor-content form{margin:24px 0 0;border-top:1px solid var(--line);padding-top:20px}
-#editor-content form:first-of-type{border-top:0;padding-top:0}
+#editor-content form:first-of-type{border-top:0;padding-top:0;margin-top:0}
 .notifications-entry{display:inline-flex;align-items:center;gap:8px;font-size:12px;padding:8px 12px}
 .notifications-entry .pill{margin:0}
 .remark-counters{grid-template-columns:repeat(4,minmax(0,1fr))}

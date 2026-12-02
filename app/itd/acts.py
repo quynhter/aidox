@@ -24,13 +24,25 @@ def register_form(connection, *, code, name, fields, form_group="act", filename_
     )
 
 
-def add_act(connection, *, project_id, act_type, date_signed=None, fields=None):
+def add_act(connection, *, project_id, act_type, date_signed=None, fields=None,
+            package_set_id=None):
     fields = [] if fields is None else validate_fields(fields)
     date_signed = calendar_date(date_signed)
     # Проверки до счётчика: неизвестная форма не должна занимать номер.
     project = connection.execute("SELECT section_code FROM projects WHERE id=?", (project_id,)).fetchone()
     if project is None:
         raise ValueError("Раздел РД не найден")
+    has_sets = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='package_sets'").fetchone()
+    if package_set_id is None:
+        if has_sets:
+            row = connection.execute(
+                "SELECT id FROM package_sets WHERE project_id=? ORDER BY is_active DESC, id LIMIT 1",
+                (project_id,)).fetchone()
+            package_set_id = row[0] if row else None
+    elif has_sets and not connection.execute("SELECT 1 FROM package_sets WHERE id=? AND project_id=?",
+                                             (package_set_id, project_id)).fetchone():
+        raise ValueError("Комплект относится к другому разделу")
     form = connection.execute("SELECT fields FROM document_types WHERE code=?", (act_type,)).fetchone()
     if not form:
         raise ValueError("Сначала зарегистрируйте тип документа")
@@ -49,10 +61,16 @@ def add_act(connection, *, project_id, act_type, date_signed=None, fields=None):
         connection.execute("UPDATE document_counters SET last_number=last_number+1 WHERE project_id=?", (project_id,))
         number = connection.execute("SELECT last_number FROM document_counters WHERE project_id=?", (project_id,)).fetchone()[0]
         act_num = f"{number:02}/{project['section_code']}"
-        cursor = connection.execute(
-            "INSERT INTO acts (project_id, act_type, sequence_no, act_num, date_signed, fields) VALUES (?, ?, ?, ?, ?, ?)",
-            (project_id, act_type, number, act_num, date_signed, json.dumps(fields, ensure_ascii=False, allow_nan=False)),
-        )
+        values = (project_id, act_type, number, act_num, date_signed,
+                  json.dumps(fields, ensure_ascii=False, allow_nan=False))
+        if connection.execute("SELECT 1 FROM pragma_table_info('acts') WHERE name='package_set_id'").fetchone():
+            cursor = connection.execute(
+                "INSERT INTO acts (project_id, act_type, sequence_no, act_num, date_signed, fields, package_set_id) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)", (*values, package_set_id))
+        else:
+            cursor = connection.execute(
+                "INSERT INTO acts (project_id, act_type, sequence_no, act_num, date_signed, fields) "
+                "VALUES (?, ?, ?, ?, ?, ?)", values)
         connection.execute("RELEASE create_act")
         return cursor.lastrowid
     except Exception:

@@ -9,13 +9,6 @@ function formatDateTime(value){
  const pad=n=>String(n).padStart(2,'0');
  return `${pad(date.getDate())}.${pad(date.getMonth()+1)}.${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
-// Русское согласование числительного: 1 вопрос, 2 вопроса, 5 вопросов.
-function pluralRu(value, one, few, many){
- const mod10=Math.abs(value)%10, mod100=Math.abs(value)%100;
- if(mod10===1&&mod100!==11)return one;
- if(mod10>=2&&mod10<=4&&(mod100<12||mod100>14))return few;
- return many;
-}
 const iconPaths = {
  plus: '<path d="M12 5v14M5 12h14"/>',
  check: '<path d="m5 12 4 4L19 6"/>',
@@ -59,10 +52,9 @@ let meta, state={object:{},participants:[],projects:[],token:null}, step=0, tab=
 let workspaceView='overview', selectedEntries=new Set();
 let overviewData=null,overviewObject=null,overviewBusy=false;
 const tableFilters=Object.fromEntries(['work','incoming','journal'].map(k=>[k,{search:'',unbound:false,group:false,from:'',to:''}]));
-const idViews=['documents','schemes','templates'];
-let packagePanel='package-sets',resourcePanel='list';
-const tabs=['Комплект ИД','Схемы','Шаблоны документов'];
-const tabViews=['registry','schemes','templates'];
+const idViews=['package-sets','registry','documents','schemes'];
+const docViewLabels={'package-sets':'Комплекты ИТД',registry:'Реестр ИТД',documents:'Основные документы',schemes:'Исполнительные схемы'};
+let resourcePanel='list';
 const resourceViews=['resources','incoming','facts'];
 const journalViews=['ojr','journal','cable','work'];
 function crumbTrail(view){
@@ -81,15 +73,16 @@ function crumbTrail(view){
    if(panel!=='list')trail.push({label:labels[panel]||'Ресурсы',view:panel});
    return trail;
   }
-  const idTab={registry:0,documents:0,delivery:0,'package-sets':0,schemes:1,templates:2}[view];
-  if(idTab===undefined){
-   if(view==='objects')return [{label:'Объекты',view:'objects'}];
-   const labels={object:'Объект',participants:'Участники',rd:'Разделы',permits:'Разрешительная документация',overview:'Обзор',remarks:'Замечания',notifications:'Уведомления',tasks:'Задачи'};
-   return [root,{label:labels[view]||'Обзор',view}];
+  if(idViews.includes(view)){
+   const documentation={label:'Исполнительная документация',view:'package-sets'};
+   const sets={label:'Комплекты ИТД',view:'package-sets'};
+   if(view==='package-sets')return [root,documentation,sets];
+   const setName=pdata?.package_set?.name||'Основной комплект';
+   return [root,documentation,sets,{label:setName,view:'package-sets'},{label:docViewLabels[view]||view,view}];
   }
-  const trail=[root,{label:'Исполнительная документация',view:'registry'},{label:tabs[idTab],view:tabViews[idTab]}];
-  if(idTab===0)trail.push({label:{registry:'Реестр документации',documents:'Основные документы','package-sets':'Комплект раздела',delivery:'Сдача'}[packagePanel],view:packagePanel});
-  return trail;
+  if(view==='objects')return [{label:'Объекты',view:'objects'}];
+  const labels={object:'Объект',participants:'Участники',rd:'Разделы',permits:'Разрешительная документация',overview:'Обзор',remarks:'Замечания',notifications:'Уведомления',tasks:'Задачи'};
+  return [root,{label:labels[view]||'Обзор',view}];
 }
 async function api(path,data){
  if(sessionSuspended&&data&&!['/api/login','/api/logout'].includes(path))throw Error('Сеанс завершён. Войдите снова; введённые данные остаются в открытой форме.');
@@ -157,7 +150,30 @@ function controlChoice(value,label,checked){return `<label class="choice"><input
 function title(name){return `<h1 class="sr">${name}</h1>`;}
 function card(heading,content,iconName='plus'){return `<section class="card"><h2 class="card-title"><span class="icon" aria-hidden="true">${icon(iconName)}</span>${heading}</h2>${content}</section>`;}
 function option(v,t,selected){return `<option value="${esc(v)}" ${v==selected?'selected':''}>${esc(t)}</option>`;}
-function navigate(view){const revealPermits=view==='permits';if(view==='check')view='package-sets';if(revealPermits)view='object';workspaceView=view;if(view==='remarks'&&typeof remarksData!=='undefined')remarksData=null;if(view==='tasks'&&typeof tasksData!=='undefined')tasksData=null;if(view==='package-sets'&&typeof packageSetsData!=='undefined')packageSetsData=null;if(view==='overview'){overviewData=null;overviewObject=null;}if(view!=='remarks'&&typeof remarksFilter!=='undefined')remarksFilter={overdue:false};if(view!=='tasks'&&typeof tasksData!=='undefined'){if(typeof tasksScope!=='undefined')tasksScope='all';if(typeof tasksOverdue!=='undefined')tasksOverdue=false;}if(view==='notifications'&&typeof notificationsData!=='undefined')notificationsData=null;const url=new URL(location.href);url.searchParams.set('view',view);history.replaceState(null,'',url.pathname+url.search);const map={object:0,participants:1,rd:2,documents:3,registry:3,schemes:3,templates:3,work:3,incoming:3,journal:3,cable:3,facts:3,delivery:3,resources:3,ojr:3,remarks:0,notifications:0,tasks:0,'package-sets':3};step=map[view]??0;if(view==='work')journalSection='3';if(view==='incoming')resourcePanel='incoming';else if(view==='facts')resourcePanel='facts';else if(view==='resources')resourcePanel='list';if(view==='delivery')packagePanel='delivery';else if(view==='package-sets')packagePanel='package-sets';else if(['documents','registry'].includes(view))packagePanel=view;const ti=idViews.indexOf(({work:'ojr',journal:'ojr',cable:'ojr',registry:'documents','package-sets':'documents',delivery:'documents'})[view]||view);if(ti>=0)tab=ti;editEntry=null;notice();render();if(revealPermits){const disclosure=document.querySelector('#object-permits');if(disclosure)disclosure.open=true;}window.scrollTo({top:0,behavior:'auto'});window.requestAnimationFrame?.(()=>{const target=document.querySelector(view==='delivery'?'#package-panel-title':'#content h1');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});if(view==='delivery')target.scrollIntoView({block:'start',behavior:'auto'});}});refreshJournals();}
+function navigate(view){
+ const revealPermits=view==='permits';
+ if(view==='check'||view==='delivery')view='package-sets';
+ if(view==='templates'){accountTab='templates';view='account';}
+ if(revealPermits)view='object';
+ workspaceView=view;
+ if(view==='remarks'&&typeof remarksData!=='undefined')remarksData=null;
+ if(view==='tasks'&&typeof tasksData!=='undefined')tasksData=null;
+ if(view==='package-sets'&&typeof packageSetsData!=='undefined')packageSetsData=null;
+ if(view==='overview'){overviewData=null;overviewObject=null;}
+ if(view!=='remarks'&&typeof remarksFilter!=='undefined')remarksFilter={overdue:false};
+ if(view!=='tasks'&&typeof tasksData!=='undefined'){if(typeof tasksScope!=='undefined')tasksScope='all';if(typeof tasksOverdue!=='undefined')tasksOverdue=false;}
+ if(view==='notifications'&&typeof notificationsData!=='undefined')notificationsData=null;
+ const url=new URL(location.href);url.searchParams.set('view',view);history.replaceState(null,'',url.pathname+url.search);
+ const map={object:0,participants:1,rd:2,documents:3,registry:3,schemes:3,templates:0,work:3,incoming:3,journal:3,cable:3,facts:3,resources:3,ojr:3,remarks:0,notifications:0,tasks:0,'package-sets':3,account:0};
+ step=map[view]??0;
+ if(view==='work')journalSection='3';
+ if(view==='incoming')resourcePanel='incoming';else if(view==='facts')resourcePanel='facts';else if(view==='resources')resourcePanel='list';
+ editEntry=null;notice();render();
+ if(revealPermits){const disclosure=document.querySelector('#object-permits');if(disclosure)disclosure.open=true;}
+ window.scrollTo({top:0,behavior:'auto'});
+ window.requestAnimationFrame?.(()=>{const target=document.querySelector('#content h1');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}});
+ refreshJournals();
+}
 let renderedTableContext=null;
 function render(){
  const nav=[['overview','Обзор','home'],['object','Объект','building'],['rd','Разделы','file'],['participants','Участники','user'],['resources','Ресурсы','bricks'],['registry','Исполнительная документация','list'],['ojr','Журналы','journal'],['tasks','Задачи','check'],['remarks','Замечания','alert']];
@@ -165,7 +181,7 @@ function render(){
  $('#sidebar').innerHTML=step===1&&workspaceView==='participants'?orgSidebar():'';
  $('#sidebar').hidden=!(step===1&&workspaceView==='participants');
  $('main').classList.toggle('no-sidebar',$('#sidebar').hidden);
- const tableContext=JSON.stringify([workspaceView,projectId,currentUser?.workspace_id,currentUser?.role,journalSection,packagePanel,resourcePanel]);
+ const tableContext=JSON.stringify([workspaceView,projectId,currentUser?.workspace_id,currentUser?.role,journalSection,resourcePanel]);
  const keepTable=['registry','documents','schemes','templates','resources','incoming','facts','cable','work','journal','ojr','delivery'].includes(workspaceView)&&renderedTableContext===tableContext&&!!$('#content [data-astryx-island]')&&!!$('#content [id$="-app"]');
  if(!keepTable)$('#content').innerHTML=workspaceView==='objects'?objectsPage():workspaceView==='overview'?overviewPage():workspaceView==='account'?accountPage():workspaceView==='remarks'?remarksPage():workspaceView==='notifications'?notificationsPage():workspaceView==='tasks'?tasksPage():resourceViews.includes(workspaceView)?resourcesPage():[objectPage,participantsPage,rdPage,idPage][step]();
  renderedTableContext=tableContext;
@@ -225,6 +241,7 @@ function mountSourceFiles(){
 function createScheme(){openManual('scheme-add');}
 function openScheme(item){openManual('scheme-edit',item.id);}
 function deleteProjectRecord(entity,id){return action(()=>previewRecordDeletion(entity,id));}
+function deleteProjectRecords(entity,items){const ids=(items||[]).map(item=>Number(item?.id)).filter(id=>Number.isInteger(id)&&id>0);if(!ids.length)return;return action(()=>previewRecordDeletionMany(entity,ids));}
 function mountSchemes(){
  const host=$('#schemes-app');if(!host)return;
  const pid=projectId,workspace=currentUser.workspace_id;
@@ -247,7 +264,7 @@ function mountResources(){
  const host=$('#resource-list-app');if(!host)return;
  const pid=projectId,workspace=currentUser.workspace_id;
  window.ITDDesign.renderProjectRecords(host,{kind:'resources',projectId:pid,workspaceId:workspace,role:currentUser.role,
-  initialProject:pdata,getToken:registryToken,onSessionExpired:suspendWorkspace,onCreate:createResource,onImport:importResources,onOpen:openResourceItem,onDelete:deleteProjectRecord,onChanged:value=>registryChanged(host,pid,workspace,value),isDirty:registryDirty});
+  initialProject:pdata,getToken:registryToken,onSessionExpired:suspendWorkspace,onCreate:createResource,onImport:importResources,onOpen:openResourceItem,onDelete:deleteProjectRecord,onDeleteSelected:items=>deleteProjectRecords('resources',items),onChanged:value=>registryChanged(host,pid,workspace,value),isDirty:registryDirty});
 }
 function createFact(){openEditor('fact');}
 function openFactResource(id){openResourceCard(id,'fact');}
@@ -256,7 +273,7 @@ function mountFacts(){
  const host=$('#facts-app');if(!host)return;
  const pid=projectId,workspace=currentUser.workspace_id;
  window.ITDDesign.renderProjectRecords(host,{kind:'facts',projectId:pid,workspaceId:workspace,role:currentUser.role,
-  initialProject:pdata,getToken:registryToken,onSessionExpired:suspendWorkspace,onCreate:createFact,onOpen:openFactWork,onResource:openFactResource,onDelete:deleteProjectRecord,onChanged:value=>registryChanged(host,pid,workspace,value),isDirty:registryDirty});
+  initialProject:pdata,getToken:registryToken,onSessionExpired:suspendWorkspace,onCreate:createFact,onOpen:openFactWork,onResource:openFactResource,onDelete:deleteProjectRecord,onDeleteSelected:items=>deleteProjectRecords('work_facts',items),onChanged:value=>registryChanged(host,pid,workspace,value),isDirty:registryDirty});
 }
 function createIncoming(){openEditor('incoming');}
 function openIncomingItem(item,project){const entry=project.workspace_entries.find(entry=>entry.id===item.id);if(entry)openEditor(entry.kind,{...entry});}
@@ -268,7 +285,7 @@ function mountIncoming(){
  const host=$('#incoming-app');if(!host)return;
  const pid=projectId,workspace=currentUser.workspace_id;
  window.ITDDesign.renderProjectRecords(host,{kind:'incoming',projectId:pid,workspaceId:workspace,role:currentUser.role,
-  initialProject:pdata,getToken:registryToken,onSessionExpired:suspendWorkspace,onCreate:createIncoming,onExport:()=>exportJournal('incoming'),onOpen:openIncomingItem,onDelete:deleteProjectRecord,onChanged:value=>registryChanged(host,pid,workspace,value),isDirty:registryDirty});
+  initialProject:pdata,getToken:registryToken,onSessionExpired:suspendWorkspace,onCreate:createIncoming,onExport:()=>exportJournal('incoming'),onOpen:openIncomingItem,onDelete:deleteProjectRecord,onDeleteSelected:items=>deleteProjectRecords('workspace_entries',items),onChanged:value=>registryChanged(host,pid,workspace,value),isDirty:registryDirty});
 }
 function createCableWork(){openEditor('work',{kind:'work',work_type:'cable'});}
 function mountCable(){
@@ -332,9 +349,6 @@ function overviewPage(){
  html+=overviewSummaryHtml();
  if(!pdata)return `<div class="content-stack">${html}<section data-astryx-section><div class="card-title">${icon('plus')}<h3>${state.projects.some(p=>p.id)?'Продолжите работу с разделом':'Добавьте первый раздел РД'}</h3></div><p>${state.projects.some(p=>p.id)?'Выберите рабочий раздел выше. Здесь появятся действия по выбранному разделу.':'Укажите название и шифр из РД, затем выберите согласованный комплект форм.'}</p><button class="secondary" data-view="rd">Открыть разделы РД</button></section></div>`;
  html+=`<section data-astryx-section><div class="card-title">${icon('plus')}<h3>Ежедневная работа</h3></div><div class="quick-actions"><button data-editor="work">Записать работу в ОЖР</button><button class="secondary" data-view="incoming">Открыть журнал входного контроля</button><button class="secondary" data-view="resources">Открыть спецификацию</button><button class="secondary" data-view="ojr">Открыть общий журнал работ</button></div><p class="hint">Работы и ресурсы относятся к выбранному разделу. ОЖР объединяет разделы объекта.</p></section>`;
- const matrix=pdata.workflow?.matrix||{},packageStats=matrix.stats||{};
- const packageIssues=(pdata.check?.findings||[]).filter(f=>f.code==='requirements_not_configured'||f.code==='set_empty'||String(f.code||'').startsWith('requirement_')).length;
- html+=`<section data-astryx-section><div class="card-title">${icon('list')}<h3>Комплект раздела</h3></div><div class="split"><div><strong>${packageStats.percent??0}%</strong> готовность активного набора${matrix.set?' «'+esc(matrix.set.name)+'»':''}</div><span class="pill ${packageIssues?'remark-status is-open':'remark-status is-closing'}">${packageIssues?packageIssues+' '+pluralRu(packageIssues,'вопрос','вопроса','вопросов'):'Нет вопросов'}</span></div><p class="hint">${matrix.set?'Готово '+Number(packageStats.complete||0)+', в работе '+Number(packageStats.in_work||0)+', отсутствует '+Number(packageStats.missing||0)+'.':'Состав требований к сдаче не настроен.'} Необязательные требования не уменьшают готовность.</p><div class="toolbar"><button type="button" class="secondary" data-view="package-sets">Открыть комплект раздела</button></div></section>`;
  return `<div class="content-stack">${html}</div>`;
 }
 const editorWindow=createWorkspaceDialog('editor-dialog',{
@@ -401,11 +415,10 @@ function resourcesPage(){
 function idPage(){
   if(resourceViews.includes(workspaceView))return resourcesPage();
   if(journalViews.includes(workspaceView))return journalsWorkspace();
-  const descriptions=['Реестр и основные документы.','Исполнительные схемы.','Шаблоны документов.'];
-  const description={delivery:'Передача документов и замечания.', 'package-sets':'Комплект раздела: требования и готовность к сдаче.'}[packagePanel]||descriptions[tab];
+  const description={'package-sets':'Комплекты ИТД: документы, требования и готовность к сдаче.',registry:'Реестр ИТД активного комплекта.',documents:'Основные документы активного комплекта.',schemes:'Исполнительные схемы активного комплекта.'}[workspaceView]||'Исполнительная документация.';
   let html=title('Исполнительная документация',description);
   if(!pdata)html+=projectGuard();
-  else html+=`<div class="content-stack">${[packagePage,()=>'<div id="schemes-app"></div>',()=>'<div id="templates-app"></div>'][tab]()}</div>`;
+  else html+=`<div class="content-stack">${workspaceView==='registry'?'<div id="registry-app"></div>':workspaceView==='documents'?'<div id="documents-app"></div>':workspaceView==='schemes'?'<div id="schemes-app"></div>':packageSetsPanel()}</div>`;
   return `<div class="content-stack id-workspace">${html}</div>`;
 }
 function journalsWorkspace(){
@@ -462,12 +475,6 @@ async function journalTabChange(value){
 }
 function actName(act){return pdata.forms.find(f=>f.code===act.act_type)?.name||act.act_type;}
 function helpTip(label,text){return `<details class="help-tip"><summary aria-label="${esc(label)}" title="${esc(label)}"><span aria-hidden="true">?</span></summary><p>${esc(text)}</p></details>`;}
-function packagePage(){
-  if(packagePanel==='registry')return '<div id="registry-app"></div>';
-  if(packagePanel==='package-sets')return packageSetsPanel();
-  if(packagePanel==='delivery')return `<div class="content-stack">${deliveryPage()}</div>`;
-  return '<div id="documents-app"></div>';
-}
 const sourceTypeNames={contract:'Договор',order:'Распорядительный документ',quality:'Документ, подтверждающий качество',scheme:'Схема',rd:'Рабочая документация',other:'Другой файл'};
 function sourceType(a){return a.file_kind||(['certificate','passport'].includes(a.doc_type)?'quality':a.doc_type);}
 function sourceTypeOptions(value='contract'){return Object.entries(sourceTypeNames).map(([k,v])=>option(k,v,value)).join('');}
@@ -505,7 +512,7 @@ function journalsPage(){
 }
 const statusNames={'Новое':'Новое','В работе':'В работе','Устранено':'Устранено','Закрыто':'Закрыто','Отклонено':'Отклонено',pending:'Ожидает подтверждения',confirmed:'Подтверждено',void:'Отозвано',matches:'Соответствует',mismatch:'Несоответствие',uncertain:'Не удалось подтвердить',sent:'Передано',remarks:'Получены замечания',corrected:'Исправлено',accepted:'Принято',open:'Открыто',resolved:'Устранено',required:'Требуется',not_applicable:'Не применяется',prepared:'Файл ещё не создан',draft:'Черновик',final:'Окончательная версия',file_present:'Оригинал в архиве',registered:'Зарегистрировано',available:'Есть документ',missing:'Документ отсутствует',inactive:'Документ неактивен',unselected:'Версия не выбрана',binding_mismatch:'Связь не соответствует требованию'};
 const findingNames={set_empty:'В комплекте нет требований',work_supply_invalid:'Поставка использованного ресурса отклонена, изменилась или не покрывает расход',entry_source_changed:'Рабочая запись изменилась после включения в акт',entry_resource_missing:'Ресурс связанной работы исключён из акта',act_material_invalid:'Поставка акта не принята или её ресурс исключён',supply_overallocated:'Превышено количество поставки',participant_outside_period:'Дата акта вне периода участия организации',facts_pending:'Есть неподтверждённый факт',fact_quantity_unknown:'Количество факта неизвестно',fact_total_differs:'Сумма приростов отличается от итогового факта',fact_dates_incomplete:'Не все даты факта известны',fact_unit_changed:'Изменилась единица ресурса',qty_fact_unknown:'Итоговый факт неизвестен',fact_exceeds_project:'Факт превышает проект',quality_document_missing:'Нет связанного документа качества',quality_unreviewed:'Документ качества не проверен',quality_stale:'Проверка качества устарела',quality_mismatch:'Несоответствие документа качества',quality_uncertain:'Применимость документа качества не подтверждена',act_fact_not_confirmed:'Факт акта не подтверждён',act_fact_resource_missing:'Ресурс факта отсутствует в акте',act_signed_before_work_end:'Акт подписан раньше окончания работ',act_facts_missing:'Не все ресурсы акта связаны с фактом',act_required_fields_missing:'Не заполнены обязательные поля акта',release_context_changed:'Сведения изменились после создания файла',act_context_error:'Ошибка контекста акта',requirements_not_configured:'Не указан перечень документов к сдаче',requirement_missing:'Не подготовлен документ из перечня',requirement_inactive:'Связанный документ неактивен',requirement_unselected:'Выпуск документа из перечня не выбран',requirement_binding_mismatch:'Связь документа из перечня не соответствует требованию',specification_pending:'Есть вопросы по спецификации',open_remark:'Открыто замечание при сдаче'};
-function resourceSelect(){return `<label class="field wide"><span>Ресурс *</span><select name="resource_id" required><option value="">Выберите…</option>${pdata.resources.map(r=>option(r.id,'№ '+r.id+'. '+r.name+'. '+r.unit,'')).join('')}</select></label>`;}
+function resourceSelect(){return `<label class="field wide"><span>Ресурс *</span><select name="resource_id" required><option value="">Выберите…</option>${pdata.resources.map(r=>option(r.id,[r.name,r.unit].filter(Boolean).join('. '),'')).join('')}</select></label>`;}
 function factEditor(){
  const work=`<label class="field wide"><span>Запись в ОЖР *</span><select name="work_entry_id" required><option value="">Выберите запись…</option>${pdata.workspace_entries.filter(e=>e.kind==='work').map(e=>option(e.id,[displayTableDate(e.entry_date),e.title].filter(Boolean).join('. '))).join('')}</select></label>`;
  return card('Добавить факт',`<form id="fact-form" data-source-key="web:${crypto.randomUUID()}"><div class="grid">${work}${resourceSelect()}${input('quantity','Количество монтажа','','number')}<label class="field"><span>Подтверждение</span><select name="status"><option value="pending">Ожидает подтверждения</option><option value="confirmed">Подтверждено</option></select></label></div><div class="ux-form-actions"><button type="submit">Сохранить факт</button><button type="button" class="secondary" data-action="cancel-entry">Отменить</button></div></form>`,'plus');
@@ -516,7 +523,6 @@ function resourceLabel(id){
  const parts=[r.spec_num?'Поз. '+r.spec_num:null,r.name,r.type_mark].filter(Boolean);
  return parts.map((part,index)=>index===parts.length-1?part:String(part).trimEnd().replace(/\.+$/,'')).join('. ');
 }
-function deliveryPage(){return '<div id="workflow-app" data-kind="delivery"></div>';}
 function filteredEntries(kind){const f=tableFilters[kind];const entries=kind==='incoming'?pdata.journals.incoming.map(e=>({...e,entry_date:e.entry_date||'',search_fields:[JSON.stringify(e.work_fields),e.resource?.name,e.supply?.supplier,e.supply?.batch_num,e.quality_review?.note].join(' ')})):pdata.workspace_entries;return entries.filter(e=>e.kind===kind&&(!f.unbound||!e.act_id)&&(!f.from||(e.entry_date&&e.entry_date>=f.from))&&(!f.to||(e.entry_date&&e.entry_date<=f.to))&&[e.title,e.details,e.responsible,e.conditions,e.unit,e.quantity,e.search_fields].join(' ').toLowerCase().includes(f.search.toLowerCase())).sort((a,b)=>(b.entry_date||'').localeCompare(a.entry_date||'')||b.id-a.id);}
 function input(name,label,value='',type='text',wide=false){return `<label class="field ${wide?'wide':''}"><span>${label}</span><input name="${esc(name)}" value="${esc(value)}" type="${type}" ${type==='number'?'step="any" min="0"':''} ${name==='title'||label.includes('*')?'required':''}></label>`;}
 function entryEditor(kind){const e=editEntry?.kind===kind?editEntry:{};return kind==='work'?workEntryEditor(e):specializedEntryEditor(kind,e);}
@@ -619,7 +625,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  if(a==='cancel-entry')closeEditor();
 });
 
-document.addEventListener('submit',e=>{e.preventDefault();const form=e.target;const formId=String(form.getAttribute('id')||'');if(formId.startsWith('remark-')&&typeof submitRemarkForm==='function'){submitRemarkForm(form);return;}if(formId.startsWith('task-')&&typeof submitTaskForm==='function'){submitTaskForm(form);return;}if((formId.startsWith('package-')||formId.startsWith('requirement-'))&&typeof submitPackageSetForm==='function'){submitPackageSetForm(form);return;}if(form.closest('#account-page,#prompt-dialog,#login-dialog')||currentUser?.role==='viewer'||!validateInputs(form))return;action(async()=>{if(form.getAttribute('id')==='incoming-day-form'){await submitIncomingDay(form);return;}const fd=new FormData(form);if(form.id==='uploaded-act-form'){await saveUploadedAct(form);return;}if(form.id==='document-version-form'){await saveDocumentVersion();return;}if(form.getAttribute('id')==='resource-card-form'){await submitResourceCard(form);return;}if(form.getAttribute('id')==='resource-import-form'){await submitResourceImport(form);return;}if(['special-journal-form','ojr-title-form','act-status-form'].includes(form.getAttribute('id'))){await submitArchitectureForm(form);return;}if(form.getAttribute('id')==='manual-form'){await submitManual(form);return;}if(form.getAttribute('id')==='review-form'){await api('/api/review',{project_id:projectId,act_id:Number(form.dataset.act),note:fd.get('note'),confirmed:fd.has('confirmed')});formDirty=false;await previewAct(Number(form.dataset.act));toast('Подтверждение проверки сохранено');return;}if(form.getAttribute('id')==='entry-form'){const entry={...editEntry,...Object.fromEntries(fd),kind:form.dataset.kind};entry.work_fields={...(typeof editEntry?.work_fields==='string'?JSON.parse(editEntry.work_fields):editEntry?.work_fields||{}),...Object.fromEntries(Object.entries(entry).filter(([k])=>k.startsWith('work_')&&k!=='work_type'&&k!=='work_fields').map(([k,v])=>[k.slice(5),v||null]))};for(const k of Object.keys(entry))if(k.startsWith('work_')&&!['work_type','work_fields'].includes(k))delete entry[k];for(const k of ['supply_id','quality_review_id','org_id','person_id','entry_id'])if(k in entry.work_fields)entry.work_fields[k]=entry.work_fields[k]?Number(entry.work_fields[k]):null;entry.quantity=entry.quantity==null||entry.quantity===''?null:Number(entry.quantity);if(entry.kind==='work'){entry.materials=workMaterialsDraft;entry.responsible_id=Number(entry.responsible_id)||null;}for(const k of ['resource_id','attachment_id'])entry[k]=entry[k]?Number(entry[k]):null;if(!await saveDatedJournal('/api/entry',{project_id:projectId,entry},'entry'))return;toast('Запись сохранена');editEntry=null;}else if(form.getAttribute('id')==='act-form'){const fields=collectActFields(form,actForms().find(f=>f.code===fd.get('act_type')));const r=await api('/api/act',{project_id:projectId,act_type:fd.get('act_type'),date_signed:fd.get('date_signed')||null,signatories:selectedActPeople(form),organizations:selectedActOrganizations(form),fields,entry_ids:fd.getAll('entry_ids').map(Number),resource_ids:actLinkIds(form,fd,'act-resources','resource_ids'),scheme_ids:actLinkIds(form,fd,'act-schemes','scheme_ids'),fact_ids:actLinkIds(form,fd,'act-resources','fact_ids'),resource_removals:actResourceRemovals(form,fd),work_only:form.querySelector('#act-resources')?.hidden===true});toast('Документ создан');}else if(form.getAttribute('id')==='fact-form'){const fact=Object.fromEntries(fd);fact.resource_id=Number(fact.resource_id);fact.work_entry_id=Number(fact.work_entry_id)||null;fact.quantity=fact.quantity===''?null:Number(fact.quantity);fact.source_key=form.dataset.sourceKey;await api('/api/work-fact',{project_id:projectId,fact});toast('Факт сохранён без изменения итогового количества');}closeEditor(true);if(form.dataset.kind||form.getAttribute('id')==='act-form')await reloadJournalWorkspace();await loadProject(projectId);render();});});
+document.addEventListener('submit',e=>{e.preventDefault();const form=e.target;const formId=String(form.getAttribute('id')||'');if(formId.startsWith('remark-')&&typeof submitRemarkForm==='function'){submitRemarkForm(form);return;}if(formId.startsWith('task-')&&typeof submitTaskForm==='function'){submitTaskForm(form);return;}if((formId.startsWith('package-')||formId.startsWith('requirement-'))&&typeof submitPackageSetForm==='function'){if(currentUser?.role==='viewer'||!validateInputs(form))return;action(()=>submitPackageSetForm(form));return;}if(form.closest('#account-page,#prompt-dialog,#login-dialog')||currentUser?.role==='viewer'||!validateInputs(form))return;action(async()=>{if(form.getAttribute('id')==='incoming-day-form'){await submitIncomingDay(form);return;}const fd=new FormData(form);if(form.id==='uploaded-act-form'){await saveUploadedAct(form);return;}if(form.id==='document-version-form'){await saveDocumentVersion();return;}if(form.getAttribute('id')==='resource-card-form'){await submitResourceCard(form);return;}if(form.getAttribute('id')==='resource-import-form'){await submitResourceImport(form);return;}if(['special-journal-form','ojr-title-form','act-status-form'].includes(form.getAttribute('id'))){await submitArchitectureForm(form);return;}if(form.getAttribute('id')==='manual-form'){await submitManual(form);return;}if(form.getAttribute('id')==='review-form'){await api('/api/review',{project_id:projectId,act_id:Number(form.dataset.act),note:fd.get('note'),confirmed:fd.has('confirmed')});formDirty=false;await previewAct(Number(form.dataset.act));toast('Подтверждение проверки сохранено');return;}if(form.getAttribute('id')==='entry-form'){const entry={...editEntry,...Object.fromEntries(fd),kind:form.dataset.kind};entry.work_fields={...(typeof editEntry?.work_fields==='string'?JSON.parse(editEntry.work_fields):editEntry?.work_fields||{}),...Object.fromEntries(Object.entries(entry).filter(([k])=>k.startsWith('work_')&&k!=='work_type'&&k!=='work_fields').map(([k,v])=>[k.slice(5),v||null]))};for(const k of Object.keys(entry))if(k.startsWith('work_')&&!['work_type','work_fields'].includes(k))delete entry[k];for(const k of ['supply_id','quality_review_id','org_id','person_id','entry_id'])if(k in entry.work_fields)entry.work_fields[k]=entry.work_fields[k]?Number(entry.work_fields[k]):null;entry.quantity=entry.quantity==null||entry.quantity===''?null:Number(entry.quantity);if(entry.kind==='work'){entry.materials=workMaterialsDraft;entry.responsible_id=Number(entry.responsible_id)||null;}for(const k of ['resource_id','attachment_id'])entry[k]=entry[k]?Number(entry[k]):null;if(!await saveDatedJournal('/api/entry',{project_id:projectId,entry},'entry'))return;toast('Запись сохранена');editEntry=null;}else if(form.getAttribute('id')==='act-form'){const fields=collectActFields(form,actForms().find(f=>f.code===fd.get('act_type')));const r=await api('/api/act',{project_id:projectId,act_type:fd.get('act_type'),date_signed:fd.get('date_signed')||null,signatories:selectedActPeople(form),organizations:selectedActOrganizations(form),fields,entry_ids:fd.getAll('entry_ids').map(Number),resource_ids:actLinkIds(form,fd,'act-resources','resource_ids'),scheme_ids:actLinkIds(form,fd,'act-schemes','scheme_ids'),fact_ids:actLinkIds(form,fd,'act-resources','fact_ids'),resource_removals:actResourceRemovals(form,fd),work_only:form.querySelector('#act-resources')?.hidden===true});toast('Документ создан');}else if(form.getAttribute('id')==='fact-form'){const fact=Object.fromEntries(fd);fact.resource_id=Number(fact.resource_id);fact.work_entry_id=Number(fact.work_entry_id)||null;fact.quantity=fact.quantity===''?null:Number(fact.quantity);fact.source_key=form.dataset.sourceKey;await api('/api/work-fact',{project_id:projectId,fact});toast('Факт сохранён без изменения итогового количества');}closeEditor(true);if(form.dataset.kind||form.getAttribute('id')==='act-form')await reloadJournalWorkspace();await loadProject(projectId);render();});});
 
 window.addEventListener('beforeunload',e=>{if(dirty||formDirty){e.preventDefault();e.returnValue='';}});
 async function startWorkspace(){window.ITDDesign?.setLoading(true);checkDatabaseStatus();setInterval(checkDatabaseStatus,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDatabaseStatus();});

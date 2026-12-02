@@ -94,11 +94,15 @@ def dispatch(connection, args, ctx, actor):
     elif args.command == "object-add":
         result = {"id": add_object(connection, args.name)}
     elif args.command == "project-add":
-        result = {"id": add_project(
+        project_id = add_project(
             connection, object_id=args.object_id, section_code=args.section,
             code=args.code, name=args.name, city=args.city,
             **{field: getattr(args, field) for field in DATE_FIELDS},
-        )}
+        )
+        from ..package_sets import ensure_default_set
+        from .context import actor_responsible
+        ensure_default_set(connection, project_id, actor_responsible(actor))
+        result = {"id": project_id}
     elif args.command in ("resource-add", "scheme-add"):
         values = {key: value for key, value in vars(args).items()
                   if key not in ("db", "command")}

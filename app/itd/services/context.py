@@ -19,8 +19,11 @@ class Actor(BaseModel):
     role: Literal['viewer', 'editor', 'admin']
     source: Literal['web', 'cli', 'cli-agent', 'mcp', 'assistant', 'background']
     on_behalf_of: int | str | None = None
-    # Снимок имени для карточек замечаний; в журналы и аудит не попадает.
+    # Снимок имени для карточек замечаний и подписей комплекта; в журналы и аудит не попадает.
     name: str | None = None
+    position: str | None = None
+    first_name: str | None = None
+    last_name: str | None = None
 
     @model_validator(mode='after')
     def delegation(self):
@@ -42,6 +45,15 @@ class ServiceContext(BaseModel):
 def actor_name(user):
     parts = (user.get('first_name'), user.get('last_name'))
     return ' '.join(part for part in parts if part).strip() or None
+
+
+def actor_responsible(actor):
+    """Ответственный комплекта: должность, фамилия, имя через пробел."""
+    if actor is None:
+        return None
+    parts = (actor.position, actor.last_name, actor.first_name)
+    value = ' '.join(part.strip() for part in parts if part and part.strip())
+    return value or actor.name or None
 
 
 def accounts_namespace(path):

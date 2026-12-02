@@ -18,7 +18,7 @@ function setup({role='editor'}={}){
  w.icon=()=>'';
  w.title=(name,sub)=>`<div class="title-row"><h1>${escape(name)}</h1><p>${escape(sub)}</p></div>`;
  w.card=(title,content)=>`<section class="card"><h2>${escape(title)}</h2>${content}</section>`;
- w.currentUser={role,workspace_id:'ws-1'};w.projectId=2;w.packagePanel='package-sets';
+ w.currentUser={role,workspace_id:'ws-1'};w.projectId=2;w.workspaceView='package-sets';
  w.formDirty=false;w.dirty=false;
  w.pdata={forms:[{code:'АОСР',name:'Акт освидетельствования'}],project_attachment_ids:[9]};
  w.state={object:{id:1,name:'Объект'},projects:[{id:2,code:'РД-01',name:'Электроснабжение'}]};
@@ -45,7 +45,7 @@ const stats={total:4,complete:2,in_work:1,missing:1,not_applicable:0,optional_to
 const set={id:3,project_id:2,name:'Комплект ИД',responsible:'Иванов',note:'Для сдачи',is_active:1,requirements_count:2,stats};
 const second={...set,id:4,name:'Дополнительный',responsible:null,note:null,is_active:0,requirements_count:4,stats:{...stats,total:4,complete:0,in_work:0,missing:4,not_applicable:0,optional_total:0,optional_missing:0,percent:0}};
 const requirement={id:7,set_id:3,title:'Акт АОСР',work_scope:'Монтаж щита',basis:'Согласованный перечень',kind:'act',act_type:'АОСР',state:'required',reason:null,is_required:1,sort_order:10,state_value:'complete',availability:'final',state_reason:null,links:[{id:4,kind:'act',target_id:5,label:'Документ 01/ЭОМ · АОСР',state:'complete',availability:'final',reason:null}]};
-const detail={set,requirements:[requirement],stats};
+const detail={set,requirements:[requirement],stats,deliveries:[{id:8,set_id:3,transfer_date:'2026-12-01',recipient:'Заказчик',basis:'Письмо'}]};
 
 test('model normalizes progress and counters and keeps role actions explicit',()=>{
  const card=packageSetCard(set);
@@ -55,7 +55,7 @@ test('model normalizes progress and counters and keeps role actions explicit',()
  assert.equal(card.requirementsCount,2);
  assert.equal(card.stats.percent,63);
  assert.deepEqual(card.counters.map(counter=>[counter.key,counter.label,counter.value]),[
-  ['complete','Готово',2],['in_work','В работе',1],['missing','Нет',1],['not_applicable','Не применяется',0]]);
+  ['complete','Готово',2],['in_work','В работе',1],['missing','Не закрыто',1],['not_applicable','Не применяется',0]]);
  assert.deepEqual(packageSetCounters(null).map(counter=>counter.value),[0,0,0,0]);
  assert.deepEqual(packageSetStats({stats:{percent:140,complete:-2,missing:'3'}}),{
   total:0,complete:0,in_work:0,missing:3,not_applicable:0,optional_total:0,optional_missing:0,percent:100});
@@ -71,7 +71,7 @@ test('model normalizes progress and counters and keeps role actions explicit',()
 test('page shell defers the list to the island and keeps the native loading placeholder',()=>{
  const loading=setup({role:'editor'});
  const placeholder=loading.w.packageSetsPage();
- assert.match(placeholder,/Комплект раздела/);
+ assert.match(placeholder,/Комплекты ИТД/);
  assert.match(placeholder,/Загрузка комплектов/);
  assert.doesNotMatch(placeholder,/package-sets-app/);
  assert.doesNotMatch(placeholder,/data-package-set-open|<table|data-package-set-new|data-package-csv/);
@@ -79,7 +79,7 @@ test('page shell defers the list to the island and keeps the native loading plac
  const loaded=setup({role:'editor'});
  loaded.w.__setPackageSetsData({sets:[set]});
  const page=loaded.w.packageSetsPage();
- assert.match(page,/Комплект раздела/);
+ assert.match(page,/Комплекты ИТД/);
  assert.match(page,/<div id="package-sets-app"><\/div>/);
  assert.doesNotMatch(page,/data-package-set-open|<table|data-package-set-new|data-package-csv/);
  loaded.dom.window.close();
@@ -118,10 +118,10 @@ test('native bridge loads the sets once and passes data, rights and callbacks to
  await props.onExportMissing();
  assert.deepEqual(downloads,[['/api/v1/package-set/csv?project_id=2','Недостающие документы.csv']]);
  await props.onOpen(3);
- assert.deepEqual(requests.slice(-2),['/api/package-set?id=3','/api/package-set-targets?project_id=2'],'opening a card uses the native API');
+ assert.deepEqual(requests.slice(-2),['/api/package-set?id=3','/api/package-set-targets?project_id=2&set_id=3'],'opening a card uses the native API');
  assert.equal(renders,1,'opening a card must not redraw the island before the server replies');
  await props.onNew();
- assert.deepEqual(titles,['Комплект ИД','Новый комплект']);
+ assert.deepEqual(titles,['Комплект ИТД','Новый комплект']);
  assert.equal(renders,1);
  dom.window.close();
 });
@@ -133,17 +133,23 @@ test('detail lists requirements, links and management forms for editors',()=>{
  const html=w.packageSetDetailHtml(detail);
  assert.match(html,/Акт АОСР/);
  assert.match(html,/Готово/);
- assert.equal((html.match(/<section data-astryx-section/g)||[]).length,4,'head plus Реквизиты, Требования and Связи');
- for(const title of ['Реквизиты','Требования (1)','Связи'])assert.match(html,new RegExp('<h3>'+title.replace(/[()]/g,char=>'\\'+char)+'<\\/h3>'));
+ assert.equal((html.match(/<section data-astryx-section/g)||[]).length,5,'head, requisites form, requirements, links and delivery');
+ for(const title of ['Требования (1)','Связи','Сдача комплекта'])assert.match(html,new RegExp('<h3>'+title.replace(/[()]/g,char=>'\\'+char)+'<\\/h3>'));
  assert.match(html,/data-astryx-toolbar data-label="Действия комплекта"/);
  assert.match(html,/data-astryx-toolbar data-label="Действия требования"/);
  assert.match(html,/<span class="status-text">Готово<\/span>/);
- assert.equal((html.match(/class="pill/g)||[]).length,1,'Badge marks only the active set exception');
+ assert.equal((html.match(/class="pill/g)||[]).length,0,'Active status is not repeated in the card');
  assert.match(html,/data-requirement-unlink="7:4"/);
  assert.match(html,/data-requirement-edit="7"/);
  assert.match(html,/data-requirement-delete="7"/);
  assert.match(html,/data-requirement-link="7"/);
  assert.match(html,/id="package-set-form"/);
+ assert.match(html,/id="package-delivery-form"/);
+ assert.match(html,/01\.12\.2026/);
+ assert.match(html,/Заказчик/);
+ assert.match(html,/data-package-delivery-edit="8"/);
+ assert.doesNotMatch(html,/data-package-set-back/);
+ assert.doesNotMatch(html,/name="is_active"/);
  assert.match(html,/data-package-csv="3"/);
  assert.match(html,/Документ 01\/ЭОМ · АОСР/);
  dom.window.close();
@@ -193,9 +199,9 @@ test('island renders progress, counters, role actions and escapes text',async()=
   assert.deepEqual(progress.map(node=>node.getAttribute('aria-valuemax')),['100','100','100']);
   assert.match(d.querySelector('.astryx-progress-bar').textContent,/Готовность комплекта/);
   assert.match(cards[0].textContent,/63%/);
-  assert.match(cards[0].textContent,/Готово/);assert.match(cards[0].textContent,/В работе/);assert.match(cards[0].textContent,/Нет/);assert.match(cards[0].textContent,/Не применяется/);
+  assert.match(cards[0].textContent,/Готово/);assert.match(cards[0].textContent,/В работе/);assert.match(cards[0].textContent,/Не закрыто/);assert.match(cards[0].textContent,/Не применяется/);
   assert.deepEqual([...cards[0].querySelectorAll('[data-package-counter]')].map(node=>[node.dataset.packageCounter,node.querySelector('strong').textContent,node.querySelector('span').textContent]),[
-   ['complete','2','Готово'],['in_work','1','В работе'],['missing','1','Нет'],['not_applicable','0','Не применяется']]);
+   ['complete','2','Готово'],['in_work','1','В работе'],['missing','1','Не закрыто'],['not_applicable','0','Не применяется']]);
   assert.match(cards[0].textContent,/Необязательных требований: 1 · отсутствует: 1/);
   assert.match(cards[1].textContent,/0%/);
   assert.doesNotMatch(cards[1].textContent,/Необязательных требований/);

@@ -1,7 +1,7 @@
 'use strict';
 // Комплект раздела: наборы требований, связи с документами и недостающие позиции.
 let packageSetsData=null,packageSetsBusy=false,packageSetDetail=null;
-let packageSetTargets=null,packageSetTargetsProject=null;
+let packageSetTargets=null,packageSetTargetsKey=null;
 
 const packageKindLabels={act:'Акт',attachment:'Документ из архива',scheme:'Схема',xlsx:'Ведомость XLSX'};
 const packageStateLabels={complete:'Готово',in_work:'В работе',missing:'Нет документа',inactive:'Документ неактивен',binding_mismatch:'Связь не соответствует',not_applicable:'Не применяется'};
@@ -11,7 +11,7 @@ function packageSetsPanel(){
  if(!packageSetsData)return '<section data-astryx-section><div data-astryx-loading role="status"><span class="sr">Загрузка комплектов…</span></div></section>';
  return '<div id="package-sets-app"></div>';
 }
-function packageSetsPage(){return title('Комплект раздела','Наборы требований раздела, связи с документами и готовность к сдаче.')+packageSetsPanel();}
+function packageSetsPage(){return title('Комплекты ИТД','Наборы требований раздела, связи с документами и готовность к сдаче.')+packageSetsPanel();}
 async function loadPackageSets(){
  packageSetsData=await api('/api/package-sets?project_id='+projectId);
 }
@@ -36,18 +36,19 @@ function mountPackageSetsIsland(){
  return true;
 }
 function mountPackageSets(){
- if(packagePanel!=='package-sets')return;
+ if(workspaceView!=='package-sets')return;
  if(packageSetsData){mountPackageSetsIsland();return;}
  if(packageSetsBusy)return;
  packageSetsBusy=true;
  const selected=projectId;
  loadPackageSets().catch(error=>{notice(error.message);packageSetsData={sets:[]};})
-  .finally(()=>{packageSetsBusy=false;if(projectId===selected&&packagePanel==='package-sets')render();});
+  .finally(()=>{packageSetsBusy=false;if(projectId===selected&&workspaceView==='package-sets')render();});
 }
-async function packageTargets(pid){
- if(packageSetTargets&&packageSetTargetsProject===pid)return packageSetTargets;
- packageSetTargets=await api('/api/package-set-targets?project_id='+pid);
- packageSetTargetsProject=pid;
+async function packageTargets(pid,setId){
+ const key=pid+':'+(setId||'');
+ if(packageSetTargets&&packageSetTargetsKey===key)return packageSetTargets;
+ packageSetTargets=await api('/api/package-set-targets?project_id='+pid+(setId?'&set_id='+setId:''));
+ packageSetTargetsKey=key;
  return packageSetTargets;
 }
 function packageTargetOptions(kind,selected=''){
@@ -97,43 +98,45 @@ function packageRequirementItem(item,canWrite){
 }
 function packageSetDetailHtml(data){
  const set=data.set||{},stats=data.stats||{},canWrite=currentUser&&currentUser.role!=='viewer';
- const requirements=data.requirements||[];
- const active=set.is_active?'<span class="pill package-active">Активный</span>':'';
- const actions='<button type="button" class="secondary" data-package-csv="'+set.id+'">Недостающие в CSV</button>'
-  +(canWrite&&!set.is_active?`<button type="button" class="secondary" data-package-set-activate="${set.id}">Сделать активным</button>`:'')
-  +(canWrite?`<button type="button" data-requirement-new="${set.id}">${icon('plus')}Добавить требование</button>`:'')
-  +'<button type="button" class="secondary" data-package-set-back>К списку комплектов</button>';
- const head=packageSection('',`<header class="remark-card-head"><h3>${esc(set.name)}</h3>${active}</header>`
+ const requirements=data.requirements||[],deliveries=data.deliveries||[];
+ const dateText=value=>/^\d{4}-\d{2}-\d{2}$/.test(value||'')?value.split('-').reverse().join('.'):(value||'—');
+ const actions=(canWrite?`<button type="button" data-requirement-new="${set.id}">${icon('plus')}Добавить требование</button>`:'')
+  +'<button type="button" class="secondary" data-package-csv="'+set.id+'">Недостающие в CSV</button>';
+ const head=packageSection('',`<header class="remark-card-head"><h3>${esc(set.name)}</h3></header>`
+  +packageToolbar('Действия комплекта',actions)
   +`<progress class="package-progress" max="100" value="${Number(stats.percent)||0}" aria-label="Готовность комплекта">${Number(stats.percent)||0}%</progress>`
-  +`<p class="small">Готово ${stats.complete||0} · в работе ${stats.in_work||0} · нет ${stats.missing||0} · не применяется ${stats.not_applicable||0}</p>`
-  +packageToolbar('Действия комплекта',actions),'Комплект');
- const attributes=packageSection('Реквизиты',`<div class="grid">`
-  +packageField('Ответственный',esc(set.responsible||'—'))
-  +packageField('Примечание',esc(set.note||'—'),true)
-  +packageField('Активность',set.is_active?'Активен':'Не активен')
-  +packageField('Требований',String(requirements.length))+'</div>'
-  +(canWrite?`<details class="ux-disclosure"><summary>Изменить реквизиты</summary><form id="package-set-form" data-id="${set.id}"><div class="grid">`
-   +`<label class="field"><span>Название *</span><input name="name" maxlength="200" value="${esc(set.name)}" required></label>`
-   +`<label class="field"><span>Ответственный</span><input name="responsible" maxlength="150" value="${esc(set.responsible||'')}"></label>`
-   +`<label class="field wide"><span>Примечание</span><textarea name="note" maxlength="2000">${esc(set.note||'')}</textarea></label></div>`
-   +`<label class="choice"><input type="checkbox" name="is_active" ${set.is_active?'checked':''}>Использовать в «Проверке»</label>`
-   +packageToolbar('Действия формы реквизитов','<button type="submit">Сохранить реквизиты</button>')+'</form></details>':''));
+  +`<p class="small">Готово ${stats.complete||0} В работе ${stats.in_work||0} Не закрыто ${stats.missing||0} Не применяется ${stats.not_applicable||0}</p>`,'Комплект');
+ const attributes=canWrite?packageSection('',`<form id="package-set-form" data-id="${set.id}"><div class="grid">`
+  +`<label class="field"><span>Название *</span><input name="name" maxlength="200" value="${esc(set.name)}" required></label>`
+  +`<label class="field"><span>Ответственный</span><input name="responsible" maxlength="150" value="${esc(set.responsible||'')}"></label>`
+  +`<label class="field wide"><span>Примечание</span><textarea name="note" maxlength="2000">${esc(set.note||'')}</textarea></label></div>`
+  +packageToolbar('Действия формы реквизитов','<button type="submit">Сохранить</button>')+'</form>')
+  :packageSection('',`<div class="grid">${packageField('Название',esc(set.name))}${packageField('Ответственный',esc(set.responsible||'—'))}${packageField('Примечание',esc(set.note||'—'),true)}</div>`);
  const requirementsSection=packageSection(`Требования (${requirements.length})`,
   (requirements.length?`<ul class="package-requirements">${requirements.map(item=>packageRequirementItem(item,canWrite)).join('')}</ul>`
    :'<div data-astryx-empty data-compact="1" data-title="В комплекте пока нет требований" data-description="Добавьте первый документ."></div>')
-  +'<p class="hint">Связь с документом проверяет вид и реквизиты. Окончательный акт или выпуск считается готовым, черновик — в работе.</p>');
+  +'<p class="hint">Готовность увеличивают только документы, подписанные всеми подписантами и со сканом подписанного оригинала. Вложения и схемы учитываются по факту привязки. Необязательные требования процент не уменьшают.</p>');
  const linked=[];
  for(const item of requirements)for(const link of item.links||[])linked.push({...link,requirement:item.title});
  const linksSection=packageSection('Связи',linked.length
   ?`<ul class="package-links package-link-summary">${linked.map(link=>`<li><span>${esc(link.label)}</span>${packageStateMarkup(link.state)}<small>${esc(link.requirement)}</small></li>`).join('')}</ul>`
   :'<p class="small">Связанных документов пока нет.</p>');
- return head+attributes+requirementsSection+linksSection;
+ const deliveryRows=deliveries.map(item=>`<li data-package-delivery="${item.id}"><div><strong>${esc(dateText(item.transfer_date))}</strong><small>${esc(item.recipient)}${item.basis?' · '+esc(item.basis):''}</small></div>`
+  +(canWrite?`<div class="table-actions"><button type="button" class="secondary" data-package-delivery-edit="${item.id}">Изменить</button><button type="button" class="ghost danger" data-package-delivery-delete="${item.id}">Удалить</button></div>`:'')+'</li>').join('');
+ const deliveryForm=canWrite?`<form id="package-delivery-form" data-set-id="${set.id}"><div class="grid">`
+  +`<label class="field"><span>Дата передачи *</span><input type="date" name="transfer_date" required value="${new Date().toISOString().slice(0,10)}"></label>`
+  +`<label class="field"><span>Получатель *</span><input name="recipient" maxlength="200" required></label>`
+  +`<label class="field wide"><span>Основание</span><textarea name="basis" maxlength="2000"></textarea></label></div>`
+  +`<div class="toolbar"><button type="submit" data-package-delivery-submit>Добавить передачу</button><button type="button" class="secondary" data-package-delivery-reset hidden>Отменить</button></div></form>`:'';
+ const deliverySection=packageSection('Сдача комплекта',
+  `<ul class="file-list package-deliveries">${deliveryRows||'<li class="small">Передач пока нет.</li>'}</ul>`+deliveryForm);
+ return head+attributes+requirementsSection+linksSection+deliverySection;
 }
 async function openPackageSet(id){
  if(!$('#editor-dialog').open){formDirty=false;openEditor('manual');}
- editorWindow.setTitle('Комплект ИД');
+ editorWindow.setTitle('Комплект ИТД');
  $('#editor-content').innerHTML='<p class="small" role="status">Загрузка комплекта…</p>';
- const [data]=await Promise.all([api('/api/package-set?id='+id),packageTargets(projectId)]);
+ const [data]=await Promise.all([api('/api/package-set?id='+id),packageTargets(projectId,id)]);
  packageSetDetail=data;
  $('#editor-content').innerHTML=packageSetDetailHtml(data);
  decorateSelects();
@@ -148,10 +151,10 @@ async function openPackageSetForm(){
  if(!$('#editor-dialog').open){formDirty=false;openEditor('manual');}
  editorWindow.setTitle('Новый комплект');
  $('#editor-content').innerHTML=`<form id="package-set-create-form"><div class="grid">`
-  +`<label class="field"><span>Название *</span><input name="name" maxlength="200" value="Комплект ИД" required></label>`
+  +`<label class="field"><span>Название *</span><input name="name" maxlength="200" value="Комплект ИТД" required></label>`
   +`<label class="field"><span>Ответственный</span><input name="responsible" maxlength="150"></label>`
   +`<label class="field wide"><span>Примечание</span><textarea name="note" maxlength="2000"></textarea></label></div>`
-  +`<label class="choice"><input type="checkbox" name="is_active" checked>Использовать в «Проверке»</label>`
+  +`<label class="choice"><input type="checkbox" name="is_active" checked>Сделать активным</label>`
   +'<div class="ux-form-actions"><button type="submit">Создать комплект</button><button type="button" class="secondary" data-package-set-back>Отменить</button></div></form>';
  decorateSelects();
  $('#editor-content [name="name"]')?.focus();
@@ -196,16 +199,48 @@ async function submitPackageSetForm(form){
   const values=new FormData(form);
   const result=await api('/api/action',{project_id:projectId,action:'package-set-add',
    data:{name:values.get('name'),responsible:values.get('responsible')||null,note:values.get('note')||null,is_active:values.has('is_active')?1:0}});
-  closeEditor(true);await refreshPackageSets();toast('Комплект создан');await openPackageSet(result.id);return;
+  closeEditor(true);await loadProject(projectId);await refreshPackageSets();toast('Комплект создан');await openPackageSet(result.id);return;
  }
  if(form.id==='package-set-form'){
   const values=new FormData(form);
   const result=await api('/api/action',{project_id:projectId,action:'package-set-update',
    data:{id:Number(form.dataset.id),name:values.get('name'),responsible:values.get('responsible')||null,
-    note:values.get('note')||null,is_active:values.has('is_active')?1:0}});
+    note:values.get('note')||null}});
+  await loadProject(projectId);
   await reopenPackageSet(result.id);toast('Реквизиты комплекта сохранены');return;
  }
+ if(form.id==='package-delivery-form')return submitPackageDelivery(form);
  if(form.id==='requirement-form')return submitRequirement(form);
+}
+async function submitPackageDelivery(form){
+ const values=new FormData(form),setId=Number(form.dataset.setId),id=Number(form.dataset.id)||null;
+ const data={transfer_date:values.get('transfer_date'),recipient:values.get('recipient'),basis:values.get('basis')||null};
+ if(id)await api('/api/action',{project_id:projectId,action:'package-delivery-set',data:{id,...data}});
+ else await api('/api/action',{project_id:projectId,action:'package-delivery-add',data:{set_id:setId,...data}});
+ await reopenPackageSet(setId);
+ toast(id?'Передача обновлена':'Передача добавлена');
+}
+function fillPackageDeliveryForm(button){
+ const form=$('#package-delivery-form');if(!form)return;
+ const item=packageSetDetail?.deliveries?.find(row=>row.id===Number(button.dataset.packageDeliveryEdit));
+ if(!item)return;
+ form.dataset.id=String(item.id);
+ form.elements.transfer_date.value=item.transfer_date||'';
+ form.elements.recipient.value=item.recipient||'';
+ form.elements.basis.value=item.basis||'';
+ form.querySelector('[data-package-delivery-submit]').textContent='Сохранить передачу';
+ form.querySelector('[data-package-delivery-reset]').hidden=false;
+ form.elements.recipient.focus();
+}
+function resetPackageDeliveryForm(){
+ const form=$('#package-delivery-form');if(!form)return;
+ form.dataset.id='';
+ form.reset();
+ form.elements.transfer_date.value=new Date().toISOString().slice(0,10);
+ const submit=form.querySelector('[data-package-delivery-submit]');
+ if(submit)submit.textContent='Добавить передачу';
+ const reset=form.querySelector('[data-package-delivery-reset]');
+ if(reset)reset.hidden=true;
 }
 async function submitRequirement(form){
  const values=new FormData(form),setId=Number(form.dataset.setId),id=Number(form.dataset.id)||null;
@@ -258,6 +293,7 @@ async function deleteRequirement(requirementId){
 }
 async function activatePackageSet(id){
  await api('/api/action',{project_id:projectId,action:'package-set-activate',data:{id}});
+ await loadProject(projectId);
  await refreshPackageSets();
  if(packageSetDetail?.set?.id===id)await reopenPackageSet(id);
  toast('Комплект выбран для проверки');
@@ -268,6 +304,13 @@ async function deletePackageSet(id){
  if(packageSetDetail?.set?.id===id){packageSetDetail=null;closeEditor(true);}
  await refreshPackageSets();
  toast('Комплект удалён');
+}
+async function deletePackageDelivery(id){
+ const item=packageSetDetail?.deliveries?.find(row=>row.id===id);if(!item)return;
+ if(!await confirmWorkspace('Удалить передачу от '+item.transfer_date+'?','Удалить передачу'))return;
+ await api('/api/action',{project_id:projectId,action:'package-delivery-delete',data:{id}});
+ await reopenPackageSet(packageSetDetail.set.id);
+ toast('Передача удалена');
 }
 function exportPackageMissing(setId){
  const suffix=setId?'&set_id='+setId:'';
@@ -289,6 +332,12 @@ document.addEventListener('click',event=>{
  if(back){event.preventDefault();if(packageSetDetail)action(()=>openPackageSet(packageSetDetail.set.id));else closeEditor(true);return;}
  const csv=event.target.closest('[data-package-csv]');
  if(csv){event.preventDefault();exportPackageMissing(csv.dataset.packageCsv?Number(csv.dataset.packageCsv):null);return;}
+ const deliveryEdit=event.target.closest('[data-package-delivery-edit]');
+ if(deliveryEdit){event.preventDefault();fillPackageDeliveryForm(deliveryEdit);return;}
+ const deliveryDelete=event.target.closest('[data-package-delivery-delete]');
+ if(deliveryDelete){event.preventDefault();action(()=>deletePackageDelivery(Number(deliveryDelete.dataset.packageDeliveryDelete)));return;}
+ const deliveryReset=event.target.closest('[data-package-delivery-reset]');
+ if(deliveryReset){event.preventDefault();resetPackageDeliveryForm();return;}
  const newRequirement=event.target.closest('[data-requirement-new]');
  if(newRequirement){event.preventDefault();action(()=>openRequirementForm(Number(newRequirement.dataset.requirementNew),null));return;}
  const edit=event.target.closest('[data-requirement-edit]');

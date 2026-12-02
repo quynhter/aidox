@@ -137,7 +137,9 @@ class Handler(BaseHTTPRequestHandler):
 
     @staticmethod
     def service_actor(user):
-        return Actor(user_id=user['id'], role=user['role'], source='web', name=actor_name(user))
+        return Actor(user_id=user['id'], role=user['role'], source='web', name=actor_name(user),
+                     position=user.get('position'), first_name=user.get('first_name'),
+                     last_name=user.get('last_name'))
 
     def get_route(self):
         try:

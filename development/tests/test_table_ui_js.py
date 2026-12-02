@@ -45,6 +45,8 @@ tableCellLabels(table);assert.equal(touched,0);
 
     def test_numbers_dates_and_column_types_have_consistent_display(self):
         source=(ASSETS/'ui.js').read_text()
+        self.assertIn("['number','date','check'].includes(type)?'text-center':'text-left'", source,
+                      'числовые и датовые столбцы выровнены по центру')
         funcs=source[source.index('function displayTableDate('):source.index('function addTableFiller(')]
         self.run_js(funcs+r'''
 const assert=require('node:assert/strict');
@@ -54,6 +56,19 @@ assert.equal(formatTableNumber(0),'0');assert.equal(formatTableNumber(null),null
 assert.equal(tableColumnType('Смонтировано'),'number');assert.equal(tableColumnType('Дата подписания'),'date');
 assert.equal(tableColumnType('Наименование'),'text');assert.equal(tableColumnType('Выбор'),'check');
 ''')
+
+    def test_incoming_editor_spacing_and_date_label(self):
+        css=(ASSETS/'style.css').read_text()
+        self.assertIn('#editor-content form:first-of-type{border-top:0;padding-top:0;margin-top:0}',css)
+        self.assertIn('#editor-content [data-incoming-blocks]>.preview-section{padding:0;border:0;background:transparent;margin:0}',css)
+        journals=(ASSETS/'journals.js').read_text()
+        self.assertIn("input('date','Дата входного контроля *'",journals)
+
+    def test_resource_pickers_do_not_prefix_numeric_ids(self):
+        app=(ASSETS/'app.js').read_text()
+        manual=(ASSETS/'manual.js').read_text()
+        self.assertNotIn("'№ '+r.id+'. '+r.name", app)
+        self.assertIn("collection==='resources'?[r.name,r.unit]", manual)
 
     def test_duplicate_is_in_work_card_and_source_actions_are_in_file_card(self):
         app=(ASSETS/'app.js').read_text();ojr=(ASSETS/'ojr-ui.js').read_text()

@@ -261,7 +261,8 @@ def query_web(ctx, actor, route, query, *, revision=None):
                 return detail(c, required_id(query, 'id', 'комплект'))
             if route == '/api/package-set-targets':
                 from ..package_sets import targets
-                return targets(c, required_id(query, 'project_id', 'раздел'))
+                set_id = required_id(query, 'set_id', 'комплект') if query.get('set_id', [''])[0] else None
+                return targets(c, required_id(query, 'project_id', 'раздел'), set_id)
             if route == '/api/package-set/csv':
                 from ..package_sets import missing_rows
                 from ..read_audit import record
