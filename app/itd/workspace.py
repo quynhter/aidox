@@ -104,7 +104,7 @@ class WorkspaceValidationError(ValueError):
         self.fields=fields
         labels=list(dict.fromkeys(f['label'] for f in fields))
         message=('Пожалуйста, заполните поле «'+labels[0]+'».' if len(labels)==1 else
-                 'Пожалуйста, заполните поля:\n'+'\n'.join('• «'+label+'»' for label in labels))
+                 'Пожалуйста, заполните поля: '+', '.join('«'+label+'»' for label in labels)+'.')
         super().__init__(message)
 
 

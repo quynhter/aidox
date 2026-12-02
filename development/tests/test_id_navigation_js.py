@@ -104,7 +104,7 @@ navigate('ojr');assert.equal(step,3);assert.ok(journalViews.includes(workspaceVi
 const journalHtml=idPage();assert.ok(journalHtml.includes('Разделы ОЖР'));assert.ok(journalHtml.includes('Журналы'));
 assert.equal((journalHtml.match(/<h1>/g)||[]).length,1);assert.equal(journalHtml.includes('Исполнительная документация'),false);
 navigate('work');assert.equal(journalSection,'3');assert.ok(journalViews.includes(workspaceView));
-navigate('check');assert.equal(idViews[tab],'documents');assert.equal(packagePanel,'check');
+navigate('check');assert.equal(idViews[tab],'documents');assert.equal(packagePanel,'package-sets','Проверка должна открывать комплект, а не удалённую вкладку');
 navigate('delivery');assert.equal(idViews[tab],'documents');assert.equal(packagePanel,'delivery');
 const disclosure={open:false},document={querySelector:()=>disclosure};
 navigate('permits');assert.equal(workspaceView,'object');assert.equal(step,0);assert.equal(disclosure.open,true);

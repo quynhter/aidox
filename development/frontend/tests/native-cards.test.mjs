@@ -21,10 +21,10 @@ test('native card sections and action toolbars keep their controls and submit ow
  await until(()=>d.querySelector('#editor-content [role="toolbar"]')?.closest('.section-island'));
  const toolbar=d.querySelector('#editor-content [role="toolbar"]');
  assert.equal(toolbar.getAttribute('aria-label'),'Действия формы');
- await until(()=>d.querySelector('#bridge-save.astryx-button')&&d.querySelector('.section-island .astryx-heading'));
+ await until(()=>d.querySelector('#bridge-save.astryx-button')&&d.querySelector('.section-island :is(h2,h3,h4)'));
  assert.equal(d.getElementById('bridge-save'),button,'the native submit control is moved, not cloned');
  assert.equal(d.querySelectorAll('section[data-astryx-section], [data-astryx-toolbar]').length,0,'native wrappers are replaced by Astryx islands');
- assert.equal(d.querySelector('.section-island .astryx-heading').textContent,'Сведения');
+ assert.equal(d.querySelector('.section-island :is(h2,h3,h4)').textContent,'Сведения');
  button.click();await tick();
  assert.equal(clicks,1);
  assert.equal(submissions,1,'the toolbar stays inside its original form');
@@ -57,10 +57,10 @@ test('real remark card becomes Astryx sections and toolbars while keeping native
  await until(()=>d.querySelector('.astryx-dialog'));
  const detail={id:7,number:'ЗМ-2026-001',remark_date:'2026-01-10',due_date:'2026-02-10',status:'Новое',closing:0,overdue:true,object_name:'Объект',project_label:'РД-01',target_label:'Документ 01/ЭОМ',description:'Проверить узел',responsible_name:'Петров',author_name:'Анна',closed_at:null,revision:3,comments:[],attachments:[],history:[],statuses:[{name:'Новое'},{name:'Устранено'}],capabilities:{write:true,edit:true,delete:true}};
  d.getElementById('editor-content').innerHTML=w.remarkCardHtml(detail);
- await until(()=>d.querySelectorAll('#editor-content .section-island').length===8&&d.querySelectorAll('#editor-content [role="toolbar"]').length===4&&d.querySelectorAll('#editor-content .astryx-heading').length===8);
+ await until(()=>d.querySelectorAll('#editor-content .section-island').length===8&&d.querySelectorAll('#editor-content [role="toolbar"]').length===4&&d.querySelectorAll('#editor-content .section-island :is(h1,h2,h3,h4)').length===8);
  assert.deepEqual([...d.querySelectorAll('#editor-content [role="toolbar"]')].map(node=>node.getAttribute('aria-label')),[
   'Действия формы изменения','Действия смены статуса','Действия добавления комментария','Действия с замечанием']);
- assert.deepEqual([...d.querySelectorAll('#editor-content .astryx-heading')].map(node=>node.textContent),[
+ assert.deepEqual([...d.querySelectorAll('#editor-content .section-island :is(h1,h2,h3,h4)')].map(node=>node.textContent),[
   'ЗМ-2026-001','Сведения','Изменить сведения','Сменить статус','Комментарии','Вложения','История','Действия']);
  assert.equal(d.querySelectorAll('#editor-content section[data-astryx-section],#editor-content [data-astryx-toolbar]').length,0);
  const form=d.getElementById('remark-edit-form');
@@ -82,8 +82,8 @@ test('real package set card becomes Реквизиты, Требования and
  w.eval('packageSetTargets={acts:[{id:5,kind:"act",label:"Документ 01/ЭОМ · АОСР"}],attachments:[],schemes:[],releases:[]};');
  const detail={set:{id:3,name:'Комплект ИД',responsible:'Иванов',note:'Для сдачи',is_active:1},stats:{total:1,complete:1,in_work:0,missing:0,not_applicable:0,optional_total:0,optional_missing:0,percent:100},requirements:[{id:7,title:'Акт АОСР',work_scope:'Монтаж щита',basis:'Перечень',kind:'act',is_required:1,state_value:'complete',links:[{id:4,kind:'act',target_id:5,label:'Документ 01/ЭОМ · АОСР',state:'complete'}]}]};
  d.getElementById('editor-content').innerHTML=w.packageSetDetailHtml(detail);
- await until(()=>d.querySelectorAll('#editor-content .section-island').length===4&&d.querySelectorAll('#editor-content [role="toolbar"]').length===3&&d.querySelector('[role="progressbar"]')&&d.querySelectorAll('#editor-content .astryx-heading').length===4);
- assert.deepEqual([...d.querySelectorAll('#editor-content .astryx-heading')].map(node=>node.textContent),['Комплект ИД','Реквизиты','Требования (1)','Связи']);
+ await until(()=>d.querySelectorAll('#editor-content .section-island').length===4&&d.querySelectorAll('#editor-content [role="toolbar"]').length===3&&d.querySelector('[role="progressbar"]')&&d.querySelectorAll('#editor-content .section-island :is(h1,h2,h3,h4)').length===4);
+ assert.deepEqual([...d.querySelectorAll('#editor-content .section-island :is(h1,h2,h3,h4)')].map(node=>node.textContent),['Комплект ИД','Реквизиты','Требования (1)','Связи']);
  assert.deepEqual([...d.querySelectorAll('#editor-content [role="toolbar"]')].map(node=>node.getAttribute('aria-label')),[
   'Действия комплекта','Действия формы реквизитов','Действия требования']);
  assert.equal(d.querySelector('[role="progressbar"]').getAttribute('aria-valuenow'),'100');
@@ -109,10 +109,10 @@ test('real task card becomes Astryx sections and toolbars with native transition
  const card={id:5,title:'Проверить крепление',status:'Новая',priority:'Высокий',object_name:'Объект',project_label:'РД-01',target_label:'Документ 01/ЭОМ',description:'Проверить узел',assignee_name:'Пётр Иванов',creator_name:'Анна Петрова',due_date:'2026-02-01',version:2,overdue:true,assignee_user_id:2,comments:[{id:1,text:'Фото',author_name:'Пётр',created_at:'2026-01-11T10:00:00Z'}],history:[{id:1,event:'Создана задача',before_value:null,after_value:'Новая',reason:null,actor_name:'Анна',created_at:'2026-01-10T10:00:00Z'}],capabilities:{write:true,edit:true,comment:true,actions:[{key:'start',label:'Начать работу'},{key:'cancel',label:'Отменить задачу'}]}};
  const targets={acts:[{id:4,kind:'act',label:'Документ 04. АОСР'}],releases:[],attachments:[],remarks:[]};
  d.getElementById('editor-content').innerHTML=w.taskCardHtml(card,[{id:2,name:'Пётр Иванов',role:'editor'}],targets);
- await until(()=>d.querySelectorAll('#editor-content .section-island').length===6&&d.querySelectorAll('#editor-content [role="toolbar"]').length===3&&d.querySelectorAll('#editor-content .astryx-heading').length===6);
+ await until(()=>d.querySelectorAll('#editor-content .section-island').length===6&&d.querySelectorAll('#editor-content [role="toolbar"]').length===3&&d.querySelectorAll('#editor-content .section-island :is(h1,h2,h3,h4)').length===6);
  assert.deepEqual([...d.querySelectorAll('#editor-content [role="toolbar"]')].map(node=>node.getAttribute('aria-label')),[
   'Действия перехода','Действия формы изменения','Действия добавления комментария']);
- assert.deepEqual([...d.querySelectorAll('#editor-content .astryx-heading')].map(node=>node.textContent),[
+ assert.deepEqual([...d.querySelectorAll('#editor-content .section-island :is(h1,h2,h3,h4)')].map(node=>node.textContent),[
   'Проверить крепление','Сведения','Переходы','Изменить задачу','Комментарии','История']);
  assert.deepEqual([...d.querySelectorAll('[data-task-transition]')].map(node=>[node.dataset.taskTransition,node.textContent]),[['start','Начать работу'],['cancel','Отменить задачу']]);
  assert.equal(new w.FormData(d.getElementById('task-edit-form')).get('title'),'Проверить крепление');

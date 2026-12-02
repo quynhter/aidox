@@ -69,7 +69,7 @@ function crumbTrail(view){
   const root={label:'Объекты',view:'objects'};
   if(view==='account')return [root,{label:'Настройки',view:'account'},{label:accountTabLabels[accountTab]||accountTabLabels.profile,view:'account'}];
   if(journalViews.includes(view)){
-   const trail=[root,{label:'Журналы',view:'ojr'},view==='journal'?{label:'ЖВК',view:'journal'}:view==='cable'?{label:'ЖПК',view:'cable'}:{label:'ОЖР',view:'ojr'}];
+   const trail=[root,{label:'Журналы',view:'ojr'},view==='journal'?{label:'Входной контроль',view:'journal'}:view==='cable'?{label:'Прокладка кабеля',view:'cable'}:{label:'Общий журнал',view:'ojr'}];
    const section=pdata?.journals?.section_names?.[journalSection];
    if(journalSection!=='0'&&section&&['ojr','work'].includes(view))trail.push({label:section,view:'ojr'});
    return trail;
@@ -81,14 +81,14 @@ function crumbTrail(view){
    if(panel!=='list')trail.push({label:labels[panel]||'Ресурсы',view:panel});
    return trail;
   }
-  const idTab={registry:0,documents:0,check:0,delivery:0,'package-sets':0,schemes:1,templates:2}[view];
+  const idTab={registry:0,documents:0,delivery:0,'package-sets':0,schemes:1,templates:2}[view];
   if(idTab===undefined){
    if(view==='objects')return [{label:'Объекты',view:'objects'}];
    const labels={object:'Объект',participants:'Участники',rd:'Разделы',permits:'Разрешительная документация',overview:'Обзор',remarks:'Замечания',notifications:'Уведомления',tasks:'Задачи'};
    return [root,{label:labels[view]||'Обзор',view}];
   }
   const trail=[root,{label:'Исполнительная документация',view:'registry'},{label:tabs[idTab],view:tabViews[idTab]}];
-  if(idTab===0)trail.push({label:{registry:'Реестр документации',documents:'Основные документы','package-sets':'Комплект раздела',check:'Проверка',delivery:'Сдача'}[packagePanel],view:packagePanel});
+  if(idTab===0)trail.push({label:{registry:'Реестр документации',documents:'Основные документы','package-sets':'Комплект раздела',delivery:'Сдача'}[packagePanel],view:packagePanel});
   return trail;
 }
 async function api(path,data){
@@ -154,19 +154,19 @@ function field(path,label,type='text',wide=false,extra=''){let v=get(path);retur
 function select(path,label,options,wide=false){const value=get(path);return `<label class="field ${wide?'wide':''}"><span>${label}</span><select data-path="${esc(path)}"><option value="">Выберите…</option>${Object.entries(options).map(([v,t])=>`<option value="${esc(v)}" ${v===value?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;}
 function check(path,label){return `<label class="choice"><input type="checkbox" data-path="${esc(path)}" ${get(path)?'checked':''}>${esc(label)}</label>`;}
 function controlChoice(value,label,checked){return `<label class="choice"><input type="radio" name="construction-control" data-control="${value}" ${checked?'checked':''}>${esc(label)}</label>`;}
-function title(name,sub){return `<div class="title-row"><div><h1>${name}</h1><p class="subtitle">${sub}</p></div></div>`;}
+function title(name){return `<h1 class="sr">${name}</h1>`;}
 function card(heading,content,iconName='plus'){return `<section class="card"><h2 class="card-title"><span class="icon" aria-hidden="true">${icon(iconName)}</span>${heading}</h2>${content}</section>`;}
 function option(v,t,selected){return `<option value="${esc(v)}" ${v==selected?'selected':''}>${esc(t)}</option>`;}
-function navigate(view){const revealPermits=view==='permits';if(revealPermits)view='object';workspaceView=view;if(view==='remarks'&&typeof remarksData!=='undefined')remarksData=null;if(view==='tasks'&&typeof tasksData!=='undefined')tasksData=null;if(view==='package-sets'&&typeof packageSetsData!=='undefined')packageSetsData=null;if(view==='overview'){overviewData=null;overviewObject=null;}if(view!=='remarks'&&typeof remarksFilter!=='undefined')remarksFilter={overdue:false};if(view!=='tasks'&&typeof tasksData!=='undefined'){if(typeof tasksScope!=='undefined')tasksScope='all';if(typeof tasksOverdue!=='undefined')tasksOverdue=false;}if(view==='notifications'&&typeof notificationsData!=='undefined')notificationsData=null;const url=new URL(location.href);url.searchParams.set('view',view);history.replaceState(null,'',url.pathname+url.search);const map={object:0,participants:1,rd:2,documents:3,registry:3,schemes:3,templates:3,work:3,incoming:3,journal:3,cable:3,facts:3,check:3,delivery:3,resources:3,ojr:3,remarks:0,notifications:0,tasks:0,'package-sets':3};step=map[view]??0;if(view==='work')journalSection='3';if(view==='incoming')resourcePanel='incoming';else if(view==='facts')resourcePanel='facts';else if(view==='resources')resourcePanel='list';if(view==='check')packagePanel='check';else if(view==='delivery')packagePanel='delivery';else if(view==='package-sets')packagePanel='package-sets';else if(['documents','registry'].includes(view))packagePanel=view;const ti=idViews.indexOf(({work:'ojr',journal:'ojr',cable:'ojr',registry:'documents',check:'documents','package-sets':'documents',delivery:'documents'})[view]||view);if(ti>=0)tab=ti;editEntry=null;notice();render();if(revealPermits){const disclosure=document.querySelector('#object-permits');if(disclosure)disclosure.open=true;}window.scrollTo({top:0,behavior:'auto'});window.requestAnimationFrame?.(()=>{const target=document.querySelector(['check','delivery'].includes(view)?'#package-panel-title':'#content h1');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});if(['check','delivery'].includes(view))target.scrollIntoView({block:'start',behavior:'auto'});}});refreshJournals();}
+function navigate(view){const revealPermits=view==='permits';if(view==='check')view='package-sets';if(revealPermits)view='object';workspaceView=view;if(view==='remarks'&&typeof remarksData!=='undefined')remarksData=null;if(view==='tasks'&&typeof tasksData!=='undefined')tasksData=null;if(view==='package-sets'&&typeof packageSetsData!=='undefined')packageSetsData=null;if(view==='overview'){overviewData=null;overviewObject=null;}if(view!=='remarks'&&typeof remarksFilter!=='undefined')remarksFilter={overdue:false};if(view!=='tasks'&&typeof tasksData!=='undefined'){if(typeof tasksScope!=='undefined')tasksScope='all';if(typeof tasksOverdue!=='undefined')tasksOverdue=false;}if(view==='notifications'&&typeof notificationsData!=='undefined')notificationsData=null;const url=new URL(location.href);url.searchParams.set('view',view);history.replaceState(null,'',url.pathname+url.search);const map={object:0,participants:1,rd:2,documents:3,registry:3,schemes:3,templates:3,work:3,incoming:3,journal:3,cable:3,facts:3,delivery:3,resources:3,ojr:3,remarks:0,notifications:0,tasks:0,'package-sets':3};step=map[view]??0;if(view==='work')journalSection='3';if(view==='incoming')resourcePanel='incoming';else if(view==='facts')resourcePanel='facts';else if(view==='resources')resourcePanel='list';if(view==='delivery')packagePanel='delivery';else if(view==='package-sets')packagePanel='package-sets';else if(['documents','registry'].includes(view))packagePanel=view;const ti=idViews.indexOf(({work:'ojr',journal:'ojr',cable:'ojr',registry:'documents','package-sets':'documents',delivery:'documents'})[view]||view);if(ti>=0)tab=ti;editEntry=null;notice();render();if(revealPermits){const disclosure=document.querySelector('#object-permits');if(disclosure)disclosure.open=true;}window.scrollTo({top:0,behavior:'auto'});window.requestAnimationFrame?.(()=>{const target=document.querySelector(view==='delivery'?'#package-panel-title':'#content h1');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});if(view==='delivery')target.scrollIntoView({block:'start',behavior:'auto'});}});refreshJournals();}
 let renderedTableContext=null;
 function render(){
  const nav=[['overview','Обзор','home'],['object','Объект','building'],['rd','Разделы','file'],['participants','Участники','user'],['resources','Ресурсы','bricks'],['registry','Исполнительная документация','list'],['ojr','Журналы','journal'],['tasks','Задачи','check'],['remarks','Замечания','alert']];
- if(window.ITDDesign)window.ITDDesign.renderNav(nav.map(([v,n,i])=>[v,n,i]),workspaceView,navigateGuarded,crumbTrail(workspaceView),{userId:currentUser?.id,role:currentUser?.role,workspaceId:currentUser?.workspace_id,projectId,projectLabel:pdata?.project?.name||state.projects.find(p=>p.id===projectId)?.name,sectionCode:pdata?.project?.section_code||state.projects.find(p=>p.id===projectId)?.section_code,objectId:state.object?.id,objectName:state.object?.name,getToken:registryToken,onSessionExpired:suspendWorkspace});
+ if(window.ITDDesign)window.ITDDesign.renderNav(nav.map(([v,n,i])=>[v,n,i]),workspaceView,navigateGuarded,crumbTrail(workspaceView),{userId:currentUser?.id,role:currentUser?.role,workspaceId:currentUser?.workspace_id,projectId,projectLabel:pdata?.project?.name||state.projects.find(p=>p.id===projectId)?.name,sectionCode:pdata?.project?.section_code||state.projects.find(p=>p.id===projectId)?.section_code,objectId:state.object?.id,objectName:state.object?.name,getToken:registryToken,onSessionExpired:suspendWorkspace},{grouped:true});
  $('#sidebar').innerHTML=step===1&&workspaceView==='participants'?orgSidebar():'';
  $('#sidebar').hidden=!(step===1&&workspaceView==='participants');
  $('main').classList.toggle('no-sidebar',$('#sidebar').hidden);
  const tableContext=JSON.stringify([workspaceView,projectId,currentUser?.workspace_id,currentUser?.role,journalSection,packagePanel,resourcePanel]);
- const keepTable=['registry','documents','schemes','templates','resources','incoming','facts','cable','work','journal','ojr','check','delivery'].includes(workspaceView)&&renderedTableContext===tableContext&&!!$('#content [data-astryx-island]')&&!!$('#content [id$="-app"]');
+ const keepTable=['registry','documents','schemes','templates','resources','incoming','facts','cable','work','journal','ojr','delivery'].includes(workspaceView)&&renderedTableContext===tableContext&&!!$('#content [data-astryx-island]')&&!!$('#content [id$="-app"]');
  if(!keepTable)$('#content').innerHTML=workspaceView==='objects'?objectsPage():workspaceView==='overview'?overviewPage():workspaceView==='account'?accountPage():workspaceView==='remarks'?remarksPage():workspaceView==='notifications'?notificationsPage():workspaceView==='tasks'?tasksPage():resourceViews.includes(workspaceView)?resourcesPage():[objectPage,participantsPage,rdPage,idPage][step]();
  renderedTableContext=tableContext;
  $('#actions').innerHTML=!dirty&&!['object','participants','rd'].includes(workspaceView)?'':`<span id="save-status" class="status-text ${dirty?'unsaved':''}">${dirty?'Есть несохранённые изменения':state.object.id?'Сведения сохранены':'Новый объект. пока не сохранён'}</span><div class="footer-right">${state.object.id?'<button class="secondary" data-action="import">Импорт</button><button class="secondary" data-action="export">Экспорт</button>':''}<button data-action="save">Сохранить сведения</button></div>`;
@@ -326,7 +326,7 @@ function mountOverview(){
   .finally(()=>{overviewBusy=false;if(workspaceView==='overview')render();});
 }
 function overviewPage(){
- let html=title(state.object.name?esc(state.object.name):'Ваше рабочее пространство','Ведение ИТД: исходные данные, работы, документы и сдача.');
+ let html='<h1 class="sr">Обзор</h1>';
  if(!state.object.id)return html+`<section data-astryx-section><div class="card-title">${icon('building')}<h3>Начните с объекта</h3></div><p>Выберите существующий объект вверху или создайте карточку нового. Затем добавьте раздел РД и выберите комплект форм.</p><p class="hint">Можно начать с РД выбранного раздела или договора для уточнения участников. Весь комплект исходных документов сразу не нужен.</p></section>`;
  html+=`<div class="section-toolbar">${projectSelector()}</div>`;
  html+=overviewSummaryHtml();
@@ -387,7 +387,7 @@ async function uploadAuthorityFiles(){
  }
 }
 function repPanel(p,j,r){p+=`.representatives.${j}`;return `<details class="rep" open><summary>${esc(r.fio||[r.last_name,r.first_name,r.middle_name].filter(Boolean).join(' ')||'Новый представитель')}</summary>${!r.id?`<button class="ghost danger" data-remove-rep="${j}">Убрать несохранённого представителя</button>`:''}<div class="grid">${field(p+'.position','Должность <span class="required">*</span>')}${field(p+'.email','E-mail','email')}${field(p+'.last_name','Фамилия')}${field(p+'.first_name','Имя')}${field(p+'.middle_name','Отчество')}${field(p+'.nrs_id','Номер в НРС')}${select(p+'.status','Статус',{'Действует':'Действует','Отозван':'Отозван'})}</div><h3 class="rep astryx-heading">Распорядительный документ</h3>${authorityFile(p,r)}<div class="grid">${select(p+'.authority_type','Тип документа',{'Приказ':'Приказ','Распоряжение':'Распоряжение','Доверенность':'Доверенность','Указания':'Указания','Постановления и решения':'Постановления и решения'})}${field(p+'.authority_num','Номер')}${field(p+'.authority_date','Дата','date')}</div></details>`;}
-function projectsPanel(){return `<section data-astryx-section><div class="card-title">${icon('file')}<h3>Разделы рабочей документации</h3></div>${state.projects.map((p,i)=>`<div class="rep"><div class="split"><h3>${esc(p.name||'Новый раздел')}</h3>${!p.id?`<button class="ghost danger" data-remove-project="${i}">Убрать</button>`:''}${p.id?`<button class="ghost" data-project="${p.id}">${p.id===projectId?icon('check')+'Выбран':'Выбрать'}</button>`:''}</div><div class="grid">${field(`projects.${i}.section_code`,'Обозначение раздела','text',false,p.id?'readonly':'')}${field(`projects.${i}.code`,'Шифр РД')}${field(`projects.${i}.name`,'Полное название раздела','text',true)}${field(`projects.${i}.city`,'Город')}${field(`projects.${i}.gip`,'Главный инженер проекта (ГИП)')}${field(`projects.${i}.inv_num`,'Инвентарный номер проекта')}${field(`projects.${i}.smr_start`,'Начало СМР раздела','date')}${field(`projects.${i}.smr_end`,'Окончание СМР раздела','date')}${field(`projects.${i}.pnr_start`,'Начало ПНР раздела','date')}${field(`projects.${i}.pnr_end`,'Окончание ПНР раздела','date')}${select(`projects.${i}.form_set`,'Комплект форм',Object.fromEntries(templateSets.map(v=>[v,v])))}</div></div>`).join('')+`<button class="secondary add-project" data-action="add-project">${icon('plus')}Добавить раздел</button><p class="hint">Шифр и название перепишите из РД. Комплект форм выбирается отдельно; дополнительные акты Минстроя подключаются по составу работ.</p>`}</section>`;}
+function projectsPanel(){return `<section data-astryx-section><div class="card-title">${icon('file')}<h3>Разделы рабочей документации</h3></div>${state.projects.map((p,i)=>`<div class="rep project-row"><div class="split"><h3>${esc(p.name||'Новый раздел')}</h3>${!p.id?`<button class="ghost danger" data-remove-project="${i}">Убрать</button>`:''}${p.id?`<button class="ghost" data-project="${p.id}">${p.id===projectId?icon('check')+'Выбран':'Выбрать'}</button>`:''}</div><div class="grid">${field(`projects.${i}.section_code`,'Обозначение раздела','text',false,p.id?'readonly':'')}${field(`projects.${i}.code`,'Шифр РД')}${field(`projects.${i}.name`,'Полное название раздела','text',true)}${field(`projects.${i}.city`,'Город')}${field(`projects.${i}.gip`,'Главный инженер проекта (ГИП)')}${field(`projects.${i}.inv_num`,'Инвентарный номер проекта')}${field(`projects.${i}.smr_start`,'Начало СМР раздела','date')}${field(`projects.${i}.smr_end`,'Окончание СМР раздела','date')}${field(`projects.${i}.pnr_start`,'Начало ПНР раздела','date')}${field(`projects.${i}.pnr_end`,'Окончание ПНР раздела','date')}${select(`projects.${i}.form_set`,'Комплект форм',Object.fromEntries(templateSets.map(v=>[v,v])))}</div></div>`).join('')+`<button class="secondary add-project" data-action="add-project">${icon('plus')}Добавить раздел</button>`}</section>`;}
 function projectSelector(){return `<label class="field"><span>Рабочий раздел</span><select id="project-select"><option value="">Выберите раздел…</option>${state.projects.filter(p=>p.id).map(p=>option(p.id,p.code+' «'+p.name+'»',projectId)).join('')}</select></label>`;}
 function rdPage(){return title('Рабочая документация','Разделы и файлы рабочей документации.','Источники')+projectsPanel()+(projectId&&currentUser?.role!=='viewer'?'<div class="toolbar"><button type="button" class="secondary" data-open-write-previews>Предпросмотры изменений</button></div>':'')+`<section data-astryx-section><div class="card-title">${icon('upload')}<h3>Файлы рабочей документации</h3></div><p class="hint">В ZIP эти файлы попадут в папку «Рабочая документация». Сначала сохраните карточку и выберите раздел.</p>${uploadZone('file-input','Добавить файлы РД',{multiple:true})}<ul class="file-list">${pending.map((f,i)=>`<li><span>${esc(f.name)} <small>ожидает сохранения</small></span><button class="ghost" data-remove-file="${i}">Убрать</button></li>`).join('')}${(pdata?.attachments||[]).filter(a=>a.doc_type==='rd').map(a=>`<li><span><button class="record-name" data-original="${a.id}">${esc(a.original_name)}</button><br><small>${a.doc_date?esc(displayTableDate(a.doc_date)):'Дата документа не указана'}</small></span><span class="pill" tabindex="0" title="Оригинал сохранён в локальном архиве и связан с разделом. Это не означает проверку документа или включение в ZIP выпусков.">Оригинал сохранён</span></li>`).join('')}</ul></section>`+(pdata?'<div id="source-files-app"></div>':'');}
 function projectGuard(){return `<section data-astryx-section><div class="card-title">${icon('plus')}<h3>${state.object.id?'Выберите рабочий раздел':'Сначала выберите объект'}</h3></div><p>${!state.object.id?'Выберите объект на вкладке «Обзор».':state.projects.some(p=>p.id)?'Выберите рабочий раздел на вкладке «Обзор».':'Добавьте раздел РД, чтобы сохранять работы и документы.'}</p>${state.object.id&&!state.projects.some(p=>p.id)?'<button data-view="rd">Добавить раздел РД</button>':'<button data-view="overview">Открыть обзор</button>'}</section>`;}
@@ -402,8 +402,8 @@ function idPage(){
   if(resourceViews.includes(workspaceView))return resourcesPage();
   if(journalViews.includes(workspaceView))return journalsWorkspace();
   const descriptions=['Реестр и основные документы.','Исполнительные схемы.','Шаблоны документов.'];
-  const description={check:'Проверка внесённых данных и состава комплекта.',delivery:'Передача документов и замечания.', 'package-sets':'Комплект раздела: требования и готовность к сдаче.'}[packagePanel]||descriptions[tab];
-  let html=title('Исполнительная документация',description)+'<div id="section-tabs" class="section-tabs"></div>';
+  const description={delivery:'Передача документов и замечания.', 'package-sets':'Комплект раздела: требования и готовность к сдаче.'}[packagePanel]||descriptions[tab];
+  let html=title('Исполнительная документация',description);
   if(!pdata)html+=projectGuard();
   else html+=`<div class="content-stack">${[packagePage,()=>'<div id="schemes-app"></div>',()=>'<div id="templates-app"></div>'][tab]()}</div>`;
   return `<div class="content-stack id-workspace">${html}</div>`;
@@ -440,19 +440,17 @@ async function navigateGuarded(view){
  if(await leaveGuard())navigate(view);
 }
 function mountSectionTabs(){
-  if(!window.ITDDesign)return;
-  const idHost=$('#section-tabs'),resourceHost=$('#resource-tabs'),journalHost=$('#journal-tabs');
-  if(idHost){
-   const packageOptions=[{value:'package-sets',label:'Комплект раздела'},{value:'registry',label:'Реестр документации'},{value:'documents',label:'Основные документы'},{value:'check',label:'Проверка'},{value:'delivery',label:'Сдача'}];
-   window.ITDDesign.renderSectionTabs(idHost,{label:'Разделы ИД',value:workspaceView,onChange:tabNavigate,items:[
-    {label:'Комплект ИД',options:packageOptions},
-    {value:'schemes',label:'Схемы'},{value:'templates',label:'Шаблоны документов'}
-   ]});
-  }
-  if(resourceHost)window.ITDDesign.renderSectionTabs(resourceHost,{label:'Разделы ресурсов',value:workspaceView,onChange:tabNavigate,items:[
-   {value:'resources',label:'Спецификация'},{value:'incoming',label:'Входной контроль'},{value:'facts',label:'Факт монтажа'}
-  ]});
-  if(journalHost)window.ITDDesign.renderSectionTabs(journalHost,{label:'Виды журналов',value:journalView()==='ojr'?'ojr:'+journalSection:journalView(),onChange:journalTabChange,items:[{label:'ОЖР',options:ojrSectionItems.map(([key,label])=>({value:'ojr:'+key,label}))},{value:'journal',label:'ЖВК'},{value:'cable',label:'ЖПК'}]});
+ if(!window.ITDDesign)return;
+ const idHost=$('#section-tabs'),resourceHost=$('#resource-tabs'),journalHost=$('#journal-tabs');
+ if(idHost)idHost.hidden=true;
+ if(resourceHost)window.ITDDesign.renderSectionTabs(resourceHost,{label:'Разделы ресурсов',value:workspaceView,onChange:tabNavigate,items:[
+  {value:'resources',label:'Спецификация'},{value:'incoming',label:'Входной контроль'},{value:'facts',label:'Факт монтажа'}
+ ]});
+ if(journalHost){
+  const sections=journalView()==='ojr';
+  journalHost.hidden=!sections;
+  if(sections)window.ITDDesign.renderSectionTabs(journalHost,{label:'Разделы ОЖР',value:String(journalSection),onChange:value=>journalTabChange('ojr:'+value),items:ojrSectionItems.map(([value,label])=>({value,label}))});
+ }
 }
 async function journalTabChange(value){
  if(!await leaveGuard()){
@@ -467,7 +465,6 @@ function helpTip(label,text){return `<details class="help-tip"><summary aria-lab
 function packagePage(){
   if(packagePanel==='registry')return '<div id="registry-app"></div>';
   if(packagePanel==='package-sets')return packageSetsPanel();
- if(packagePanel==='check')return `<div class="content-stack">${checkPage()}</div>`;
   if(packagePanel==='delivery')return `<div class="content-stack">${deliveryPage()}</div>`;
   return '<div id="documents-app"></div>';
 }
@@ -519,7 +516,6 @@ function resourceLabel(id){
  const parts=[r.spec_num?'Поз. '+r.spec_num:null,r.name,r.type_mark].filter(Boolean);
  return parts.map((part,index)=>index===parts.length-1?part:String(part).trimEnd().replace(/\.+$/,'')).join('. ');
 }
-function checkPage(){return '<div id="workflow-app" data-kind="check"></div>';}
 function deliveryPage(){return '<div id="workflow-app" data-kind="delivery"></div>';}
 function filteredEntries(kind){const f=tableFilters[kind];const entries=kind==='incoming'?pdata.journals.incoming.map(e=>({...e,entry_date:e.entry_date||'',search_fields:[JSON.stringify(e.work_fields),e.resource?.name,e.supply?.supplier,e.supply?.batch_num,e.quality_review?.note].join(' ')})):pdata.workspace_entries;return entries.filter(e=>e.kind===kind&&(!f.unbound||!e.act_id)&&(!f.from||(e.entry_date&&e.entry_date>=f.from))&&(!f.to||(e.entry_date&&e.entry_date<=f.to))&&[e.title,e.details,e.responsible,e.conditions,e.unit,e.quantity,e.search_fields].join(' ').toLowerCase().includes(f.search.toLowerCase())).sort((a,b)=>(b.entry_date||'').localeCompare(a.entry_date||'')||b.id-a.id);}
 function input(name,label,value='',type='text',wide=false){return `<label class="field ${wide?'wide':''}"><span>${label}</span><input name="${esc(name)}" value="${esc(value)}" type="${type}" ${type==='number'?'step="any" min="0"':''} ${name==='title'||label.includes('*')?'required':''}></label>`;}

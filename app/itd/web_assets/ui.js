@@ -79,17 +79,23 @@ function enhanceSelect(select){
  });
  select.addEventListener('change',()=>queueMicrotask(sync));select.addEventListener('smart-sync',sync);
 }
-function fieldLabel(el){return (el.closest('label')?.querySelector('span')?.textContent||el.getAttribute('aria-label')||el.name||'Обязательное поле').replace(/\s*\*\s*$/,'').trim();}
-function markInvalid(el){el.setAttribute('aria-invalid','true');el.closest('.field')?.classList.add('field-invalid');}
-function clearInvalid(el){const field=el.closest('.field');el.removeAttribute('aria-invalid');field?.classList.remove('field-invalid');field?.querySelectorAll('[aria-invalid]').forEach(item=>item.removeAttribute('aria-invalid'));}
-function validationMessage(labels){labels=[...new Set(labels)];return labels.length===1?'Пожалуйста, заполните поле «'+labels[0]+'».':'Пожалуйста, заполните поля:\n'+labels.map(s=>'• «'+s+'»').join('\n');}
+const fieldErrors=new WeakMap();let fieldErrorSeq=0;
+function placeFieldError(el,error){const field=el.closest('.field');if(field){field.append(error);return;}const choice=el.closest('label.choice');if(choice){choice.after(error);return;}el.parentElement?.append(error);}
+function setFieldError(el,message){
+ let error=fieldErrors.get(el);
+ if(!error||!error.isConnected){error=document.createElement('span');error.className='field-error';error.id='field-error-'+(++fieldErrorSeq);error.setAttribute('role','alert');fieldErrors.set(el,error);placeFieldError(el,error);}
+ error.textContent=message;
+ const ids=(el.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean);if(!ids.includes(error.id))el.setAttribute('aria-describedby',[...ids,error.id].join(' '));
+}
+function clearFieldError(el){const error=fieldErrors.get(el);if(error){const id=error.id;error.remove();fieldErrors.delete(el);const ids=(el.getAttribute('aria-describedby')||'').split(/\s+/).filter(item=>item&&item!==id);if(ids.length)el.setAttribute('aria-describedby',ids.join(' '));else el.removeAttribute('aria-describedby');}}
+function invalidMessage(el){if(el.required&&(el.type==='checkbox'?!el.checked:!el.value.trim()))return 'Обязательное поле';if(el.type==='email')return 'Укажите корректный адрес электронной почты';return 'Проверьте значение';}
+function markInvalid(el,message=invalidMessage(el)){el.setAttribute('aria-invalid','true');el.closest('.field')?.classList.add('field-invalid');el.closest('label.choice')?.classList.add('choice-invalid');setFieldError(el,message);}
+function clearInvalid(el){const field=el.closest('.field');el.removeAttribute('aria-invalid');field?.classList.remove('field-invalid');el.closest('label.choice')?.classList.remove('choice-invalid');clearFieldError(el);field?.querySelectorAll('[aria-invalid]').forEach(item=>item.removeAttribute('aria-invalid'));}
 function validateInputs(root){
  const controls=[...root.querySelectorAll('input,select,textarea')].filter(el=>!el.classList.contains('smart-input')&&!el.disabled);
- const invalid=controls.filter(el=>{const bad=(el.required&&(!el.value.trim()||el.type==='checkbox'&&!el.checked))||!el.checkValidity();if(bad)markInvalid(el);else clearInvalid(el);return bad;});
+ const invalid=controls.filter(el=>{const bad=(el.required&&(!el.value.trim()||el.type==='checkbox'&&!el.checked))||!el.checkValidity();if(bad)markInvalid(el,invalidMessage(el));else clearInvalid(el);return bad;});
  if(!invalid.length)return true;
  for(const control of invalid){for(let parent=control.parentElement;parent&&parent!==root;parent=parent.parentElement)if((parent.tagName==='DETAILS'||parent.hasAttribute('data-disclosure')))parent.open=true;}
- const missing=invalid.filter(el=>el.required&&!el.value.trim());
- notice(missing.length===invalid.length?validationMessage(invalid.map(fieldLabel)):'Пожалуйста, проверьте заполнение полей:\n'+invalid.map(el=>'• «'+fieldLabel(el)+'»').join('\n'));
  const el=invalid[0];(el.closest('.smart-select')?.querySelector('.smart-input')||el).focus();return false;
 }
 function showWorkspaceErrors(fields){
@@ -97,7 +103,7 @@ function showWorkspaceErrors(fields){
  if(first.startsWith('object.'))navigate('object');
  if(first.startsWith('participants.')){orgIndex=Number(first.split('.')[1]);navigate('participants');}
  if(first.startsWith('projects.'))navigate('rd');
- for(const field of fields){const el=[...document.querySelectorAll('[data-path]')].find(el=>el.dataset.path===field.path);if(el)markInvalid(el);}
+ for(const field of fields){const el=[...document.querySelectorAll('[data-path]')].find(el=>el.dataset.path===field.path);if(el)markInvalid(el,'Обязательное поле');}
  const target=document.querySelector('[aria-invalid="true"]');target?.focus();
 }
 function updateDatabaseStatus(state){const el=document.querySelector('#database-status');if(!el||el.dataset.state===state)return;el.dataset.state=state;el.title=el.querySelector('span').textContent={ready:'Соединение есть',offline:'Нет связи с базой',session:'Сеанс завершён',checking:'Проверка базы…'}[state];}
@@ -107,8 +113,8 @@ async function checkDatabaseStatus(){
  try{const response=await fetch('/api/status',{headers:{'X-ITD-Token':token},signal:AbortSignal.timeout(5000)});if(response.status===403){updateDatabaseStatus('session');if(requestToken&&token===requestToken)suspendWorkspace();return;}const value=await response.json();updateDatabaseStatus(response.ok&&value.database==='ready'?'ready':'offline');}
  catch(_){updateDatabaseStatus('offline');}
 }
-document.addEventListener('input',e=>{if(e.target.closest('.field-invalid'))clearInvalid(e.target);});
-document.addEventListener('change',e=>{if(e.target.closest('.field-invalid'))clearInvalid(e.target);});
+document.addEventListener('input',e=>{if(e.target.closest('.field-invalid,.choice-invalid'))clearInvalid(e.target);});
+document.addEventListener('change',e=>{if(e.target.closest('.field-invalid,.choice-invalid'))clearInvalid(e.target);});
 
 // Общие правила таблиц: одна типографика и одинаковое поведение во всех вкладках.
 function displayTableDate(value){return /^\d{4}-\d{2}-\d{2}$/.test(value||'')?value.split('-').reverse().join('.'):value;}

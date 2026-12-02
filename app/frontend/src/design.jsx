@@ -64,7 +64,7 @@ function enhancePrimitives(){
   primitive(button,'button-'+(button.classList.contains('danger')?'destructive':button.classList.contains('ghost')?'ghost':button.classList.contains('secondary')?'secondary':'primary'));
  }
  for(const [selector,key] of [['.card:not(details)','card'],['.pill','badge'],['.table-scroll table','table']])document.querySelectorAll(selector).forEach(node=>{if(!isReactOwned(node)&&!node.closest('.knowledge-text')&&!(key==='table'&&(node.closest('[data-document-table]')||node.closest('form'))))primitive(node,key);});
- for(const node of document.querySelectorAll('h1,h2,h3,h4'))if(!isReactOwned(node))primitive(node,'heading-'+node.tagName.slice(1));
+ for(const node of document.querySelectorAll('h1,h2,h3,h4'))if(!isReactOwned(node)&&!node.closest('.astryx-section'))primitive(node,'heading-'+node.tagName.slice(1));
 }
 const selectHosts=new WeakMap();
 function NativeSelector({select,label,value:externalValue}){
@@ -115,7 +115,7 @@ function enhanceTabs(){
  }
 }
 function SectionTabs({label,value,items,onChange}){
- return <TabList value={value} onChange={onChange} size="lg" aria-label={label}>{items.map(item=>item.options?<TabMenu key={item.label} label={item.label} options={item.options}/>:<Tab key={item.value} value={item.value} label={item.label}/>)}</TabList>;
+ return <TabList value={value} onChange={onChange} size="lg" aria-label={label}>{items.map(item=><Tab key={item.value} value={item.value} label={item.label}/>)}</TabList>;
 }
 const nativeContentNodes=['#breadcrumbs','.context','main'].map(sel=>document.querySelector(sel)).filter(Boolean);
 const shellHost=document.createElement('div');shellHost.id='shell-root';document.body.prepend(shellHost);
@@ -145,10 +145,40 @@ function ConnectionIndicator(){
 }
 function Header(){const [,redraw]=useState(0);React.useEffect(()=>{const refresh=()=>redraw(n=>n+1);document.addEventListener('itd:appearance',refresh);return()=>document.removeEventListener('itd:appearance',refresh);},[]);return <TopNav label="АСУПС" heading={<TopNavHeading heading={<span className="brand-title" title="Автоматизированная система управления процессом стройки">АСУПС<ConnectionIndicator/></span>} logo={<span className="workspace-logo" aria-hidden="true" dangerouslySetInnerHTML={{__html:headerLogo}}/>}/>} endContent={<div className="header-actions"><Selector label="Тема оформления" isLabelHidden variant="ghost" value={selectedTheme} options={Object.keys(themes).map(value=>({value,label:({neutral:'Neutral',stone:'Stone',butter:'Butter',gothic:'Gothic',y2k:'Y2K'})[value]}))} onChange={changeTheme}/><Button label={document.documentElement.dataset.theme==='dark'?'Светлая тема':'Тёмная тема'} variant="ghost" onClick={()=>document.dispatchEvent(new Event('itd:theme-toggle'))}/><NotificationsControl/><IconButton data-account-open="" label="Настройки" tooltip="Настройки" variant="secondary" icon={<Icon icon="itd:settings"/>} onClick={()=>document.getElementById('account-open')?.click()}/><AccountControl/></div>}/>;}
 function WorkspaceShell({rail,view,assistant}){const [isOpen,onOpenChange]=useState(false);React.useEffect(()=>onOpenChange(false),[view]);React.useEffect(()=>{const close=()=>onOpenChange(false);document.addEventListener('itd:assistant-open',close);return()=>document.removeEventListener('itd:assistant-open',close);},[]);return <AppShell variant="section" contentPadding={0} topNav={<Header/>} sideNav={rail} mobileNav={{breakpoint:'md',isOpen,onOpenChange}}><div className="assistant-workspace"><NativeContent/><AssistantPanel key={(assistant?.workspaceId||'')+':'+(assistant?.userId||'')} config={assistant}/></div></AppShell>;}
-function renderNav(items,view,go,trail=[],assistant){
+// Пункты меню «Документация» повторяют вкладки раздела ИД; «Комплекты» открывают первыми.
+const DOC_NAV_ITEMS=[['package-sets','Комплекты'],['registry','Реестр документации'],['documents','Основные документы'],['delivery','Сдача'],['schemes','Схемы'],['templates','Шаблоны документов']];
+const JOURNAL_NAV_ITEMS=[['ojr','Общий журнал'],['journal','Входной контроль'],['cable','Прокладка кабеля']];
+const DOC_VIEWS=DOC_NAV_ITEMS.map(([value])=>value),JOURNAL_VIEWS=JOURNAL_NAV_ITEMS.map(([value])=>value);
+const JOURNAL_ACTIVE=[...JOURNAL_VIEWS,'work'];
+function GroupedNav({view,go,assistant}){
+ const [open,setOpen]=useState({docs:DOC_VIEWS.includes(view),journals:JOURNAL_ACTIVE.includes(view)});
+ React.useEffect(()=>{setOpen(current=>{const next={...current};if(DOC_VIEWS.includes(view))next.docs=true;if(JOURNAL_ACTIVE.includes(view))next.journals=true;return next.docs===current.docs&&next.journals===current.journals?current:next;});},[view]);
+ const collapsed=(key)=>({isCollapsed:!open[key],onCollapsedChange:isCollapsed=>setOpen(current=>({...current,[key]:!isCollapsed}))});
+ return <SideNav className="workspace-nav" aria-label="Рабочее пространство" footer={<WorkspaceStatus/>} collapsible resizable={{defaultWidth:244,minWidth:160,maxWidth:340,autoSaveId:"itd.workspace.nav"}}>
+  <SideNavSection title="Объект">
+   <SideNavItem label="Обзор" icon={navIcon('home')} isSelected={view==='overview'} onClick={()=>go('overview')}/>
+   <SideNavItem label="Объект" icon={navIcon('building')} isSelected={view==='object'} onClick={()=>go('object')}/>
+   <SideNavItem label="Разделы РД" icon={navIcon('file')} isSelected={view==='rd'} onClick={()=>go('rd')}/>
+   <SideNavItem label="Участники" icon={navIcon('user')} isSelected={view==='participants'} onClick={()=>go('participants')}/>
+   <SideNavItem label="Ресурсы" icon={navIcon('bricks')} isSelected={['resources','incoming','facts'].includes(view)} onClick={()=>go('resources')}/>
+  </SideNavSection>
+  <SideNavSection title="Работа">
+   <SideNavItem label="Документация" icon={navIcon('list')} collapsible={collapsed('docs')}>
+    {DOC_NAV_ITEMS.map(([value,label])=><SideNavItem key={value} label={label} isSelected={view===value} onClick={()=>go(value)}/>)}
+   </SideNavItem>
+   <SideNavItem label="Журналы" icon={navIcon('journal')} collapsible={collapsed('journals')}>
+    {JOURNAL_NAV_ITEMS.map(([value,label])=><SideNavItem key={value} label={label} isSelected={view===value||(value==='ojr'&&view==='work')} onClick={()=>go(value)}/>)}
+   </SideNavItem>
+   <SideNavItem label="Задачи" icon={navIcon('check')} isSelected={view==='tasks'} onClick={()=>go('tasks')}/>
+   <SideNavItem label="Замечания" icon={navIcon('alert')} isSelected={view==='remarks'} onClick={()=>go('remarks')}/>
+  </SideNavSection>
+  <SideNavSection title="Инструменты"><AssistantNavItem config={assistant}/></SideNavSection>
+ </SideNav>;
+}
+function renderNav(items,view,go,trail=[],assistant,options={}){
  const objectPicker=document.getElementById('overview-object-picker');
  if(objectPicker)objectPicker.hidden=view!=='overview';
- const rail=<SideNav className="workspace-nav" aria-label="Рабочее пространство" footer={<WorkspaceStatus/>} collapsible resizable={{defaultWidth:244,minWidth:160,maxWidth:340,autoSaveId:"itd.workspace.nav"}}><SideNavSection title="Объект">{items.map(([key,label,svg])=><SideNavItem key={key} label={label} title={label} icon={navIcon(svg)} isSelected={view===key||key==='resources'&&['incoming','facts'].includes(view)||key==='registry'&&['documents','schemes','templates','check','delivery','package-sets'].includes(view)||key==='ojr'&&['journal','cable','work'].includes(view)} onClick={()=>go(key)}/>)}</SideNavSection><SideNavSection title="Инструменты"><AssistantNavItem config={assistant}/></SideNavSection></SideNav>;
+ const rail=options.grouped?<GroupedNav view={view} go={go} assistant={assistant}/>:<SideNav className="workspace-nav" aria-label="Рабочее пространство" footer={<WorkspaceStatus/>} collapsible resizable={{defaultWidth:244,minWidth:160,maxWidth:340,autoSaveId:"itd.workspace.nav"}}><SideNavSection title="Объект">{items.map(([key,label,svg])=><SideNavItem key={key} label={label} title={label} icon={navIcon(svg)} isSelected={view===key||key==='resources'&&['incoming','facts'].includes(view)||key==='registry'&&['documents','schemes','templates','delivery','package-sets'].includes(view)||key==='ojr'&&['journal','cable','work'].includes(view)} onClick={()=>go(key)}/>)}</SideNavSection><SideNavSection title="Инструменты"><AssistantNavItem config={assistant}/></SideNavSection></SideNav>;
  mount(shellHost,<WorkspaceShell rail={rail} view={view} assistant={assistant}/>);
 
  const crumbs=document.getElementById('breadcrumbs');if(crumbs)mount(crumbs,<Breadcrumbs aria-label="Путь страницы">{trail.map((crumb,i)=>i<trail.length-1&&crumb.view?<BreadcrumbItem key={i} onClick={()=>go(crumb.view)}>{crumb.label}</BreadcrumbItem>:<BreadcrumbItem key={i} isCurrent>{crumb.label}</BreadcrumbItem>)}</Breadcrumbs>);schedule();

@@ -1,0 +1,69 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {JSDOM,VirtualConsole} from '../dependencies.mjs';
+const bundle=await readFile(new URL('../../../app/itd/web_assets/design.js',import.meta.url),'utf8');
+const tick=()=>new Promise(resolve=>setTimeout(resolve,35));
+async function until(fn){for(let i=0;i<80;i++){if(fn())return;await tick();}assert.ok(fn(),'UI did not settle');}
+function setup(content='<div id="content"></div>'){
+ const errors=[],log=new VirtualConsole();log.on('jsdomError',e=>errors.push(e));log.on('error',e=>errors.push(e));
+ const dom=new JSDOM(`<html data-theme="light"><body><div id="breadcrumbs"></div><main>${content}<div id="actions"></div></main><div id="command-root"></div></body></html>`,{url:'http://localhost/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:log});
+ const w=dom.window,d=w.document;
+ w.CSS={supports:()=>false,escape:value=>value};w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
+ w.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};w.IntersectionObserver=class{observe(){}unobserve(){}disconnect(){}};
+ w.HTMLElement.prototype.scrollIntoView=function(){};w.HTMLElement.prototype.scrollTo=function(){};
+ w.eval(bundle);return {dom,w,d,errors};
+}
+
+test('grouped sidebar keeps working destinations and uses full journal names',async()=>{
+ const {dom,w,d,errors}=setup(),navigated=[];
+ w.ITDDesign.renderNav([],'registry',view=>navigated.push(view),[],{userId:1,role:'editor',workspaceId:'db',getToken:()=>'fixture'},{grouped:true});
+ await until(()=>d.querySelector('.workspace-nav button'));
+ const buttons=[...d.querySelectorAll('.workspace-nav button')];
+ const labels=buttons.map(button=>button.textContent.trim());
+ for(const label of ['Обзор','Объект','Разделы РД','Участники','Ресурсы','Документация','Журналы','Задачи','Замечания','Комплекты','Реестр документации','Общий журнал','Входной контроль','Прокладка кабеля'])assert.ok(labels.includes(label),'Missing grouped navigation item: '+label);
+ const docLabels=['Комплекты','Реестр документации','Основные документы','Сдача','Схемы','Шаблоны документов'];
+ const positions=docLabels.map(label=>labels.indexOf(label));
+ assert.ok(positions.every(position=>position>=0),'Every documentation destination must be in the menu');
+ assert.deepEqual(positions,[...positions].sort((a,b)=>a-b),'Documentation items must follow the declared order');
+ assert.ok(!labels.includes('Проверка'),'Проверка must not be present in the navigation');
+ const sectionsButton=buttons.find(button=>button.textContent.trim()==='Разделы РД');
+ assert.ok(sectionsButton,'Разделы РД must stay one button');
+ assert.equal(sectionsButton.hasAttribute('aria-expanded'),false,'Разделы РД must not expand a list');
+ sectionsButton.click();
+ assert.deepEqual(navigated,['rd']);
+ assert.equal(errors.length,0,errors.map(error=>error.detail?.stack||error.message).join('\n'));
+ dom.window.close();
+});
+
+test('section tabs render sub-tabs left to right without a dropdown',async()=>{
+ const {dom,w,d,errors}=setup('<div id="section-tabs" class="section-tabs"></div>');
+ const changes=[];
+ w.ITDDesign.renderSectionTabs(d.getElementById('section-tabs'),{label:'Разделы ОЖР',value:'2',onChange:value=>changes.push(value),items:[['0','Титульный лист'],['1','Персонал'],['2','Журналы'],['3','Работы'],['4','Строительный контроль'],['5','Документы'],['6','Госстройнадзор']].map(([value,label])=>({value,label}))});
+ await until(()=>d.querySelectorAll('#section-tabs [data-tab-value]').length===7);
+ assert.equal(d.querySelectorAll('#section-tabs [data-tab-menu]').length,0,'Section tabs must not contain a dropdown');
+ assert.equal(d.querySelectorAll('#section-tabs [data-tab-value]').length,7);
+ const work=d.querySelector('#section-tabs [data-tab-value="3"]');
+ work.click();
+ await tick();
+ assert.deepEqual(changes,['3']);
+ assert.equal(errors.length,0,errors.map(error=>error.detail?.stack||error.message).join('\n'));
+ dom.window.close();
+});
+
+test('section headings keep native markup and section padding is reset everywhere',async()=>{
+ const {dom,w,d,errors}=setup('<div id="content" class="content-stack"><section data-astryx-section><div class="card-title"><h3 id="section-heading">Заголовок раздела</h3></div><p>Текст</p></section></div>');
+ await until(()=>d.querySelector('.section-island [data-native-content] h3'));
+ assert.equal(d.getElementById('section-heading').classList.contains('astryx-heading'),false,'Section headings must not receive the Astryx heading primitive');
+ const css=await readFile(new URL('../../../app/itd/web_assets/design.css',import.meta.url),'utf8');
+ assert.match(css,/\.astryx-section[^{]*\{[^}]*--astryx-section-padding:0/);
+ assert.match(css,/\.astryx-section \[data-native-content\]\{[^}]*gap:var\(--workspace-gap\)/);
+ assert.match(css,/\.astryx-section \[data-native-content\]>\.project-row\{[^}]*padding:0/);
+ assert.match(css,/\.astryx-section>:is\(\.card-title,h1,h2,h3,h4\)\{[^}]*margin-block-start/);
+ assert.match(css,/\.card-title\{margin:0\}/);
+ assert.match(css,/th,\.astryx-table-header-cell\{text-align:center!important\}/);
+ assert.match(css,/\.astryx-table-header-cell button[^{]*\{[^}]*justify-content:center/);
+ assert.match(css,/\.workspace-nav \.astryx-side-nav-item \.astryx-icon\[data-size="?sm"?\][^{]*\{[^}]*width:19px/);
+ assert.equal(errors.length,0,errors.map(error=>error.detail?.stack||error.message).join('\n'));
+ dom.window.close();
+});

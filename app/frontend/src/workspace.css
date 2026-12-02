@@ -12,10 +12,10 @@ body{margin:0;display:block;color:var(--ink);background:var(--paper)}
 .header-actions{display:flex;align-items:center;gap:8px;min-width:0}
 .header-actions [data-account-open] svg{width:19px;height:19px;flex:none}
 .workspace-nav{height:100%;background:var(--surface)}
-.nav-glyph{display:inline-flex;align-items:center;flex:none}.nav-glyph svg{width:16px;height:16px}
+.nav-glyph{display:inline-flex;align-items:center;flex:none}.nav-glyph svg{width:19px;height:19px}
 /* Astryx считает размер иконки в rem от базовых 14 px; навигация сохраняет
    16 px макета, зона загрузки — 24 px. */
-.workspace-nav .astryx-side-nav-item .astryx-icon[data-size="sm"],.astryx-mobile-nav .astryx-side-nav-item .astryx-icon[data-size="sm"]{width:16px;height:16px;font-size:16px}
+.workspace-nav .astryx-side-nav-item .astryx-icon[data-size="sm"],.astryx-mobile-nav .astryx-side-nav-item .astryx-icon[data-size="sm"]{width:19px;height:19px;font-size:19px}
 .workspace-content{min-width:0;padding:var(--workspace-padding);max-width:1560px;width:100%;margin-inline:auto}
 .context{margin:0 0 14px;padding:0 0 14px;width:100%;max-width:none;gap:16px;display:flex;align-items:end}
 .context>div{flex:1;min-width:0;max-width:none}.context-label{display:block;margin-bottom:6px}
@@ -27,6 +27,11 @@ main.no-sidebar{grid-template-columns:minmax(0,1fr)}.main-content{min-width:0;wi
 .content-stack{display:flex;flex-direction:column;gap:12px}.content-stack>.title-row{margin-bottom:0}.content-stack>.card,.content-stack>.tabs,.content-stack>.panel-nav,.content-stack>.section-toolbar{margin-bottom:0}
 .card{margin:0 0 16px;box-shadow:none}.card-title{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:16px;font-weight:600;line-height:1.5}.card-title>.icon{width:auto;height:auto;background:none;color:var(--muted);display:inline-flex}
 .grid,.grid.three{gap:var(--workspace-gap)}.field{min-width:0}.field>span,.context-label,.astryx-side-nav-section>div:first-child>span>span:first-child{font-size:13px;font-weight:500;line-height:1.5;color:var(--ink);letter-spacing:normal;text-transform:none}.field>span{margin-bottom:6px}
+.field>.field-error,label.choice+.field-error{display:block;margin:4px 0 0;font-size:12px;font-weight:400;line-height:1.5;color:var(--color-text-error,var(--error))}
+.field-invalid .itd-field-control,.field-invalid .astryx-selector,.field-invalid .astryx-date-input{border-color:var(--color-text-error,var(--error))!important}
+
+.choice-invalid{color:var(--color-text-error,var(--error))}
+
 /* Native form controls use the same real Astryx frame as React fields. */
 .itd-field-control{width:100%;min-width:0;box-sizing:border-box}
 .itd-field-control>input,.itd-field-control>textarea{width:100%;min-width:0;min-height:0;margin:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;box-shadow:none;outline:none}
@@ -97,6 +102,9 @@ button.account-avatar{width:36px;height:36px;min-height:36px;border-radius:50%;p
 .table-scroll table.table-sized{table-layout:fixed;min-width:var(--table-width);width:100%}
 .table-scroll .table-sized :is(th,td):not([colspan]){min-width:0;width:auto;max-width:none;overflow:hidden;text-overflow:ellipsis}
 .table-scroll .table-sized th,.table-scroll .table-sized td{padding:10px 12px;font-size:13px;line-height:1.5;background:var(--surface);border-bottom:1px solid var(--line)}
+th,.astryx-table-header-cell{text-align:center!important}
+.astryx-table-header-cell>div{text-align:center}
+.astryx-table-header-cell button,.table-scroll th button{justify-content:center;text-align:center}
 .table-scroll .table-sized th{background:var(--subtle);font-size:12px;font-weight:600}
 .table-scroll .table-sized .table-fill{padding:0}
 .table-scroll td.empty{height:100px}
@@ -195,7 +203,7 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
 .title-row{margin:0;padding-bottom:var(--workspace-caption-space)}
 .title-row>div{display:flex;flex-direction:column;gap:var(--workspace-gap)}
 .title-row h1,.title-row .subtitle{margin:0}
-.card>.card-title,.card>.hint,.card>.subtitle,.journal-purpose{padding-bottom:var(--workspace-caption-space)}
+.card>.hint,.card>.subtitle,.journal-purpose{padding-bottom:var(--workspace-caption-space)}
 .card>.card-title+.hint,.card>.card-title+.subtitle{margin:0}
 .grid,.grid.three,.org-list,.summary-grid,.document-actions,.object-cards{gap:var(--workspace-gap)}
 .toolbar,.section-toolbar,.tabs,.panel-nav,.journal-sections{margin:0}
@@ -334,6 +342,17 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
 [data-delete-error]:not([hidden]){padding:var(--workspace-padding);border:1px solid var(--color-border-danger,var(--dialog-line));border-radius:var(--radius-container);color:var(--color-text-danger,var(--ink))}
 /* Astryx React cards and disclosures share the same layout contract as the
    retained native forms. The animated disclosure wrapper stays untouched. */
+.astryx-section,.section-island{--astryx-section-padding:0!important;--astryx-section-padding-block:0!important;--astryx-section-padding-block-start:0!important;--astryx-section-padding-block-end:0!important;--astryx-section-padding-inline:0!important;--astryx-section-padding-inline-start:0!important;--astryx-section-padding-inline-end:0!important;--container-padding-block-start:0!important;--container-padding-block-end:0!important;--container-padding-inline-start:0!important;--container-padding-inline-end:0!important;padding:0!important}
+.astryx-section{display:flex;flex-direction:column;gap:var(--workspace-gap);min-width:0}
+.astryx-section>*:not([data-native-content]){margin-block:0}
+.astryx-section>:is(.card-title,h1,h2,h3,h4){margin-block-start:var(--workspace-caption-space);padding-bottom:0}
+.card-title{margin:0}
+.astryx-section [data-native-content]{display:flex;flex-direction:column;gap:var(--workspace-gap);min-width:0}
+.astryx-section [data-native-content]>*{margin-block:0}
+.astryx-section [data-native-content] :is(h1,h2,h3,h4){margin-block:0}
+.astryx-section [data-native-content]>:is(.card-title,.hint,.subtitle,h1,h2,h3,h4){padding-bottom:0}
+.astryx-section [data-native-content]>:is(.card-title,h1,h2,h3,h4){margin-block-start:var(--workspace-caption-space)}
+.astryx-section [data-native-content]>.project-row{padding:0;margin:0}
 .astryx-card{display:flex;flex-direction:column;padding:var(--workspace-padding);gap:var(--workspace-gap);min-width:0;margin:0}
 .astryx-card>:not([hidden]){margin-block:0}
 .astryx-card>:is(h2,h3,h4,.hint,.subtitle){padding-bottom:var(--workspace-caption-space)}
@@ -419,3 +438,4 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
  .write-preview-compare .write-preview-field dt{grid-column:1/-1}
  .write-preview-compare .write-preview-value-label{position:static;display:block;width:auto;height:auto;clip-path:none;color:var(--muted);font-size:.875rem}
 }
+@layer legacy{.field-invalid .itd-field-control>input,.field-invalid .itd-field-control>textarea,.field-invalid .astryx-date-input input{border-color:transparent!important;box-shadow:none!important}}

@@ -98,6 +98,7 @@ class WorkspaceTests(WorkspaceFixture, unittest.TestCase):
         with self.assertRaises(WorkspaceValidationError) as result:validate_workspace_required(data)
         error=result.exception
         self.assertTrue(str(error).startswith('Пожалуйста, заполните поля:'))
+        self.assertNotIn('•',str(error))
         self.assertEqual(error.fields[0],{'path':'object.name','label':'Полное наименование объекта'})
         self.assertEqual(len(error.fields),6)
         validate_workspace_required({'object':{'name':'Объект'},'participants':[{'full_name':'Организация','representatives':[{'last_name':'Иванов','position':'Инженер'}]}]})
