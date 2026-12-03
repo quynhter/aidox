@@ -89,7 +89,7 @@
       },
       "limitations": [
         "Подготовленные ИИ выдержки, а не полный текст",
-        "Комплект форм шире выдержек; поля штатной формы № 18 живут в app/templates/forms.json"
+        "Комплект форм шире выдержек; поля штатной формы № 18 живут в app/templates/templates.json"
       ],
       "updated_at": "2026-12-01"
     },
@@ -322,8 +322,8 @@
       "integrity": null,
       "records": {"files": 359},
       "provenance": {"type": "authored", "retrieved_at": null},
-      "links": {"archive": "app/templates/itd-forms.zip", "forms": "app/templates/forms.json", "originals": "app/templates/forms"},
-      "limitations": ["runtime TPL_*.docx вне Git; переименование ломает пути в существующих БД", "Единый forms.json заменил удалённый app/forms: каталог, поля, контракты, связи и группы дат"],
+      "links": {"archive": "app/templates/itd-forms.zip", "forms": "app/templates/templates.json", "originals": "app/templates/forms"},
+      "limitations": ["runtime TPL_*.docx вне Git; переименование ломает пути в существующих БД", "Единый templates.json заменил удалённый app/forms: каталог, поля, контракты, связи и группы дат"],
       "updated_at": "2026-12-01"
     },
     {

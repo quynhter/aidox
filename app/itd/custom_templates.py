@@ -8,13 +8,14 @@ from zipfile import BadZipFile, ZipFile
 
 from xml.etree import ElementTree
 from .acts import register_form
+from .layout import path_component
 from .document_bindings import COLUMNS, EXCLUDE, TABLES, value_type
 
 NAME = r'[A-Za-z][A-Za-z0-9_]*'
 TEMPLATE_CODE = re.compile(r'TPL_[a-f0-9]{32}')
 MARKER = re.compile(r'{{\s*(' + NAME + r'(?:\.' + NAME + r')*)\s*}}')
-LOOP = re.compile(r'{%\s*(?:tr\s+)?for\s+(' + NAME + r')\s+in\s+(' + NAME + r')\s*%}')
-END = re.compile(r'{%\s*(?:tr\s+)?endfor\s*%}')
+LOOP = re.compile(r'{%\s*(?:(?:tr|p)\s+)?for\s+(' + NAME + r')\s+in\s+(' + NAME + r')\s*%}')
+END = re.compile(r'{%\s*(?:(?:tr|p)\s+)?endfor\s*%}')
 IF_FIELD = re.compile(r'{%\s*if\s+(' + NAME + r')\s*%}')
 END_IF = re.compile(r'{%\s*endif\s*%}')
 W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
@@ -46,6 +47,41 @@ def table_rows(root, part_name, *, include_single=False):
                 continue
             if include_single or len({key.removeprefix(source+'.') for key in markers}) > 1:
                 yield row, source
+
+
+def inspect_xlsx(data):
+    from io import BytesIO
+    from openpyxl import load_workbook
+    book = load_workbook(BytesIO(data), data_only=False)
+    fields = {}
+    for sheet in book.worksheets:
+        for row in sheet.iter_rows():
+            loop = None
+            for cell in row:
+                value = cell.value
+                if not isinstance(value, str):
+                    continue
+                marker = re.search(r'\{\{\s*([A-Za-z_][A-Za-z_0-9.]*)\s*\}\}', value)
+                loop_marker = re.search(r'{%\s*row\s+for\s+(\w+)\s+in\s+([A-Za-z_][A-Za-z_0-9.]*)\s*%}', value)
+                if loop_marker:
+                    loop = loop_marker.groups()
+                    fields.setdefault(loop[1], {'key': loop[1], 'kind': 'table', 'source': loop[1], 'fields': []})
+                if marker:
+                    key = marker.group(1)
+                    if loop:
+                        column = key.removeprefix(loop[0] + '.')
+                        fields[loop[1]]['fields'].append({'key': column, 'kind': 'reference',
+                                                          'source': 'item.' + column})
+                    else:
+                        fields.setdefault(key, {'key': key, 'kind': 'literal', 'value': ''})
+    book.close()
+    return list(fields.values())
+
+
+def inspect_template(content, filename=''):
+    if str(filename).lower().endswith('.xlsx'):
+        return inspect_xlsx(content)
+    return inspect_doc(content)
 
 
 def inspect_doc(data):
@@ -150,8 +186,12 @@ def write_file(path, content):
         staged.unlink(missing_ok=True)
 
 
-def change_file(c, directory, code, revision, content):
-    path = directory/(code+'.docx')
+def _template_path(directory, code, filename):
+    return directory / (code + ('.xlsx' if str(filename).lower().endswith('.xlsx') else '.docx'))
+
+
+def change_file(c, directory, code, revision, content, filename=''):
+    path = _template_path(directory, code, filename)
     if path.is_symlink():
         raise ValueError('Недопустимый путь шаблона')
     previous = path.read_bytes() if path.exists() else None
@@ -176,24 +216,24 @@ def template_operation(c, op, data, directory):
     code = data.get('code')
     if code:
         row = c.execute('SELECT * FROM document_templates WHERE code=? AND deleted=0',(code,)).fetchone()
-        if not row or not TEMPLATE_CODE.fullmatch(code): raise ValueError('Шаблон не найден')
+        if not row or path_component(code) != code: raise ValueError('Шаблон не найден')
     if op in ('download','delete') and not code:
         raise ValueError('Выберите шаблон')
     if op=='download':
-        return {'content':base64.b64encode((directory/(code+'.docx')).read_bytes()).decode(),'name':row['original_name']}
+        return {'content':base64.b64encode(_template_path(directory,code,row['original_name']).read_bytes()).decode(),'name':row['original_name']}
     content = base64.b64decode(data['content'], validate=True) if data.get('content') else None
-    detected = inspect_doc(content) if content is not None else None
+    detected = inspect_template(content, data.get('original_name', '')) if content is not None else None
     if op=='inspect':
         if detected is None:
             if not code:
                 raise ValueError('Добавьте DOCX')
-            detected = inspect_doc((directory/(code+'.docx')).read_bytes())
+            detected = inspect_template(_template_path(directory,code,row['original_name']).read_bytes(), row['original_name'])
         return {'fields':detected,'schema':schema(c),'row_detection_version':2}
     if code and data.get('revision') != row['revision']: raise ValueError('Шаблон уже изменён')
     if op=='delete':
         c.execute('UPDATE document_templates SET deleted=1,revision=revision+1 WHERE code=?',(code,))
         if not c.execute('SELECT 1 FROM acts WHERE act_type=?',(code,)).fetchone():
-            change_file(c,directory,code,row['revision']+1,None)
+            change_file(c,directory,code,row['revision']+1,None,row['original_name'])
         return {'ok':True}
     name = required_text(data.get('name'),'наименование')
     form_set = required_text(data.get('form_set'),'комплект форм')
@@ -202,7 +242,7 @@ def template_operation(c, op, data, directory):
         raise ValueError('Выберите документ DOCX')
     if not code and content is None: raise ValueError('Добавьте DOCX')
     if detected is None:
-        detected = inspect_doc((directory/(code+'.docx')).read_bytes())
+        detected = inspect_template(_template_path(directory,code,row['original_name']).read_bytes(), row['original_name'])
     if field_shape(detected)!=field_shape(data['fields']):
         raise ValueError('Поля настройки не совпадают с полями файла')
     code = code or getattr(c, 'preview_template_code', None) or 'TPL_'+uuid4().hex
@@ -211,5 +251,5 @@ def template_operation(c, op, data, directory):
         ON CONFLICT(code) DO UPDATE SET form_set=excluded.form_set,original_name=excluded.original_name,
         revision=revision+1""",(code,form_set,filename))
     if content is not None:
-        change_file(c,directory,code,row['revision']+1 if data.get('code') else 1,content)
+        change_file(c,directory,code,row['revision']+1 if data.get('code') else 1,content,filename)
     return {'code':code}

@@ -16,6 +16,10 @@ body{margin:0;display:block;color:var(--ink);background:var(--paper)}
 /* Astryx считает размер иконки в rem от базовых 14 px; навигация сохраняет
    16 px макета, зона загрузки — 24 px. */
 .workspace-nav .astryx-side-nav-item .astryx-icon[data-size="sm"],.astryx-mobile-nav .astryx-side-nav-item .astryx-icon[data-size="sm"]{width:19px;height:19px;font-size:19px}
+/* В свёрнутом рейле пункты вне разделов («Обзор», «Задачи») растянуты на всю
+   полосу, и их квадрат шире неё: значок уезжает к правому краю и выделение
+   обрезается. Пункты разделов рейл центрирует сам; повторяем это для одиночных. */
+.workspace-nav>div>div:has(>.astryx-side-nav-item[aria-label]){align-items:center}
 .workspace-content{min-width:0;padding:var(--workspace-padding);max-width:1560px;width:100%;margin-inline:auto}
 .context{margin:0 0 14px;padding:0 0 14px;width:100%;max-width:none;gap:16px;display:flex;align-items:end}
 .context>div{flex:1;min-width:0;max-width:none}.context-label{display:block;margin-bottom:6px}
@@ -350,7 +354,9 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
 [data-delete-error]:not([hidden]){padding:var(--workspace-padding);border:1px solid var(--color-border-danger,var(--dialog-line));border-radius:var(--radius-container);color:var(--color-text-danger,var(--ink))}
 /* Astryx React cards and disclosures share the same layout contract as the
    retained native forms. The animated disclosure wrapper stays untouched. */
-.astryx-section,.section-island{--astryx-section-padding:0!important;--astryx-section-padding-block:0!important;--astryx-section-padding-block-start:0!important;--astryx-section-padding-block-end:0!important;--astryx-section-padding-inline:0!important;--astryx-section-padding-inline-start:0!important;--astryx-section-padding-inline-end:0!important;--container-padding-block-start:0!important;--container-padding-block-end:0!important;--container-padding-inline-start:0!important;--container-padding-inline-end:0!important;padding:0!important}
+/* Нули в длинах записаны с единицей: Astryx подставляет эти переменные в
+   max()/calc(), где безразмерный 0 делает всё выражение недействительным. */
+.astryx-section,.section-island{--astryx-section-padding:0px!important;--astryx-section-padding-block:0px!important;--astryx-section-padding-block-start:0px!important;--astryx-section-padding-block-end:0px!important;--astryx-section-padding-inline:0px!important;--astryx-section-padding-inline-start:0px!important;--astryx-section-padding-inline-end:0px!important;--container-padding-block-start:0px!important;--container-padding-block-end:0px!important;--container-padding-inline-start:0px!important;--container-padding-inline-end:0px!important;padding:0!important}
 .astryx-section{display:flex;flex-direction:column;gap:var(--workspace-gap);min-width:0}
 .astryx-section>*:not([data-native-content]){margin-block:0}
 .astryx-section>:is(.card-title,h1,h2,h3,h4){margin-block-start:var(--workspace-caption-space);padding-bottom:0}

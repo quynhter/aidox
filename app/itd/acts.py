@@ -256,15 +256,20 @@ def generate(connection, *, act_id, templates_dir, output, draft=True):
     from .archive import digest
     from .changes import log_event
     template_sha = digest(template)
-    claims = template_claims(template)
+    claims = [] if template.suffix == '.xlsx' else template_claims(template)
     if not draft and claims:
         review = connection.execute("SELECT * FROM final_reviews WHERE act_id=?", (act_id,)).fetchone()
         if review is None or review["template_sha256"] != template_sha or review["context_sha256"] != context_digest(prepared["context"]):
             raise ValueError("Перед финалом требуется act-review: проверьте статические утверждения шаблона и текущие данные")
+    kind = 'xlsx' if template.suffix == '.xlsx' else 'docx'
     try:
-        from .titles import CODE
-        render_docx(template, prepared["context"], output, draft=draft,
-                    font=prepared["context"]["font"] if prepared["act_type"] == CODE else None)
+        if kind == 'xlsx':
+            from .xlsx_render import render_xlsx
+            render_xlsx(template, prepared['context'], output)
+        else:
+            from .titles import CODE
+            render_docx(template, prepared['context'], output, draft=draft,
+                        font=prepared['context']['font'] if prepared['act_type'] == CODE else None)
     except TemplateError as error:
         raise ValueError(f"Ошибка полей или разметки шаблона: {error}") from error
     cursor = connection.execute(
@@ -275,7 +280,7 @@ def generate(connection, *, act_id, templates_dir, output, draft=True):
     from .releases import register_release
     meta = connection.execute("SELECT a.project_id,t.name FROM acts a JOIN document_types t ON t.code=a.act_type WHERE a.id=?", (act_id,)).fetchone()
     release_id = register_release(connection, project_id=meta["project_id"], act_id=act_id, generated_id=cursor.lastrowid,
-                                  kind="docx", title=meta["name"], path=output, mode="draft" if draft else "final")
+                                  kind=kind, title=meta["name"], path=output, mode="draft" if draft else "final")
     from .document_versions import attach_release
     attach_release(connection,act_id,release_id)
     log_event(connection, "generate", entity="acts", entity_id=act_id,
@@ -315,12 +320,14 @@ def find_template(templates_dir, act_type):
     if path_component(act_type) != act_type:
         raise ValueError("Недопустимый тип документа")
     root = Path(templates_dir).resolve()
-    filename = act_type + ".docx"
-    matches = sorted(path for path in root.rglob("*.docx")
-                     if path.name == filename and path.is_file()
-                     and path.resolve().is_relative_to(root))
+    matches = []
+    for suffix in ('.docx', '.xlsx'):
+        filename = act_type + suffix
+        matches += sorted(path for path in root.rglob('*' + suffix)
+                          if path.name == filename and path.is_file()
+                          and path.resolve().is_relative_to(root))
     if not matches:
-        raise ValueError(f"Шаблон не найден: {filename}")
+        raise ValueError(f"Шаблон не найден: {act_type}.docx или {act_type}.xlsx")
     if len(matches) != 1:
         raise ValueError("Несколько шаблонов одного типа: " + ", ".join(str(p.relative_to(root)) for p in matches))
     return matches[0]

@@ -65,9 +65,12 @@ test('section headings keep native markup and section padding is reset everywher
  assert.match(css,/\.astryx-section \.toolbar-content\[data-native-content\]\{[^}]*flex-direction:row[^}]*justify-content:flex-start/,'toolbar content stays a left-aligned row');
  assert.match(css,/\.astryx-section>:is\(\.card-title,h1,h2,h3,h4\)\{[^}]*margin-block-start/);
  assert.match(css,/\.card-title\{margin:0\}/);
+ assert.match(css,/--container-padding-inline-start:0px!important/,'container padding keeps length units for max() and calc()');
+ assert.doesNotMatch(css,/--(?:container|astryx-section)-padding[^:;]*:0!important/,'bare zero makes Astryx max() and calc() declarations invalid');
  assert.match(css,/th,\.astryx-table-header-cell\{text-align:center!important\}/);
  assert.match(css,/\.astryx-table-header-cell button[^{]*\{[^}]*justify-content:center/);
  assert.match(css,/\.workspace-nav \.astryx-side-nav-item \.astryx-icon\[data-size="?sm"?\][^{]*\{[^}]*width:19px/);
+ assert.match(css,/\.workspace-nav>div>div:has\(>\.astryx-side-nav-item\[aria-label\]\)\{align-items:center\}/,'collapsed rail centers top-level items');
  assert.equal(errors.length,0,errors.map(error=>error.detail?.stack||error.message).join('\n'));
  dom.window.close();
 });

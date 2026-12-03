@@ -125,7 +125,10 @@ def render_docx(template: str | Path, context: dict, output: str | Path, *, draf
     # Допускается только JSON: не передаём шаблону объекты БД, функции или классы.
     context = json.loads(json.dumps(context, ensure_ascii=False, allow_nan=False))
     from .template_objects import render_context, display_object
-    context = render_context(template.stem, context)
+    from .template_library import get as catalog_entry, is_catalog_template
+    special = template.stem in {'ОЖР', 'РЕЕСТР_ИТД', 'СП_48_И'}
+    if special or not is_catalog_template(template.name):
+        context = render_context(template.stem, context)
     if draft:
         context = _draft_display(context)
     class TemplateEnvironment(SandboxedEnvironment):
@@ -140,7 +143,9 @@ def render_docx(template: str | Path, context: dict, output: str | Path, *, draf
     document = DocxTemplate(template)
     document.init_docx()
     _date_centuries(document.docx, template.stem, context)
-    if template.stem.startswith('TPL_'):
+    entry = catalog_entry(template.name)
+    prepare_rows = template.stem.startswith('TPL_') or bool(entry and entry.get('prepare_rows', True))
+    if prepare_rows:
         _prepare_custom_rows(document.docx, context)
     document.render(context, jinja_env=environment, autoescape=True)
     from .signature_layout import append_signatories

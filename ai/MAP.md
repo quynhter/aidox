@@ -26,13 +26,13 @@
 ### Что не означает «всё автоматически связано»
 
 - **5 пустых literal-полей** ожидают индивидуальные сведения. Это явный ручной ввод в `acts.fields`, а не потерянная связь. Нельзя достоверно вывести результаты измерений, заключения, даты испытаний и объёмы из спецификации.
-- **2 ручных таблиц** хранят строки в `acts.fields[].value`. Каждая их ячейка перечислена ниже. Пустое обязательное значение блокирует финал.
+- **11 ручных таблиц** хранят строки в `acts.fields[].value`. Каждая их ячейка перечислена ниже. Пустое обязательное значение блокирует финал.
 - `role_slot` — намеренно незавершённый выбор роли по варианту бланка; варианты указаны у соответствующих полей. Несколько представителей одной роли требуют выбора в документе.
 - Не каждое поле БД печатается в документе: ключи, ревизии, хеши, пути и служебные состояния поддерживают учёт. У каждой колонки ниже показаны прямые потребители форм; «нет прямой привязки» не означает ошибку.
 - Карта относится к поставляемым определениям. В рабочей БД `document_types.fields`, `acts.fields`, назначения и карточки версий могут отличаться; без выбора рабочей БД и объекта их содержание не проверялось.
 - Семантическое соответствие каждого пустого места оригиналу и применимость нормативов не доказываются рендером. Наличие исходников и проверка их SHA-256 указаны отдельно для каждой формы. Постраничная визуальная сверка всех исходников в этот аудит не входит.
 
-- Исходников проверенных форм нет по указанным путям: **2**. Сохранённые в каталоге хеши этих оригиналов не перепроверены. Два рендера в итогах означают подстановку Jinja в DOCX. Визуализация страниц выполняется отдельно.
+- Исходников проверенных форм нет по указанным путям: **1**. Сохранённые в каталоге хеши этих оригиналов не перепроверены. Два рендера в итогах означают подстановку Jinja в DOCX. Визуализация страниц выполняется отдельно.
 
 ### Выявленные особенности
 
@@ -72,12 +72,12 @@ MCP: `app/itd/mcp_server.py` → единый реестр `app/itd/tools` → �
 
 ```mermaid
 flowchart LR
-  C["app/templates/forms.json"] --> T["document_types.fields"]
+  C["app/templates/templates.json"] --> T["document_types.fields"]
   Z["itd-forms.zip"] --> B["bundled_document_templates → document_templates"]
   B --> T
   T --> M["merge_fields: overrides акта по key"]
   A["acts.fields"] --> M
-  M --> D["apply_form_defaults + forms.json (bindings)"]
+  M --> D["apply_form_defaults + templates.json (bindings)"]
   DB["карточки БД + состав + выбранные участники"] --> R["roots build_context"]
   D --> F["resolve_fields"]
   R --> F
@@ -674,7 +674,7 @@ CREATE TABLE document_counters (
 <a id="table-document_templates"></a>
 #### document_templates — Связующая / служебная сущность
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/form_catalog.py](../app/itd/form_catalog.py), [app/itd/custom_templates.py](../app/itd/custom_templates.py), [app/itd/services/template_bundle.py](../app/itd/services/template_bundle.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/form_catalog.py](../app/itd/form_catalog.py), [app/itd/custom_templates.py](../app/itd/custom_templates.py), [app/itd/template_library.py](../app/itd/template_library.py), [app/itd/services/template_bundle.py](../app/itd/services/template_bundle.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -702,7 +702,7 @@ CREATE TABLE document_templates (
 <a id="table-document_types"></a>
 #### document_types — Зарегистрированные формы
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/managed.py](../app/itd/managed.py), [app/itd/titles.py](../app/itd/titles.py), [app/itd/document_preview.py](../app/itd/document_preview.py), [app/itd/form_catalog.py](../app/itd/form_catalog.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/custom_templates.py](../app/itd/custom_templates.py), [app/itd/document_representatives.py](../app/itd/document_representatives.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/tasks.py](../app/itd/tasks.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/package_sets.py](../app/itd/package_sets.py), [app/itd/services/template_bundle.py](../app/itd/services/template_bundle.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/managed.py](../app/itd/managed.py), [app/itd/titles.py](../app/itd/titles.py), [app/itd/document_preview.py](../app/itd/document_preview.py), [app/itd/form_catalog.py](../app/itd/form_catalog.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/document_versions.py](../app/itd/document_versions.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/custom_templates.py](../app/itd/custom_templates.py), [app/itd/document_representatives.py](../app/itd/document_representatives.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/tasks.py](../app/itd/tasks.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/registry.py](../app/itd/registry.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/package_sets.py](../app/itd/package_sets.py), [app/itd/template_library.py](../app/itd/template_library.py), [app/itd/services/template_bundle.py](../app/itd/services/template_bundle.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -1008,7 +1008,7 @@ CREATE TABLE object_units (
 <a id="table-objects"></a>
 #### objects — Объекты
 
-Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/db.py](../app/itd/db.py), [app/itd/fields.py](../app/itd/fields.py), [app/itd/layout.py](../app/itd/layout.py), [app/itd/statement.py](../app/itd/statement.py), [app/itd/titles.py](../app/itd/titles.py), [app/itd/form_defaults.py](../app/itd/form_defaults.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/custom_templates.py](../app/itd/custom_templates.py), [app/itd/journal_export.py](../app/itd/journal_export.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/tasks.py](../app/itd/tasks.py), [app/itd/summary.py](../app/itd/summary.py), [app/itd/remarks.py](../app/itd/remarks.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/manual.py](../app/itd/manual.py).
+Упоминания таблицы в Python (статический указатель, включая SQL; динамические обращения см. сервисы): [app/itd/db.py](../app/itd/db.py), [app/itd/fields.py](../app/itd/fields.py), [app/itd/layout.py](../app/itd/layout.py), [app/itd/statement.py](../app/itd/statement.py), [app/itd/titles.py](../app/itd/titles.py), [app/itd/form_defaults.py](../app/itd/form_defaults.py), [app/itd/journals.py](../app/itd/journals.py), [app/itd/file_manager.py](../app/itd/file_manager.py), [app/itd/ojr.py](../app/itd/ojr.py), [app/itd/document_bindings.py](../app/itd/document_bindings.py), [app/itd/changes.py](../app/itd/changes.py), [app/itd/releases.py](../app/itd/releases.py), [app/itd/custom_templates.py](../app/itd/custom_templates.py), [app/itd/journal_export.py](../app/itd/journal_export.py), [app/itd/__main__.py](../app/itd/__main__.py), [app/itd/tasks.py](../app/itd/tasks.py), [app/itd/summary.py](../app/itd/summary.py), [app/itd/remarks.py](../app/itd/remarks.py), [app/itd/acts.py](../app/itd/acts.py), [app/itd/workspace.py](../app/itd/workspace.py), [app/itd/deletion.py](../app/itd/deletion.py), [app/itd/manual.py](../app/itd/manual.py), [app/itd/template_library.py](../app/itd/template_library.py).
 
 | Колонка | SQL-тип; ограничения | FK / прямые поля форм |
 |---|---|---|
@@ -4000,7 +4000,7 @@ CREATE INDEX write_previews_owner
 <a id="source-objects-address"></a>
 ### `objects.address`
 
-`СП_48_И.t0_r2_c1`, `ОЖР.object_address`
+`ОЖР.object_address`, `СП_48_И.t0_r2_c1`
 
 <a id="source-objects-author_supervision"></a>
 ### `objects.author_supervision`
@@ -4065,7 +4065,7 @@ CREATE INDEX write_previews_owner
 <a id="source-objects-name"></a>
 ### `objects.name`
 
-`И_1_13_07_18.object_name`, `СП_48_И.t0_r0_c1`, `РЕЕСТР_ИТД.object_name`, `ОЖР.object_name`
+`И_1_13_07_18.object_name`, `ОЖР.object_name`, `РЕЕСТР_ИТД.object_name`, `СП_48_И.t0_r0_c1`
 
 <a id="source-objects-permit_authority"></a>
 ### `objects.permit_authority`
@@ -6056,7 +6056,7 @@ CREATE INDEX write_previews_owner
 
 | Источник | Отбор / происхождение |
 |---|---|
-| _template_context | Общая объектная модель DOCX; object, project, document, organisations, representatives, recipient, consignor, companies, form. JSON template_path связывает сохранённые ключи с публичными свойствами; см. app/templates/forms.json |
+| _template_context | Общая объектная модель DOCX; object, project, document, organisations, representatives, recipient, consignor, companies, form. JSON template_path связывает сохранённые ключи с публичными свойствами; см. app/templates/templates.json |
 | object / project / act | Карточка акта → раздел → объект; project.city с fallback objects.city |
 | resources | Только act_resources, ORDER BY ordinal; _source из resource_sources (attachment_id, source_key, page, sheet, locator) |
 | schemes | Только act_schemes, ORDER BY ordinal |
@@ -6128,14 +6128,14 @@ CREATE INDEX write_previews_owner
 | Код | Название | Полей с вложенными колонками |
 |---|---|---|
 | [И_1_13_07_18](#form-1) | Журнал прокладки кабелей | 20 |
-| [СП_48_И](#form-2) | Журнал входного контроля | 20 |
+| [ОЖР](#form-2) | Общий журнал работ | 56 |
 | [РЕЕСТР_ИТД](#form-3) | Реестр исполнительной документации | 13 |
-| [ОЖР](#form-4) | Общий журнал работ | 56 |
+| [СП_48_И](#form-4) | Журнал входного контроля | 20 |
 
 <a id="form-1"></a>
 ### И_1_13_07_18 — Журнал прокладки кабелей
 
-Группа: `statement`. DOCX: [app/templates/И_1_13_07_18.docx](../app/templates/И_1_13_07_18.docx). Определения: [app/templates/forms.json](../app/templates/forms.json).
+Группа: `statement`. DOCX: [app/templates/И_1_13_07_18.docx](../app/templates/И_1_13_07_18.docx). Определения: [app/templates/templates.json](../app/templates/templates.json).
 
 SHA-256 рабочего DOCX: `7e754410c1a6a12e2a2a103e06a6209693d542eda299f63629b52777b55a4e6e`.
 
@@ -6165,82 +6165,25 @@ SHA-256 рабочего DOCX: `7e754410c1a6a12e2a2a103e06a6209693d542eda299f636
 | `t2_r0_c3` | Производитель работ / (ФИО) | reference; required=true | signatories.foreman.fio ← signatories.fio | DOCX; word/document.xml |
 
 <a id="form-2"></a>
-### СП_48_И — Журнал входного контроля
-
-Группа: `statement`. DOCX: [app/templates/СП_48_И.docx](../app/templates/СП_48_И.docx). Определения: [app/templates/forms.json](../app/templates/forms.json).
-
-SHA-256 рабочего DOCX: `efd9a5f3bf41058596a88f52475b631bc05cc3894af1ae7586b35b1f9e73d624`.
-
-Оригинал по каталогу: [misc/downloads/Исходные формы документов/СП 48.13330.2019/Журнал входного контроля.docx](../misc/downloads/Исходные%20формы%20документов/СП%2048.13330.2019/Журнал%20входного%20контроля.docx). SHA-256: `28ab85f9eca43db4e6094640770cf86fc21cfa5d542ab8572f53b9f2b15b2ea6`. Исходник отсутствует в этой копии проекта; хеш не перепроверен.
-
-| Поле / колонка | Подпись | Вид; required; формат | Источник / назначение | Использование; части DOCX |
-|---|---|---|---|---|
-| `t0_r0_c1` | Наименование объекта | reference; required=true | object.name ← objects.name | DOCX; word/document.xml |
-| `t0_r2_c1` | Адрес объекта | reference; required=true | object.address ← objects.address | DOCX; word/document.xml |
-| `t0_r4_c1` | Наименование строительной организации | literal; required=true | Ручное значение: acts.fields[].value | DOCX; word/document.xml |
-| `t1_r0_c1` | Дата начала журнала | literal; required=true; format=day_2digits; value_type=date | Ручное значение: acts.fields[].value | DOCX; word/document.xml |
-| `t1_r0_c3` | Дата начала журнала | reference; required=true; format=month_genitive_ru; value_type=date | Исходная календарная дата поля t1_r0_c1; часть даты для печати ← acts.fields | DOCX; word/document.xml |
-| `t1_r0_c5` | Дата начала журнала | reference; required=true; format=year_4digits; value_type=date | Исходная календарная дата поля t1_r0_c1; часть даты для печати ← acts.fields | DOCX; word/document.xml |
-| `t1_r2_c1` | Дата окончания журнала | literal; required=true; format=day_2digits; value_type=date | Ручное значение: acts.fields[].value | DOCX; word/document.xml |
-| `t1_r2_c3` | Дата окончания журнала | reference; required=true; format=month_genitive_ru; value_type=date | Исходная календарная дата поля t1_r2_c1; часть даты для печати ← acts.fields | DOCX; word/document.xml |
-| `t1_r2_c5` | Дата окончания журнала | reference; required=true; format=year_4digits; value_type=date | Исходная календарная дата поля t1_r2_c1; часть даты для печати ← acts.fields | DOCX; word/document.xml |
-| `rows_2_2` | Начат «{{ t1_r0_c1 }}»{{ t1_r0_c3 }}20{{ t1_r0_c5 }}г.Окончен «{{ t1_r2_c1 }}»{{ t1_r2_c3 }}20{{ t1_r2_c5 }}г. | table; required=true | Ручные строки: acts.fields[].value; измерения/результаты не берутся из спецификации | DOCX; word/document.xml |
-| `rows_2_2.c1` | № п/п | reference; required=true | item.c1 (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
-| `rows_2_2.c2` | Дата доставки | reference; required=true | item.c2 (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
-| `rows_2_2.c3` | Наименование деталей, материалов, изделий, конструкций, оборудования | reference; required=true | item.c3 (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
-| `rows_2_2.c4` | Кол-во | reference; required=true | item.c4 (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
-| `rows_2_2.c5` | Поставщик | reference; required=true | item.c5 (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
-| `rows_2_2.c6` | Наименование и номер документа изготовителя | reference; required=true | item.c6 (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
-| `rows_2_2.c7` | Результат проверки сопроводительных документов производителя и визуального осмотра на соответствие требованиям утвержденной проектной документации и соответствующим документам по стандартизации | reference; required=true | item.c7 (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
-| `rows_2_2.c8` | Решение о необходимости проведения лабораторного контроля | reference; required=true | item.c8 (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
-| `rows_2_2.c9` | Результат лабораторного контроля | reference; required=true | item.c9 (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
-| `rows_2_2.c10` | Подпись лица, осуществляющего контроль | reference; required=false | item.c10 (ячейка строки, введённой в acts.fields[].value) | Рукописная подпись: ячейка DOCX оставлена пустой |
-
-<a id="form-3"></a>
-### РЕЕСТР_ИТД — Реестр исполнительной документации
-
-Группа: `registry`. DOCX: [app/templates/РЕЕСТР_ИТД.docx](../app/templates/РЕЕСТР_ИТД.docx). Определения: [app/templates/forms.json](../app/templates/forms.json).
-
-SHA-256 рабочего DOCX: `017a47295f79a12edbffef9b2681d0f31c999a134ab46875fef3502943a972c5`.
-
-Не указан в каталоге (общая форма)
-
-| Поле / колонка | Подпись | Вид; required; формат | Источник / назначение | Использование; части DOCX |
-|---|---|---|---|---|
-| `object_name` | — | reference; required=true | object.name ← objects.name | DOCX; word/document.xml |
-| `project_code` | — | reference; required=true | project.code ← projects.code | DOCX; word/document.xml |
-| `project_name` | — | reference; required=true | project.name ← projects.name | DOCX; word/document.xml |
-| `registry` | — | table; required=true | registry_rows: акты, схемы, вложения и автоматические журналы раздела | DOCX; word/document.xml |
-| `registry.no` | — | reference; required=true | item.no (вычисляемая колонка registry_rows; см. контракт реестра) | DOCX; word/document.xml |
-| `registry.name` | — | reference; required=true | item.name (вычисляемая колонка registry_rows; см. контракт реестра) | DOCX; word/document.xml |
-| `registry.number` | — | reference; required=false | item.number (вычисляемая колонка registry_rows; см. контракт реестра) | В контексте реестра, отдельно не печатается |
-| `registry.date` | — | reference; required=false; format=date_ru | item.date (вычисляемая колонка registry_rows; см. контракт реестра) | В контексте реестра, отдельно не печатается |
-| `registry.sheets_count` | — | reference; required=true | item.sheets_count (вычисляемая колонка registry_rows; см. контракт реестра) | DOCX; word/document.xml |
-| `registry.note` | — | reference; required=false | item.note (вычисляемая колонка registry_rows; см. контракт реестра) | В контексте реестра, отдельно не печатается |
-| `registry.number_date` | — | reference; required=false | item.number_date (вычисляемая колонка registry_rows; см. контракт реестра) | DOCX; word/document.xml |
-| `registry.organization` | — | reference; required=false | item.organization (вычисляемая колонка registry_rows; см. контракт реестра) | DOCX; word/document.xml |
-| `registry.pages` | — | reference; required=false | item.pages (вычисляемая колонка registry_rows; см. контракт реестра) | DOCX; word/document.xml |
-
-<a id="form-4"></a>
 ### ОЖР — Общий журнал работ
 
-Группа: `act`. DOCX: [app/templates/ОЖР.docx](../app/templates/ОЖР.docx). Определения: [app/templates/forms.json](../app/templates/forms.json).
+Группа: `act`. DOCX: [app/templates/ОЖР.docx](../app/templates/ОЖР.docx). Определения: [app/templates/templates.json](../app/templates/templates.json).
 
-SHA-256 рабочего DOCX: `70aaaf4f3f9512e91cc80aefc181c53a3819ef6f0ac2b80cc4b104251dc124ec`.
+SHA-256 рабочего DOCX: `1a820690bbf9c30ef8b65ba122d50d996a76f4f8c285a7803ce70f85e517bacf`.
 
 Не указан в каталоге (общая форма)
 
 | Поле / колонка | Подпись | Вид; required; формат | Источник / назначение | Использование; части DOCX |
 |---|---|---|---|---|
-| `participants` | Участники объекта | table; required=false | ojr.participants (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `participants.org` | Организация | reference; required=false | item.org (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `participants.roles` | Роли | reference; required=false | item.roles (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `participants.people` | Представители | reference; required=false | item.people (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `assignments` | Уполномоченные представители | table; required=false | ojr.assignments (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `assignments.role` | Роль | reference; required=false | item.role (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `assignments.org` | Организация | reference; required=false | item.org (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `assignments.person` | Представитель | reference; required=false | item.person (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `assignments.basis` | Основание | reference; required=false | item.basis (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
+| `participants` | Участники объекта | table; required=false | Ручные строки: acts.fields[].value; измерения/результаты не берутся из спецификации | DOCX; word/document.xml |
+| `participants.org` | Организация | reference; required=false | item.org (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `participants.roles` | Роли | reference; required=false | item.roles (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `participants.people` | Представители | reference; required=false | item.people (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `assignments` | Уполномоченные представители | table; required=false | Ручные строки: acts.fields[].value; измерения/результаты не берутся из спецификации | DOCX; word/document.xml |
+| `assignments.role` | Роль | reference; required=false | item.role (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `assignments.org` | Организация | reference; required=false | item.org (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `assignments.person` | Представитель | reference; required=false | item.person (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `assignments.basis` | Основание | reference; required=false | item.basis (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
 | `title_gsn_case` | Дело государственного строительного надзора | reference; required=false | object.gsn_case ← objects.gsn_case | DOCX; word/document.xml |
 | `title_expertise_authority` | Орган экспертизы | reference; required=false | object.expertise_authority ← objects.expertise_authority | DOCX; word/document.xml |
 | `title_expertise_date` | Дата заключения | reference; required=false | object.expertise_date ← objects.expertise_date | DOCX; word/document.xml |
@@ -6253,41 +6196,98 @@ SHA-256 рабочего DOCX: `70aaaf4f3f9512e91cc80aefc181c53a3819ef6f0ac2b80c
 | `title_construction_type` | Вид строительства | reference; required=false | object.construction_type ← objects.construction_type | DOCX; word/document.xml |
 | `object_address` | Адрес объекта | reference; required=false | object.address ← objects.address | DOCX; word/document.xml |
 | `object_name` | Наименование объекта | reference; required=false | object.name ← objects.name | DOCX; word/document.xml |
-| `section1` | Инженерно-технический персонал | table; required=false | ojr.section1 (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section1.organization` | Организация | reference; required=false | item.organization (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section1.person` | Представитель | reference; required=false | item.person (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section1.start_date` | Начало | reference; required=false | item.start_date (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section1.end_date` | Окончание | reference; required=false | item.end_date (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section1.scope` | Вид работ | reference; required=false | item.scope (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section1.authority` | Основание | reference; required=false | item.authority (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section2` | Специальные журналы и авторский надзор | table; required=false | ojr.section2 (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section2.name` | Журнал | reference; required=false | item.name (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section2.issued_date` | Выдан | reference; required=false | item.issued_date (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section2.keeper` | Ведёт журнал | reference; required=false | item.keeper (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section2.transfer_date` | Передан | reference; required=false | item.transfer_date (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section2.recipient` | Принял | reference; required=false | item.recipient (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section3` | Выполнение работ | table; required=false | ojr.section3 (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section3.entry_date` | Дата | reference; required=false | item.entry_date (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section3.title` | Работы | reference; required=false | item.title (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section3.details` | Место | reference; required=false | item.details (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section3.responsible` | Исполнитель | reference; required=false | item.responsible (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section4` | Строительный контроль | table; required=false | ojr.section4 (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section4.entry_date` | Дата | reference; required=false | item.entry_date (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section4.defects` | Замечания | reference; required=false | item.defects (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section4.deadline` | Срок | reference; required=false | item.deadline (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section4.resolved_date` | Устранено | reference; required=false | item.resolved_date (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section4.resolved_by` | Подтвердил | reference; required=false | item.resolved_by (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section5` | Исполнительная документация | table; required=false | ojr.section5 (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section5.act_num` | Номер | reference; required=false | item.act_num (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section5.form_name` | Документ | reference; required=false | item.form_name (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section5.work_description` | Работы | reference; required=false | item.work_description (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section5.date_signed` | Подписан | reference; required=false | item.date_signed (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section6` | Государственный строительный надзор | table; required=false | ojr.section6 (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section6.entry_date` | Дата | reference; required=false | item.entry_date (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section6.defects` | Замечания | reference; required=false | item.defects (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section6.deadline` | Срок | reference; required=false | item.deadline (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section6.resolved_date` | Устранено | reference; required=false | item.resolved_date (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
-| `section6.resolved_by` | Подтвердил | reference; required=false | item.resolved_by (проекция журнала по объекту, journals.journal_data) | DOCX; word/document.xml |
+| `section1` | Инженерно-технический персонал | table; required=false | Ручные строки: acts.fields[].value; измерения/результаты не берутся из спецификации | DOCX; word/document.xml |
+| `section1.organization` | Организация | reference; required=false | item.organization (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section1.person` | Представитель | reference; required=false | item.person (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section1.start_date` | Начало | reference; required=false | item.start_date (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section1.end_date` | Окончание | reference; required=false | item.end_date (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section1.scope` | Вид работ | reference; required=false | item.scope (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section1.authority` | Основание | reference; required=false | item.authority (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section2` | Специальные журналы и авторский надзор | table; required=false | Ручные строки: acts.fields[].value; измерения/результаты не берутся из спецификации | DOCX; word/document.xml |
+| `section2.name` | Журнал | reference; required=false | item.name (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section2.issued_date` | Выдан | reference; required=false | item.issued_date (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section2.keeper` | Ведёт журнал | reference; required=false | item.keeper (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section2.transfer_date` | Передан | reference; required=false | item.transfer_date (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section2.recipient` | Принял | reference; required=false | item.recipient (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section3` | Выполнение работ | table; required=false | Ручные строки: acts.fields[].value; измерения/результаты не берутся из спецификации | DOCX; word/document.xml |
+| `section3.entry_date` | Дата | reference; required=false | item.entry_date (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section3.title` | Работы | reference; required=false | item.title (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section3.details` | Место | reference; required=false | item.details (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section3.responsible` | Исполнитель | reference; required=false | item.responsible (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section4` | Строительный контроль | table; required=false | Ручные строки: acts.fields[].value; измерения/результаты не берутся из спецификации | DOCX; word/document.xml |
+| `section4.entry_date` | Дата | reference; required=false | item.entry_date (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section4.defects` | Замечания | reference; required=false | item.defects (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section4.deadline` | Срок | reference; required=false | item.deadline (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section4.resolved_date` | Устранено | reference; required=false | item.resolved_date (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section4.resolved_by` | Подтвердил | reference; required=false | item.resolved_by (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section5` | Исполнительная документация | table; required=false | Ручные строки: acts.fields[].value; измерения/результаты не берутся из спецификации | DOCX; word/document.xml |
+| `section5.act_num` | Номер | reference; required=false | item.act_num (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section5.form_name` | Документ | reference; required=false | item.form_name (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section5.work_description` | Работы | reference; required=false | item.work_description (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section5.date_signed` | Подписан | reference; required=false | item.date_signed (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section6` | Государственный строительный надзор | table; required=false | Ручные строки: acts.fields[].value; измерения/результаты не берутся из спецификации | DOCX; word/document.xml |
+| `section6.entry_date` | Дата | reference; required=false | item.entry_date (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section6.defects` | Замечания | reference; required=false | item.defects (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section6.deadline` | Срок | reference; required=false | item.deadline (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section6.resolved_date` | Устранено | reference; required=false | item.resolved_date (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `section6.resolved_by` | Подтвердил | reference; required=false | item.resolved_by (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+
+<a id="form-3"></a>
+### РЕЕСТР_ИТД — Реестр исполнительной документации
+
+Группа: `registry`. DOCX: [app/templates/РЕЕСТР_ИТД.docx](../app/templates/РЕЕСТР_ИТД.docx). Определения: [app/templates/templates.json](../app/templates/templates.json).
+
+SHA-256 рабочего DOCX: `5cc8c979c36638f3210d8fce0f27b8304aba6facce1f5a27a88585f9fb7661de`.
+
+Не указан в каталоге (общая форма)
+
+| Поле / колонка | Подпись | Вид; required; формат | Источник / назначение | Использование; части DOCX |
+|---|---|---|---|---|
+| `object_name` | object_name | reference; required=false | object.name ← objects.name | DOCX; word/document.xml |
+| `project_code` | project_code | reference; required=false | project.code ← projects.code | DOCX; word/document.xml |
+| `project_name` | project_name | reference; required=false | project.name ← projects.name | DOCX; word/document.xml |
+| `registry` | registry | table; required=false | Ручные строки: acts.fields[].value; измерения/результаты не берутся из спецификации | DOCX; word/document.xml |
+| `registry.no` | no | reference; required=false | item.no (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `registry.name` | name | reference; required=false | item.name (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `registry.number` | number | reference; required=false | item.number (ячейка строки, введённой в acts.fields[].value) | В контексте реестра, отдельно не печатается |
+| `registry.date` | date | reference; required=false; format=date_ru | item.date (ячейка строки, введённой в acts.fields[].value) | В контексте реестра, отдельно не печатается |
+| `registry.sheets_count` | sheets_count | reference; required=false | item.sheets_count (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `registry.note` | note | reference; required=false | item.note (ячейка строки, введённой в acts.fields[].value) | В контексте реестра, отдельно не печатается |
+| `registry.number_date` | number_date | reference; required=false | item.number_date (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `registry.organization` | organization | reference; required=false | item.organization (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `registry.pages` | pages | reference; required=false | item.pages (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+
+<a id="form-4"></a>
+### СП_48_И — Журнал входного контроля
+
+Группа: `statement`. DOCX: [app/templates/СП_48_И.docx](../app/templates/СП_48_И.docx). Определения: [app/templates/templates.json](../app/templates/templates.json).
+
+SHA-256 рабочего DOCX: `c82ff7a0b55eddcf238826713be5876fd99cd8d119b02d7a0cd188739f93d4de`.
+
+Не указан в каталоге (общая форма)
+
+| Поле / колонка | Подпись | Вид; required; формат | Источник / назначение | Использование; части DOCX |
+|---|---|---|---|---|
+| `t0_r0_c1` | Наименование объекта | reference; required=false | object.name ← objects.name | DOCX; word/document.xml |
+| `t0_r2_c1` | Адрес объекта | reference; required=false | object.address ← objects.address | DOCX; word/document.xml |
+| `t0_r4_c1` | Наименование строительной организации | literal; required=false | Ручное значение: acts.fields[].value | DOCX; word/document.xml |
+| `t1_r0_c1` | Дата начала журнала | literal; required=false; format=day_2digits; value_type=date | Ручное значение: acts.fields[].value | DOCX; word/document.xml |
+| `t1_r0_c3` | Дата начала журнала | reference; required=false; format=month_genitive_ru; value_type=date | Исходная календарная дата поля t1_r0_c1; часть даты для печати ← acts.fields | DOCX; word/document.xml |
+| `t1_r0_c5` | Дата начала журнала | reference; required=false; format=year_4digits; value_type=date | Исходная календарная дата поля t1_r0_c1; часть даты для печати ← acts.fields | DOCX; word/document.xml |
+| `t1_r2_c1` | Дата окончания журнала | literal; required=false; format=day_2digits; value_type=date | Ручное значение: acts.fields[].value | DOCX; word/document.xml |
+| `t1_r2_c3` | Дата окончания журнала | reference; required=false; format=month_genitive_ru; value_type=date | Исходная календарная дата поля t1_r2_c1; часть даты для печати ← acts.fields | DOCX; word/document.xml |
+| `t1_r2_c5` | Дата окончания журнала | reference; required=false; format=year_4digits; value_type=date | Исходная календарная дата поля t1_r2_c1; часть даты для печати ← acts.fields | DOCX; word/document.xml |
+| `rows_2_2` | Начат «{{ t1_r0_c1 }}»{{ t1_r0_c3 }}20{{ t1_r0_c5 }}г.Окончен «{{ t1_r2_c1 }}»{{ t1_r2_c3 }}20{{ t1_r2_c5 }}г. | table; required=false | Ручные строки: acts.fields[].value; измерения/результаты не берутся из спецификации | DOCX; word/document.xml |
+| `rows_2_2.c1` | № п/п | reference; required=false | item.c1 (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `rows_2_2.c2` | Дата доставки | reference; required=false | item.c2 (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `rows_2_2.c3` | Наименование деталей, материалов, изделий, конструкций, оборудования | reference; required=false | item.c3 (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `rows_2_2.c4` | Кол-во | reference; required=false | item.c4 (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `rows_2_2.c5` | Поставщик | reference; required=false | item.c5 (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `rows_2_2.c6` | Наименование и номер документа изготовителя | reference; required=false | item.c6 (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `rows_2_2.c7` | Результат проверки сопроводительных документов производителя и визуального осмотра на соответствие требованиям утвержденной проектной документации и соответствующим документам по стандартизации | reference; required=false | item.c7 (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `rows_2_2.c8` | Решение о необходимости проведения лабораторного контроля | reference; required=false | item.c8 (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `rows_2_2.c9` | Результат лабораторного контроля | reference; required=false | item.c9 (ячейка строки, введённой в acts.fields[].value) | DOCX; word/document.xml |
+| `rows_2_2.c10` | Подпись лица, осуществляющего контроль | reference; required=false | item.c10 (ячейка строки, введённой в acts.fields[].value) | Рукописная подпись: ячейка DOCX оставлена пустой |
 
 <a id="xlsx"></a>
 ## Общая ведомость XLSX

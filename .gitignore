@@ -44,3 +44,8 @@ llm-providers.json
 
 /storage/
 /app/templates/TPL_*.docx
+
+# Downloaded source forms and old template archive
+development/downloads/
+development/archive/
+development/templates-import-report.json

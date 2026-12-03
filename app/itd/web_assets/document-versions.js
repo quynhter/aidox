@@ -4,10 +4,15 @@ const otherSignerRoles=['other_1','other_2','other_3'];
 function versionEffectiveFields(a,version){const definition=pdata.forms.find(f=>f.code===a.act_type),base=(definition?.ui_fields||definition?.fields||[]).map(f=>a.act_type.startsWith('TPL_')&&f.kind==='literal'?{...f,expression:true}:f),overrides=version.card.fields||[];const fields=base.map(f=>{const override=overrides.find(x=>x.key===f.key);return override?{...Object.fromEntries(Object.entries(f).filter(([key])=>!['kind','source','value','role','template','presentation'].includes(key))),...override}:f;}).concat(overrides.filter(f=>!base.some(x=>x.key===f.key)));
  return normalizeFormFields(a.act_type,fields);}
 async function openDocumentVersions(aid){
- const result=await api('/api/versions/list',{project_id:projectId,act_id:aid});
+ let result=await api('/api/versions/list',{project_id:projectId,act_id:aid});
+ if(!result.versions.length) result=await api('/api/versions/ensure',{project_id:projectId,act_id:aid});
+ else {
+  const last=result.versions.at(-1);
+  if((last.signers||[]).some(s=>s.signed))
+   result=await api('/api/versions/create',{project_id:projectId,act_id:aid,expected:{id:last.id,revision:last.revision}});
+ }
  documentVersionState={...result,aid,selected:result.versions.at(-1)?.id};
  openEditor('manual');editorWindow.setTitle('Изменить документ');renderDocumentVersion();
- if(!result.versions.length)window.requestAnimationFrame?.(()=>$('#editor-content [data-version-ensure]')?.focus());
 }
 function renderDocumentVersion(){
  const model=documentVersionState,a=pdata.acts.find(a=>a.id===model.aid),version=model.versions.find(v=>v.id===model.selected),last=model.versions.at(-1);
@@ -62,7 +67,7 @@ function renderDocumentVersion(){
    <p id="signed-document-name" class="hint"></p>${version.signed_attachment_id?'<button type="button" class="secondary" data-download-signed>Скачать подписанный документ</button>':''}
   </section>
   ${locked?'<p class="hint">Сохранена карточка этой версии. Для изменений создайте следующую версию кнопкой «+».</p>':''}
-  <div class="ux-form-actions">${!locked?'<button type="submit">Сохранить</button>':''}${version.attachment_id||version.release_id||version.id===last.id?`<button type="button" class="secondary" data-regenerate-document ${version.attachment_id&&!version.release_id?'disabled title="Загруженный оригинал не создаётся из шаблона"':''}>Обновить на диске</button><button type="button" class="secondary" data-download-document>${icon('download')}Скачать документ</button>`:''}<button type="button" class="secondary danger" data-delete-document-version ${model.versions.length===1?'disabled title="Нельзя удалить единственную версию"':''}>Удалить версию</button><button type="button" class="secondary" data-action="cancel-entry">Отмена</button></div>
+  <div class="ux-form-actions">${!locked?'<button type="submit">Сохранить</button>':''}${version.attachment_id||version.release_id||version.id===last.id?`<button type="button" class="secondary" data-download-document>${icon('download')}Скачать документ</button>`:''}<button type="button" class="secondary danger" data-delete-document-version ${model.versions.length===1?'disabled title="Нельзя удалить единственную версию"':''}>Удалить версию</button><button type="button" class="secondary" data-action="cancel-entry">Отмена</button></div>
  </form>`;
  model.signerContext={fields,formRoles,locked,contentLocked,custom:a.act_type.startsWith('TPL_')};
  model.draftSigners=signers;
@@ -196,6 +201,7 @@ async function saveDocumentVersion(){
  model.organization_candidates=pdata.participant_choices.organizations;
  render();
  renderDocumentVersion();
+ if(version.release_id) await regenerateDocumentVersion();
  toast(pdata.act_statuses.some(status=>status.act_id===model.aid&&status.state==='signed')?'Документ подписан':'Версия сохранена');
 }
 async function createDocumentVersion(){

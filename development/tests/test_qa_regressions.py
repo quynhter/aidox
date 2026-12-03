@@ -99,9 +99,25 @@ await ctx.action(async()=>{assert(enabled.disabled);buttons.push(fresh);});asser
     def test_expired_session_preserves_unsaved_input(self):
         source=(ASSETS/'account.js').read_text();source=source[source.index('function suspendWorkspace('):source.index('function leaveWorkspace(')]
         self.run_js(source,"""
-const button={hidden:true};const ctx={sessionSuspended:false,currentUser:{id:1},dirty:true,formDirty:true,token:'test',keepSession(){},$:()=>button,document:{querySelectorAll:()=>[button]},notice(){}};
+const button={hidden:true};const ctx={sessionSuspended:false,currentUser:{id:1},dirty:true,formDirty:true,token:'test',keepSession(){},updateDatabaseStatus(){},$:()=>button,document:{querySelectorAll:()=>[button]},notice(){}};
 ""","""
 ctx.suspendWorkspace();assert(ctx.dirty);assert(ctx.formDirty);assert(ctx.sessionSuspended);assert.equal(button.hidden,false);
+""")
+
+    def test_expired_session_updates_connection_indicator(self):
+        ui=(ASSETS/'ui.js').read_text()
+        status=ui[ui.index('function updateDatabaseStatus('):ui.index('async function checkDatabaseStatus(')]
+        account=(ASSETS/'account.js').read_text()
+        suspend=account[account.index('function suspendWorkspace('):account.index('function leaveWorkspace(')]
+        self.run_js(status+suspend,"""
+const label={textContent:''};const indicator={dataset:{state:'ready'},title:'Соединение есть',querySelector:()=>label};const button={hidden:true};
+const ctx={sessionSuspended:false,currentUser:{id:1},token:'test',keepSession(session){this.token=session;},$:()=>({hidden:false}),document:{querySelector:selector=>selector==='#database-status'?indicator:null,querySelectorAll:()=>[button]},notice(){}};
+""","""
+ctx.suspendWorkspace();
+assert.equal(indicator.dataset.state,'session');
+assert.equal(indicator.title,'Сеанс завершён');
+assert.equal(label.textContent,'Сеанс завершён');
+assert.equal(button.hidden,false);
 """)
 
     def test_table_sort_numbers_dates_and_long_text(self):

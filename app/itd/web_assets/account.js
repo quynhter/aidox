@@ -263,6 +263,7 @@ async function openAccount(){
 function suspendWorkspace(){
  if(sessionSuspended||!currentUser)return;
  sessionSuspended=true;keepSession('');
+ updateDatabaseStatus('session');
  document.querySelectorAll('[data-session-resume]').forEach(button=>button.hidden=false);
  $('#login-cancel').hidden=false;
  notice('Сеанс завершён. Ввод сохранён в открытой форме. Войдите снова для продолжения.');
@@ -292,6 +293,7 @@ function startAccount(){
      keepSession(result.session);dirty=false;formDirty=false;location.replace(location.pathname);return;
     }
     keepSession(result.session);sessionSuspended=false;document.querySelectorAll('[data-session-resume]').forEach(button=>button.hidden=true);$('#login-cancel').hidden=true;
+    updateDatabaseStatus('checking');checkDatabaseStatus();
     form.reset();loginWindow.close(true);notice('Сеанс восстановлен. Проверьте актуальность данных перед сохранением.');
     const focus=$('#editor-dialog').open?$('#editor-content textarea,#editor-content input:not(.smart-native)'):$('#account-open');focus?.focus({preventScroll:true});return;
    }

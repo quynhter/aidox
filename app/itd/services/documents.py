@@ -55,7 +55,14 @@ def mutate(c, route, data, ctx):
         return {'project_id': pid}
     if route.startswith('/api/templates/'):
         from ..custom_templates import template_operation
-        return template_operation(c, route.rsplit('/',1)[-1], data, ctx.templates)
+        from .. import template_library
+        operation = route.rsplit('/',1)[-1]
+        result = template_operation(c, operation, data, ctx.templates)
+        if operation == 'save' and result.get('code'):
+            template_library.sync_from_db(c, result['code'], ctx.templates)
+        elif operation == 'delete' and data.get('code'):
+            template_library.remove(data['code'], ctx.templates)
+        return result
     if route == '/api/scheme-save':
         from ..manual import execute
         action = data['action']

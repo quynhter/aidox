@@ -376,7 +376,7 @@ def audit_form(item, schemas, c, project_id, tmp):
         provenance = 'Исходник отсутствует в этой копии проекта; хеш не перепроверен'
         if source.is_file():
             if digest(source) != item['source_sha256']:
-                raise ValueError('Хеш исходника отличается от forms.json')
+                raise ValueError('Хеш исходника отличается от templates.json')
             provenance = 'SHA-256 исходника совпадает'
     return {'item': item, 'raw': raw, 'fields': fields, 'rows': rows, 'refs': refs, 'locations': locations,
             'template': template.relative_to(ROOT).as_posix(), 'template_sha': digest(template),
@@ -409,7 +409,11 @@ def run_audit():
             integrity = c.execute('PRAGMA integrity_check').fetchone()[0]
             if integrity != 'ok':
                 errors.append('integrity_check: ' + integrity)
+    from itd.template_library import templates as library_templates
     expected_docx = {item['code'] + '.docx' for item in items}
+    expected_docx |= {entry['filename'] for entry in library_templates()}
+    # Штатный бланк из архива поставки, ещё не входящий в новый каталог.
+    expected_docx.add('И_1_13_07_18.docx')
     actual_docx = list((ROOT / 'app/templates').rglob('*.docx'))
     if len({p.name for p in actual_docx}) != len(actual_docx):
         errors.append('Повторяющиеся имена DOCX')
@@ -553,11 +557,11 @@ def render_map(result):
              '| Подтверждение изменений | write_previews (отдельный файл), read_events (аудит предпросмотров и отказов), audit_events.preview_id (уникальная отметка применения) | пользователь, БД, раздел, исходное состояние, срок и SHA-256 предпросмотра |',
              '| Настройки и вход | отдельная БД accounts: users / sessions / api_tokens / settings / document_roots | выбор рабочей БД; правами управляет сервер, без FK на участников строительства |', '',
              '<a id="resolution"></a>', '## Порядок разрешения полей', '',
-             '```mermaid', 'flowchart LR', '  C["app/templates/forms.json"] --> T["document_types.fields"]',
+             '```mermaid', 'flowchart LR', '  C["app/templates/templates.json"] --> T["document_types.fields"]',
              '  Z["itd-forms.zip"] --> B["bundled_document_templates → document_templates"]',
              '  B --> T',
              '  T --> M["merge_fields: overrides акта по key"]', '  A["acts.fields"] --> M',
-             '  M --> D["apply_form_defaults + forms.json (bindings)"]', '  DB["карточки БД + состав + выбранные участники"] --> R["roots build_context"]',
+             '  M --> D["apply_form_defaults + templates.json (bindings)"]', '  DB["карточки БД + состав + выбранные участники"] --> R["roots build_context"]',
              '  D --> F["resolve_fields"]', '  R --> F', '  F --> P["prepare_context для титульника"]',
              '  P --> DOCX["StrictUndefined DOCX"]', '  DOCX --> G["generated_documents → releases → document_versions"]', '```', '',
              '1. `form_catalog.catalog()` читает штатные формы из JSON. Сервер при подготовке БД '
@@ -661,7 +665,7 @@ def render_map(result):
     for col, uses in sorted(reverse.items()):
         lines += [f'<a id="source-{col.replace(".", "-")}"></a>', f'### `{col}`', '', ', '.join('`' + x + '`' for x in uses), '']
     lines += ['### Корни контекста build_context', '', '| Источник | Отбор / происхождение |', '|---|---|',
-              '| _template_context | Общая объектная модель DOCX; object, project, document, organisations, representatives, recipient, consignor, companies, form. JSON template_path связывает сохранённые ключи с публичными свойствами; см. app/templates/forms.json |',
+              '| _template_context | Общая объектная модель DOCX; object, project, document, organisations, representatives, recipient, consignor, companies, form. JSON template_path связывает сохранённые ключи с публичными свойствами; см. app/templates/templates.json |',
               '| object / project / act | Карточка акта → раздел → объект; project.city с fallback objects.city |',
               '| resources | Только act_resources, ORDER BY ordinal; _source из resource_sources (attachment_id, source_key, page, sheet, locator) |',
               '| schemes | Только act_schemes, ORDER BY ordinal |',
@@ -707,7 +711,7 @@ def render_map(result):
         item = form['item']
         lines += ['', f'<a id="form-{index}"></a>', f'### {item["code"]} — {item["name"]}', '',
                   f'Группа: `{item["group"]}`. DOCX: {link(form["template"])}. '
-                  f'Определения: {link("app/templates/forms.json")}.', '',
+                  f'Определения: {link("app/templates/templates.json")}.', '',
                   f'SHA-256 рабочего DOCX: `{form["template_sha"]}`.', '']
         if item.get('source'):
             lines += [f'Оригинал по каталогу: {link(item["source"])}. SHA-256: `{item["source_sha256"]}`. {form["provenance"]}.', '']

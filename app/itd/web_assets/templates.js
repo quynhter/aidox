@@ -184,7 +184,7 @@ function scalarControls(field){
 function drawTemplate(){
  const d=templateDraft;
  let html='<h3>Файл шаблона документа</h3>';
- if(!d.original_name)html+=uploadZone('template-file','Добавить файл',{accept:'.docx'});
+ if(!d.original_name)html+=uploadZone('template-file','Добавить файл',{accept:'.docx,.xlsx'});
  else{
   html+=`<div class="toolbar"><span>${esc(d.original_name)}</span><button type="button" data-pick-file="template-file">Изменить</button><button type="button" data-template-download>Скачать</button><input hidden id="template-file" type="file" accept=".docx"></div>`;
   html+=tSelect('Комплект форм',templateSets.map(v=>[v,v]),d.form_set,'data-template-prop="form_set" required')+tInput('Наименование шаблона',d.name,'data-template-prop="name" required');
@@ -302,9 +302,9 @@ document.addEventListener('input',event=>{
 document.addEventListener('change',event=>{
  const el=event.target;if(!el.closest('#template-editor'))return;
  if(el.id==='template-file'&&el.files.length){const file=el.files[0],draft=templateDraft;action(async()=>{
-  const content=await readUploadContent(file),result=await templateApi('inspect',{content});
+  const content=await readUploadContent(file),result=await templateApi('inspect',{content,original_name:file.name});
   if(templateDraft!==draft)return;
-  Object.assign(draft,{content,original_name:file.name,name:draft.name||file.name.replace(/\.docx$/i,''),fields:templateEditorFields(result,draft.fields)});
+  Object.assign(draft,{content,original_name:file.name,name:draft.name||file.name.replace(/\.(docx|xlsx)$/i,''),fields:templateEditorFields(result,draft.fields)});
   formDirty=true;drawTemplate();
  });return;}
  const f=templateDraft.fields[el.closest('[data-template-field]')?.dataset.templateField];if(!f)return;

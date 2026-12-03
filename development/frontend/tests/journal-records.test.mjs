@@ -18,6 +18,7 @@ test('journal models retain every assigned representative, dates, source records
  const title=journalBlocks(project,'0',roles);assert.equal(title.length,4);assert.match(title[0].rows[3].values[1],/01.02.2026/);assert.equal(title[1].rows.length,2);assert.equal(title[1].rows[0].values[0],'Подрядчик');assert.match(title[1].rows[0].values[2],/Иванов/);assert.match(title[1].rows[1].values[2],/Петров/);assert.equal(title[1].rows[0].recordId,4);assert.equal(title[3].rows[0].item.id,8);
  const special=journalBlocks(project,'2');assert.equal(special.length,2);assert.match(special[0].rows[0].values[2],/Приказ 1/);assert.match(special[0].rows[0].values[4],/Петров/);
  for(const section of ['1','4','6'])assert.equal(journalBlocks(project,section)[0].rows[0].entity,'workspace_entries');
+ assert.deepEqual(['1','4','5','6'].map(section=>journalBlocks(project,section)[0].title),['Персонал','Строительный контроль','Исполнительная документация','Госстройнадзор']);
  const signed=journalBlocks(project,'5')[0];assert.equal(signed.rows[0].entity,'acts');assert.match(signed.rows[0].values[4],/Сидоров. Заказчик/);assert.equal(JSON.stringify(project),before);
 });
 test('all journal views render common filters/footer, preserve actions and restrict viewer in both themes',async()=>{

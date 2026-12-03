@@ -64,6 +64,12 @@ class WorkspaceState:
             if not self.database.is_file():
                 raise ValueError('Выбранная БД недоступна. Проверьте путь: ' + str(self.database))
         backup = self.prepare_workspace_database(self.database)
+        # Каталог шаблонов читается при запуске: ошибка схемы видна сразу.
+        from .template_library import load as load_template_catalog
+        try:
+            load_template_catalog()
+        except FileNotFoundError:
+            pass
         if not existing_accounts:
             code = self.accounts.initialize()
         self.accounts.remember_root(self.database, Path(self.settings()['itd_root']))

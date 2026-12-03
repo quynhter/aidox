@@ -129,8 +129,9 @@ let journalSection='3';
 const generalJournalPage=()=>{throw Error('Нельзя показывать общую таблицу всех разделов');};
 const workPage=()=>'<button>Сформировать акт</button>SELECTED PROJECT WORK';
 FUNCTIONS
-const html=ojrPage();assert.match(html,/Работы выбранного раздела: СПС/);
+const html=ojrPage();assert.doesNotMatch(html,/Работы выбранного раздела|journal-purpose/);
 assert.match(html,/SELECTED PROJECT WORK/);assert.match(html,/Сформировать акт/);
+journalSection='1';assert.match(ojrPage(),/id="journal-app"/);
 '''.replace('FUNCTIONS',functions))
 
     def test_work_name_opens_card_and_actions_are_not_in_table(self):

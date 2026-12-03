@@ -29,8 +29,10 @@ def download(connection, project_id, release_id):
         path = workspace(connection) / path
     if not path.is_file() or digest(path) != release['sha256']:
         raise ValueError('Проверка целостности выпуска не пройдена')
-    file = connection.execute('SELECT name FROM files WHERE release_id=?',(release_id,)).fetchone()
-    return FileResult(path.read_bytes(), 'application/octet-stream', file[0] if file else path.name)
+    title = (release['title'] or 'Документ').strip()
+    suffix = path.suffix or '.docx'
+    safe = ''.join(ch for ch in title if ch not in '\\/:*?"<>|').strip() or 'Документ'
+    return FileResult(path.read_bytes(), 'application/octet-stream', safe + suffix)
 
 
 def remark_filters(query):

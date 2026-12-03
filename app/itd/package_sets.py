@@ -500,7 +500,7 @@ def _requirements(connection, set_id):
         'SELECT * FROM package_requirements WHERE set_id=? ORDER BY sort_order, id', (set_id,))]
 
 
-def _stats(requirements):
+def _stats(requirements, has_documents=False):
     total = len(requirements)
     complete = sum(1 for item in requirements if item['state_value'] == 'complete')
     in_work = sum(1 for item in requirements if item['state_value'] == 'in_work')
@@ -509,12 +509,21 @@ def _stats(requirements):
     required = [item for item in requirements if item['is_required'] and item['state_value'] != 'not_applicable']
     denominator = len(required)
     numerator = sum(1 for item in required if item['state_value'] == 'complete')
-    percent = round(numerator / denominator * 100) if denominator else 0
+    percent = round(numerator / denominator * 100) if denominator else (100 if has_documents else 0)
     optional = [item for item in requirements if not item['is_required']]
     return {'total': total, 'complete': complete, 'in_work': in_work, 'missing': missing,
             'not_applicable': not_applicable, 'optional_total': len(optional),
             'optional_missing': sum(1 for item in optional if item['state_value'] == 'missing'),
             'percent': percent}
+
+
+def _has_documents(connection, project_id, set_id=None):
+    if set_id is None:
+        return bool(connection.execute(
+            'SELECT 1 FROM acts WHERE project_id=? AND is_active=1 LIMIT 1', (project_id,)).fetchone())
+    return bool(connection.execute(
+        'SELECT 1 FROM acts WHERE project_id=? AND is_active=1 AND (package_set_id=? OR package_set_id IS NULL) LIMIT 1',
+        (project_id, set_id)).fetchone())
 
 
 def matrix(connection, project_id, set_id=None):
@@ -527,11 +536,11 @@ def matrix(connection, project_id, set_id=None):
         selected = default_set(connection, project['id'])
     if selected is None:
         return {'project_id': project['id'], 'set': None, 'requirements': [],
-                'configured': False, 'stats': _stats([]),
+                'configured': False, 'stats': _stats([], _has_documents(connection, project['id'])),
                 'scope': 'Только явно согласованный перечень; наличие файла не подтверждает его пригодность'}
     requirements = _requirements(connection, selected['id'])
     return {'project_id': project['id'], 'set': selected, 'requirements': requirements,
-            'configured': bool(requirements), 'stats': _stats(requirements),
+            'configured': bool(requirements), 'stats': _stats(requirements, _has_documents(connection, project['id'])),
             'scope': 'Только явно согласованный перечень; наличие файла не подтверждает его пригодность'}
 
 
@@ -547,7 +556,7 @@ def list_sets(connection, project_id):
         item = dict(row)
         requirements = _requirements(connection, item['id'])
         item['requirements_count'] = len(requirements)
-        item['stats'] = _stats(requirements)
+        item['stats'] = _stats(requirements, _has_documents(connection, project['id'], item['id']))
         result.append(item)
     return {'project_id': project['id'], 'sets': result}
 

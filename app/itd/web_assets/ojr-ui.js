@@ -11,7 +11,7 @@ function selectOjrSection(key){
  if(journalView()==='ojr')render();else navigate('ojr');
 }
 function ojrPage(){
- return journalSection==='3'?`<p class="journal-purpose">Работы выбранного раздела: ${esc(pdata.project.section_code)}. Выберите записи для подготовки акта.</p>`+workPage():`<div id="journal-app" data-section="${esc(journalSection)}"></div>`;
+ return journalSection==='3'?workPage():`<div id="journal-app" data-section="${esc(journalSection)}"></div>`;
 }
 function journalTool(tool,section){
  if(tool==='export')return exportJournal('ojr');

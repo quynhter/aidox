@@ -179,11 +179,9 @@ def save(c,pid,data):
         fields = values.get('fields', old['fields'])
         if date_field := document_date_field(code, fields):
             changes['fields'] = [field for field in fields if field is not date_field]
-    if current['release_id'] and changes: raise ValueError('Для изменения созданного файла добавьте следующую версию')
     if changes: update_record(c,entity='acts',record_id=aid,changes=changes,expected={k:c.execute('SELECT fields FROM acts WHERE id=?',(aid,)).fetchone()[0] if k=='fields' else old[k] for k in changes})
     from .act_participants import set_organizations
     companies=values.get('organizations',old['organizations'])
-    if current['release_id'] and companies!=old['organizations']:raise ValueError('Для изменения организации созданного файла добавьте следующую версию')
     set_organizations(c,pid,aid,companies)
     people=data.get('signers',[])
     if not isinstance(people,list):raise ValueError('Ожидается список подписантов')
@@ -200,7 +198,11 @@ def save(c,pid,data):
         seen.add((role,identity))
         signed=s.get('signed') is True
         date=calendar_date(s.get('signed_date') or None)
-        if signed and not date:raise ValueError('Для отметки «Подписан» укажите дату')
+        if date and not signed:
+            signed=True
+        if signed and not date:
+            from datetime import date as today
+            date=today.today().isoformat()
         if role.startswith(ROLE_PREFIX):
             person = linked.get(role)
             if not person or person['id'] != identity:
@@ -214,8 +216,6 @@ def save(c,pid,data):
             primary.setdefault(role,identity)
         saved.append({'role':role,'person_id':identity,'person':person,'signed':signed,'signed_date':date if signed else None})
     saved = with_linked_signers(saved, linked)
-    if current['release_id'] and {(s['role'],s['person_id']) for s in saved}!={(s['role'],s['person_id']) for s in with_linked_signers(current['signers'], linked)}:
-        raise ValueError('Для изменения подписантов созданного файла добавьте следующую версию')
     from .ojr import set_act_people, sign_act
     remember_fallback_roles(c,pid,[(s['role'],s['person_id']) for s in saved if not s['role'].startswith(ROLE_PREFIX)])
     set_act_people(c,pid,aid,primary)
