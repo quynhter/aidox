@@ -15,6 +15,10 @@ from .permissions import require
 from .versions import skills_version
 
 
+class StaleSkill(ValueError):
+    """The thread is pinned to an older skill build and needs a new chat."""
+
+
 class AssistantInput(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
     id: int | None = None
@@ -127,12 +131,17 @@ class Chats:
                             (thread_id,actor.user_id,workspace(ctx))).fetchone()
         if row is None:
             raise PermissionError('Чат недоступен')
-        return dict(row)
+        value = dict(row)
+        value['skill_current'] = value['skill_version'] == skills_version()
+        return value
 
     def threads(self, ctx, actor):
         require(actor, 'viewer')
+        current = skills_version()
         with self.accounts.connect() as c:
-            return [dict(r) for r in c.execute('SELECT * FROM threads WHERE user_id=? AND workspace=? ORDER BY id DESC', (actor.user_id,workspace(ctx)))]
+            return [{**dict(r), 'skill_current': r['skill_version'] == current}
+                    for r in c.execute('SELECT * FROM threads WHERE user_id=? AND workspace=? ORDER BY id DESC',
+                                       (actor.user_id,workspace(ctx)))]
 
     def create(self, ctx, actor, data):
         require(actor, 'viewer')
@@ -205,7 +214,7 @@ class Chats:
     def start(self, ctx, actor, thread_id, text, request_key, attachments=None):
         thread = self.thread(ctx, actor, thread_id)
         if thread['skill_version'] != skills_version():
-            raise ValueError('Версия навыка этого чата недоступна. Создайте новый чат.')
+            raise StaleSkill('Навык этого чата изменён. Создайте новый чат, чтобы продолжить.')
         if not isinstance(text,str) or len(text) > 20000 or (not text.strip() and not attachments) or not isinstance(request_key,str) or not 1 <= len(request_key) <= 80:
             raise ValueError('Проверьте сообщение')
         assistant = next((a for a in self.assistants(actor) if a['id']==thread['assistant_id']), None)

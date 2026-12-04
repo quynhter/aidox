@@ -25,7 +25,9 @@ def _execute(accounts, actor, operation, data):
         return accounts.list()
     if operation == 'assignees':
         return [{'id': item['id'],
-                 'name': ' '.join(part for part in (item['first_name'], item['last_name']) if part).strip(),
+                 'name': ' '.join(part for part in (item.get('position'), item.get('last_name'),
+                                                    item.get('first_name'), item.get('middle_name')) if part).strip(),
+                 'position': item.get('position') or '',
                  'role': item['role']}
                 for item in accounts.list() if item['role'] in ('editor', 'admin')]
     if operation == 'profile':

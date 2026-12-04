@@ -30,6 +30,10 @@ export function packageSetStats(item){
   not_applicable:count(stats.not_applicable),
   optional_total:count(stats.optional_total),
   optional_missing:count(stats.optional_missing),
+  documents_total:count(stats.documents_total),
+  documents_complete:count(stats.documents_complete),
+  units_total:count(stats.units_total),
+  units_complete:count(stats.units_complete),
   percent:percent(stats.percent),
  };
 }

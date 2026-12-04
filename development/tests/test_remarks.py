@@ -78,7 +78,8 @@ class RemarkFixture(unittest.TestCase):
         return scope(self.ctx, actor)
 
     def create(self, actor=None, **fields):
-        data = {'object_id': self.object_id, 'description': 'Не заземлён корпус',
+        data = {'object_id': self.object_id, 'project_id': self.project_id,
+                'description': 'Не заземлён корпус',
                 'remark_date': '2026-01-10', 'due_date': '2026-02-10', **fields}
         with self.as_actor(actor or self.editor), connect(self.db) as c:
             return remarks.create(c, data)
@@ -122,27 +123,32 @@ class RemarkFixture(unittest.TestCase):
             self.assertEqual((counters['total'], counters['open'], counters['overdue'], counters['closed']),
                              (1, 1, 1, 0))
 
-    def test_scope_requires_object_and_one_target_of_the_same_object(self):
+    def test_scope_validates_project_and_links(self):
         with self.as_actor(self.editor), connect(self.db) as c:
             other = add_object(c, 'Другой объект')
             other_project = add_project(c, object_id=other, section_code='ВК', code='РД-02', name='Водоснабжение')
             register_form(c, code='АОСР2', name='Второй акт',
                           fields=[{'key': 'city', 'kind': 'reference', 'source': 'project.city'}])
-            add_act(c, project_id=other_project, act_type='АОСР2')
+            other_act = add_act(c, project_id=other_project, act_type='АОСР2')
             for data in (
-                {'object_id': self.object_id, 'description': 'Без цели', 'project_id': other_project},
-                {'object_id': other, 'description': 'Цель другого объекта', 'act_id': self.act_id},
-                {'object_id': self.object_id, 'description': 'Две цели',
-                 'act_id': self.act_id, 'attachment_id': self.attachment_id},
-                {'object_id': self.object_id, 'description': 'Неизвестная цель', 'act_id': 9999},
+                {'object_id': self.object_id, 'description': 'Чужой раздел', 'project_id': other_project},
+                {'object_id': other, 'description': 'Чужая связь',
+                 'links': [{'kind': 'document', 'record_id': self.act_id}]},
+                {'object_id': self.object_id, 'description': 'Неизвестная запись',
+                 'links': [{'kind': 'document', 'record_id': 9999}]},
+                {'object_id': self.object_id, 'description': 'Связь без раздела',
+                 'links': [{'kind': 'document', 'record_id': self.act_id}]},
+                {'object_id': other, 'description': 'Другой объект',
+                 'links': [{'kind': 'document', 'record_id': other_act}]},
             ):
                 with self.subTest(data=data):
                     with self.assertRaises(ValueError):
                         remarks.create(c, data)
-            with self.assertRaises(ValueError):
-                remarks.create(c, {'object_id': other, 'description': 'Вложение другого объекта',
-                                   'attachment_id': self.attachment_id})
-            self.assertFalse(c.execute('SELECT 1 FROM remarks').fetchone())
+            free = remarks.create(c, {'description': 'Свободное замечание'})
+            self.assertIsNone(free['object_id'])
+            self.assertEqual(free['binding']['links'], [])
+            self.assertIsNone(c.execute('SELECT 1 FROM remark_links').fetchone())
+            self.assertEqual(c.execute('SELECT COUNT(*) FROM remarks').fetchone()[0], 1)
 
     def test_editor_edits_only_own_and_admin_deletes_with_audit(self):
         remark = self.create()
@@ -194,13 +200,14 @@ class RemarkFixture(unittest.TestCase):
             self.assertFalse(c.execute('SELECT 1 FROM remark_comments').fetchone())
 
     def test_csv_protects_formulas_and_includes_columns(self):
-        remark = self.create(description='=SUM(A1:A2); описание', act_id=self.act_id)
+        remark = self.create(description='=SUM(A1:A2); описание',
+                             links=[{'kind': 'document', 'record_id': self.act_id}])
         with connect(self.db) as c:
             text = remark_csv(remarks.list_rows(c, {})['remarks'])
         self.assertTrue(text.startswith('"Номер";"Дата"'))
         self.assertIn('"ЗМ-2026-001"', text)
         self.assertIn('"\'=SUM(A1:A2); описание"', text)
-        self.assertRegex(text, r'"Документ [^"]*АОСР"')
+        self.assertIn('«Акт освидетельствования»', text)
         self.assertEqual(remark['number'], 'ЗМ-2026-001')
 
     def test_reads_do_not_change_business_rows(self):
@@ -328,7 +335,7 @@ class RemarkHttpTests(unittest.TestCase):
         return response.json()
 
     def test_assets_are_served_and_linked_from_the_index(self):
-        for name in ('remarks.js', 'notifications.js'):
+        for name in ('remarks.js', 'notifications.js', 'bindings.js'):
             response = self.client.get('/' + name)
             self.assertEqual(response.status_code, 200, name)
             self.assertIn('text/javascript', response.headers['content-type'])

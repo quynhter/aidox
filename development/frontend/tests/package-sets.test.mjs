@@ -43,7 +43,7 @@ function island({role='editor',sets=[set,second],theme='light'}={}){
 
 const stats={total:4,complete:2,in_work:1,missing:1,not_applicable:0,optional_total:1,optional_missing:1,percent:63};
 const set={id:3,project_id:2,name:'Комплект ИД',responsible:'Иванов',note:'Для сдачи',is_active:1,requirements_count:2,stats};
-const second={...set,id:4,name:'Дополнительный',responsible:null,note:null,is_active:0,requirements_count:4,stats:{...stats,total:4,complete:0,in_work:0,missing:4,not_applicable:0,optional_total:0,optional_missing:0,percent:0}};
+const second={...set,id:4,name:'Дополнительный',responsible:null,note:null,is_active:0,requirements_count:4,stats:{...stats,total:4,complete:0,in_work:0,missing:4,not_applicable:0,optional_total:0,optional_missing:0,documents_total:1,documents_complete:0,units_total:5,units_complete:0,percent:0}};
 const requirement={id:7,set_id:3,title:'Акт АОСР',work_scope:'Монтаж щита',basis:'Согласованный перечень',kind:'act',act_type:'АОСР',state:'required',reason:null,is_required:1,sort_order:10,state_value:'complete',availability:'final',state_reason:null,links:[{id:4,kind:'act',target_id:5,label:'Документ 01/ЭОМ · АОСР',state:'complete',availability:'final',reason:null}]};
 const detail={set,requirements:[requirement],stats,deliveries:[{id:8,set_id:3,transfer_date:'2026-12-01',recipient:'Заказчик',basis:'Письмо'}]};
 
@@ -58,7 +58,8 @@ test('model normalizes progress and counters and keeps role actions explicit',()
   ['complete','Готово',2],['in_work','В работе',1],['missing','Не закрыто',1],['not_applicable','Не применяется',0]]);
  assert.deepEqual(packageSetCounters(null).map(counter=>counter.value),[0,0,0,0]);
  assert.deepEqual(packageSetStats({stats:{percent:140,complete:-2,missing:'3'}}),{
-  total:0,complete:0,in_work:0,missing:3,not_applicable:0,optional_total:0,optional_missing:0,percent:100});
+  total:0,complete:0,in_work:0,missing:3,not_applicable:0,optional_total:0,optional_missing:0,
+  documents_total:0,documents_complete:0,units_total:0,units_complete:0,percent:100});
  assert.equal(packageSetCard({}).responsible,'Ответственный не указан');
  assert.deepEqual(packageSetList({sets:[set]}),[set]);
  assert.deepEqual(packageSetList(null),[]);
@@ -66,6 +67,15 @@ test('model normalizes progress and counters and keeps role actions explicit',()
  assert.deepEqual(packageSetPermissions('editor',{is_active:1}),{canWrite:true,canCreate:true,canOpen:true,canActivate:false,canDelete:false});
  assert.equal(packageSetPermissions('editor',{isActive:true}).canActivate,false);
  assert.deepEqual(packageSetPermissions('viewer',{is_active:0}),{canWrite:false,canCreate:false,canOpen:true,canActivate:false,canDelete:false});
+});
+
+test('standalone document counters pass through the presentation model',()=>{
+ const card=packageSetCard({...set,id:10,stats:{...stats,documents_total:2,documents_complete:1,
+  units_total:6,units_complete:3,percent:50}});
+ assert.equal(card.stats.documents_total,2);
+ assert.equal(card.stats.documents_complete,1);
+ assert.equal(card.stats.units_total,6);
+ assert.equal(card.stats.units_complete,3);
 });
 
 test('page shell defers the list to the island and keeps the native loading placeholder',()=>{
@@ -204,6 +214,7 @@ test('island renders progress, counters, role actions and escapes text',async()=
    ['complete','2','Готово'],['in_work','1','В работе'],['missing','1','Не закрыто'],['not_applicable','0','Не применяется']]);
   assert.match(cards[0].textContent,/Необязательных требований: 1 · отсутствует: 1/);
   assert.match(cards[1].textContent,/0%/);
+  assert.match(cards[1].textContent,/Документов вне перечня: 1, готово 0/);
   assert.doesNotMatch(cards[1].textContent,/Необязательных требований/);
   assert.match(cards[2].textContent,/<script>alert\(1\)<\/script>/);
   assert.match(cards[2].textContent,/<img src=x onerror=alert\(1\)>/);

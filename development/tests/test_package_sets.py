@@ -175,7 +175,39 @@ class PackageSetTests(PackageSetFixture):
             self.assertEqual((stats['total'], stats['complete'], stats['in_work'], stats['missing'],
                               stats['not_applicable']), (5, 1, 1, 2, 1))
             self.assertEqual((stats['optional_total'], stats['optional_missing']), (1, 1))
-            self.assertEqual(stats['percent'], 33)
+            # Кроме трёх обязательных требований есть черновик акта вне
+            # перечня: он образует четвёртую единицу готовности.
+            self.assertEqual((stats['documents_total'], stats['documents_complete']), (1, 0))
+            self.assertEqual((stats['units_total'], stats['units_complete']), (4, 1))
+            self.assertEqual(stats['percent'], 25)
+
+    def test_readiness_without_requirements_uses_signed_documents(self):
+        with connect(self.db) as c:
+            c.execute('UPDATE acts SET is_active=0 WHERE id<>?', (self.act_id,))
+            stats = package_sets.stats(c, self.project_id, self.set_id)
+            self.assertEqual((stats['total'], stats['documents_total'],
+                              stats['documents_complete'], stats['units_total'],
+                              stats['units_complete'], stats['percent']),
+                             (0, 1, 1, 1, 1, 100))
+            c.execute('UPDATE acts SET is_active=0')
+            stats = package_sets.stats(c, self.project_id, self.set_id)
+            self.assertEqual((stats['documents_total'], stats['units_total'], stats['percent']),
+                             (0, 0, 0))
+
+    def test_requirement_and_its_document_count_as_one_unit(self):
+        with connect(self.db) as c:
+            c.execute('UPDATE acts SET is_active=0 WHERE id<>?', (self.act_id,))
+            package_sets.add_requirement(c, self.set_id, {
+                'title': 'Акт', 'work_scope': 'Монтаж', 'basis': 'Перечень',
+                'kind': 'act', 'act_id': self.act_id})
+            stats = package_sets.stats(c, self.project_id, self.set_id)
+            self.assertEqual((stats['documents_total'], stats['units_total'],
+                              stats['units_complete'], stats['percent']), (0, 1, 1, 100))
+            c.execute('UPDATE acts SET is_active=1 WHERE id=?', (self.other_act_id,))
+            stats = package_sets.stats(c, self.project_id, self.set_id)
+            self.assertEqual((stats['documents_total'], stats['documents_complete'],
+                              stats['units_total'], stats['units_complete'], stats['percent']),
+                             (1, 0, 2, 1, 50))
 
     def test_multiple_links_best_state_and_cross_requirement_reuse(self):
         with connect(self.db) as c:
@@ -230,6 +262,15 @@ class PackageSetTests(PackageSetFixture):
             report = workflow.report(c, self.project_id)
             missing = [finding for finding in report['findings'] if finding['code'] == 'requirement_missing']
             self.assertEqual(len(missing), 1)
+            # Пустой перечень при наличии документов не даёт set_empty:
+            # готовность считается по этим документам.
+            empty_with_documents = package_sets.create_set(
+                c, {'project_id': self.project_id, 'name': 'С документами'})
+            c.execute('UPDATE acts SET package_set_id=? WHERE id IN (?,?)',
+                      (empty_with_documents['id'], self.act_id, self.other_act_id))
+            package_sets.activate_set(c, empty_with_documents['id'])
+            report = workflow.report(c, self.project_id)
+            self.assertNotIn('set_empty', [finding['code'] for finding in report['findings']])
         database = self.root / 'fresh-empty.db'
         initialize(database)
         with connect(database) as c:

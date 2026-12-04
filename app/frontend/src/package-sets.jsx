@@ -16,6 +16,7 @@ function PackageSetCard({item,role,onOpen,onActivate,onDelete}){
   <div className="package-set-counters" role="group" aria-label="Состояние требований комплекта">
    {item.counters.map(counter=><div key={counter.key} data-package-counter={counter.key}><strong>{counter.value}</strong><span>{counter.label}</span></div>)}
   </div>
+  {item.stats.documents_total>0&&<p className="small" data-package-set-documents={item.id}>Документов вне перечня: {item.stats.documents_total}, готово {item.stats.documents_complete}.</p>}
   {item.stats.optional_total>0&&<p className="small" data-package-set-optional={item.id}>Необязательных требований: {item.stats.optional_total}{item.stats.optional_missing?` · отсутствует: ${item.stats.optional_missing}`:''}</p>}
   <div className="toolbar">
    <Button data-package-set-open={item.id} label="Открыть" onClick={()=>onOpen?.(item.id)}/>
@@ -38,6 +39,6 @@ export function PackageSets({data,role='viewer',workspaceId='',projectId='',onOp
    :<Section padding={4}><EmptyState headingLevel={2} title="Начните с комплекта"
      description="Комплект объединяет требования раздела к исполнительной документации. Активный комплект используется в «Проверке»."
      actions={canWrite?<Button data-package-set-new="" label="Добавить комплект" onClick={()=>onNew?.()}/>:undefined}/></Section>}
-  <p className="hint">Необязательные требования не уменьшают готовность, но видны в карточке и выгрузке. Проверка читает только активный комплект.</p>
+  <p className="hint">Готовность = закрытые обязательные требования + подписанные документы вне перечня; документ, закрывающий требование, считается один раз. Необязательные и неприменимые требования процент не уменьшают. Проверка читает только активный комплект.</p>
  </div>;
 }

@@ -1,7 +1,7 @@
 'use strict';
 // Задачи: реестр и карточка. Права, переходы и версия проверяются сервером.
 let tasksData=null,tasksBusy=false,tasksScope='all',tasksOverdue=false,taskDetailCache=null;
-let taskAssigneesCache=null,taskTargetsCache=null,taskTargetsObject=null;
+let taskAssigneesCache=null;
 
 function taskToday(){
  const now=new Date(),pad=value=>String(value).padStart(2,'0');
@@ -23,35 +23,9 @@ function taskSection(title,content,label=''){
 function taskToolbar(label,content){
  return `<div data-astryx-toolbar data-label="${esc(label)}">${content}</div>`;
 }
-function taskTargets(objectId){
- if(taskTargetsCache&&taskTargetsObject===objectId)return Promise.resolve(taskTargetsCache);
- return api('/api/task-targets?object_id='+objectId).then(value=>{taskTargetsCache=value;taskTargetsObject=objectId;return value;});
-}
 function taskAssignees(){
  if(taskAssigneesCache)return Promise.resolve(taskAssigneesCache);
  return api('/api/assignees').then(value=>{taskAssigneesCache=value;return value;});
-}
-function taskTargetValue(item){
- if(item.act_id)return 'act:'+item.act_id;
- if(item.target_release_id)return 'release:'+item.target_release_id;
- if(item.attachment_id)return 'attachment:'+item.attachment_id;
- if(item.remark_id)return 'remark:'+item.remark_id;
- return '';
-}
-function taskTargetPayload(value){
- const result={act_id:null,target_release_id:null,attachment_id:null,remark_id:null};
- if(!value)return result;
- const [kind,id]=String(value).split(':'),field={act:'act_id',release:'target_release_id',attachment:'attachment_id',remark:'remark_id'}[kind];
- if(field&&Number(id)>0)result[field]=Number(id);
- return result;
-}
-function taskTargetOptions(targets,selected=''){
- const groups=[['Документы',targets?.acts||[]],['Выпуски',targets?.releases||[]],['Вложения',targets?.attachments||[]],['Замечания',targets?.remarks||[]]];
- const groupsHtml=groups.filter(([,items])=>items.length).map(([label,items])=>
-  `<optgroup label="${esc(label)}">${items.map(item=>option(item.kind+':'+item.id,item.label,selected)).join('')}</optgroup>`).join('');
- const known=groups.some(([,items])=>items.some(item=>item.kind+':'+item.id===selected));
- const missing=selected&&!known?`<option value="${esc(selected)}" selected>Связанная запись недоступна</option>`:'';
- return `<option value="">Без привязки</option>${missing}${groupsHtml}`;
 }
 function taskAssigneeOptions(assignees,selected,fallback){
  const items=(assignees||[]).map(item=>option(item.id,item.name,selected)).join('');
@@ -119,9 +93,10 @@ async function switchTaskScope(scope){
 }
 function exportTasks(){const extra=tasksOverdue?'&overdue=1':'';return action(()=>downloadManual('/api/v1/task-csv?scope='+tasksScope+extra,'Задачи.csv'));}
 function taskField(label,content,wide=false){return `<div class="field ${wide?'wide':''}"><span>${esc(label)}</span><p>${content||'—'}</p></div>`;}
-function taskCardHtml(item,assignees,targets){
+function taskCardHtml(item,assignees){
  const rights=item.capabilities||{},actions=rights.actions||[];
- const place=[item.object_name,item.project_label,item.target_label].filter(Boolean).map(esc).join(' · ');
+ const links=item.binding?.links||[];
+ const place=[item.object_name,item.project_label].filter(Boolean).map(esc).join(' · ');
  const head=taskSection('',`<header class="remark-card-head"><h3>${esc(item.title)}</h3>${taskStatusText(item)}${taskPriorityText(item)}`
   +(item.overdue?taskBadge('Просрочено'):'')+'</header>'
   +`<p class="small">${place||'Объект не указан'}</p>`,'Задача');
@@ -131,6 +106,7 @@ function taskCardHtml(item,assignees,targets){
   +`${taskField('Срок',esc(item.due_date?displayTableDate(item.due_date):'—'))}`
   +`${taskField('Приоритет',esc(item.priority))}`
   +`${taskField('Состояние',esc(item.status))}`
+  +`${taskField('Связанный элемент',links.length?esc(links.map(link=>link.label).join('; ')):(item.binding?.object_id||item.binding?.project_id?'Записи не выбраны':'Свободная форма'),true)}`
   +`${taskField('Описание',esc(item.description||'—'),true)}`+'</div>');
  const transition=actions.length?taskSection('Переходы',`<label class="field wide"><span>Пояснение к переходу (обязательно для возврата)</span>`
   +'<input id="task-transition-reason" maxlength="2000"></label>'
@@ -140,8 +116,8 @@ function taskCardHtml(item,assignees,targets){
   +`<label class="field wide"><span>Описание</span><textarea name="description" maxlength="10000">${esc(item.description||'')}</textarea></label>`
   +`<label class="field"><span>Исполнитель</span><select name="assignee_user_id">${taskAssigneeOptions(assignees,item.assignee_user_id,item.assignee_name)}</select></label>`
   +`<label class="field"><span>Срок</span><input type="date" name="due_date" value="${esc(item.due_date||'')}"></label>`
-  +`<label class="field"><span>Приоритет</span><select name="priority">${['Низкий','Обычный','Высокий','Срочный'].map(value=>option(value,value,item.priority)).join('')}</select></label>`
-  +`<label class="field wide"><span>Связанная запись</span><select name="target">${taskTargetOptions(targets,taskTargetValue(item))}</select></label></div>`
+  +`<label class="field"><span>Приоритет</span><select name="priority">${['Низкий','Обычный','Высокий','Срочный'].map(value=>option(value,value,item.priority)).join('')}</select></label></div>`
+  +'<div data-binding-host></div>'
   +taskToolbar('Действия формы изменения','<button type="submit">Сохранить изменения</button>')+'</form>'):'';
  const comments=(item.comments||[]).length?`<ul class="remark-feed">${item.comments.map(comment=>`<li>${esc(comment.text)}<small>${esc(comment.author_name)} · ${esc(formatDateTime(comment.created_at))}</small></li>`).join('')}</ul>`:'<p class="small">Комментариев пока нет.</p>';
  const commentForm=rights.comment?`<form id="task-comment-form" data-id="${item.id}"><label class="field wide"><span>Новый комментарий</span><textarea name="text" maxlength="5000" required></textarea></label>`
@@ -159,10 +135,12 @@ async function openTask(id){
  $('#editor-content').innerHTML='<p class="small" role="status">Загрузка карточки…</p>';
  const item=await api('/api/task?id='+id);
  const canWrite=item.capabilities?.write;
- const [assignees,targets]=canWrite?await Promise.all([taskAssignees(),taskTargets(item.object_id)]):[[],null];
+ const assignees=canWrite?await taskAssignees():[];
  taskDetailCache=item;
- $('#editor-content').innerHTML=taskCardHtml(item,assignees,targets);
+ $('#editor-content').innerHTML=taskCardHtml(item,assignees);
  decorateSelects();
+ const host=$('#task-edit-form [data-binding-host]');
+ if(host)await bindingInit(host,bindingFromRecord(item));
  $('#editor-dialog .dialog-title')?.focus({preventScroll:true});
 }
 async function reopenTask(id){
@@ -173,35 +151,35 @@ async function reopenTask(id){
  if(workspaceView==='tasks')render();
 }
 async function openTaskForm(prefill={}){
- if(!state.object?.id){notice('Сначала выберите объект.');return;}
  if(dirty||formDirty){notice('Сначала сохраните изменения.');return;}
- const targets=await taskTargets(state.object.id);
+ let binding;
+ if(prefill.remarkId){
+  const source=await api('/api/remark?id='+prefill.remarkId);
+  binding=bindingFromRecord(source);
+ }else{
+  binding=bindingDefault();
+ }
  const assignees=await taskAssignees();
  if(!$('#editor-dialog').open){formDirty=false;openEditor('manual');}
  editorWindow.setTitle('Новая задача');
- const projects=(state.projects||[]).filter(project=>project.id).map(project=>option(project.id,`${project.code} «${project.name}»`,projectId)).join('');
- const selectedTarget=prefill.remarkId?'remark:'+prefill.remarkId:prefill.target||'';
  $('#editor-content').innerHTML=`<form id="task-create-form"><div class="grid">`
-  +`<label class="field wide"><span>Объект</span><input readonly value="${esc(state.object.display_name||state.object.name||'')}"></label>`
-  +`<label class="field"><span>Раздел</span><select name="project_id"><option value="">Без раздела</option>${projects}</select></label>`
-  +`<label class="field"><span>Исполнитель</span><select name="assignee_user_id">${taskAssigneeOptions(assignees,'')}</select></label>`
   +`<label class="field wide"><span>Название *</span><input name="title" maxlength="240" value="${esc(prefill.title||'')}" required></label>`
   +`<label class="field wide"><span>Описание</span><textarea name="description" maxlength="10000">${esc(prefill.description||'')}</textarea></label>`
+  +`<label class="field"><span>Исполнитель</span><select name="assignee_user_id">${taskAssigneeOptions(assignees,'')}</select></label>`
   +`<label class="field"><span>Срок</span><input type="date" name="due_date" value="${esc(prefill.dueDate||'')}"></label>`
-  +`<label class="field"><span>Приоритет</span><select name="priority">${['Низкий','Обычный','Высокий','Срочный'].map(value=>option(value,value,'Обычный')).join('')}</select></label>`
-  +`<label class="field wide"><span>Связанная запись</span><select name="target">${taskTargetOptions(targets,selectedTarget)}</select></label></div>`
-  +'<p class="hint">Задача относится к объекту; документ, выпуск, вложение или замечание — необязательная связь, не более одной.</p>'
+  +`<label class="field"><span>Приоритет</span><select name="priority">${['Низкий','Обычный','Высокий','Срочный'].map(value=>option(value,value,'Обычный')).join('')}</select></label></div>`
+  +'<div data-binding-host></div>'
   +'<div class="ux-form-actions"><button type="submit">Создать задачу</button><button type="button" class="secondary" data-action="cancel-entry">Отменить</button></div></form>';
  decorateSelects();
+ await bindingInit($('#task-create-form [data-binding-host]'),binding);
  $('#editor-content [name="title"]')?.focus();
 }
 async function createTask(form){
- const values=new FormData(form),target=taskTargetPayload(values.get('target'));
- const data={object_id:state.object.id,title:values.get('title'),
+ const values=new FormData(form),binding=bindingPayload(form.querySelector('[data-binding-host]'));
+ const data={title:values.get('title'),
   description:values.get('description')||'',due_date:values.get('due_date')||null,
   priority:values.get('priority')||'Обычный',
-  assignee_user_id:values.get('assignee_user_id')?Number(values.get('assignee_user_id')):null,
-  project_id:values.get('project_id')?Number(values.get('project_id')):null,...target};
+  assignee_user_id:values.get('assignee_user_id')?Number(values.get('assignee_user_id')):null,...binding};
  const result=await api('/api/action',{project_id:projectId||0,action:'task-create',data});
  closeEditor(true);
  await refreshTasks();
@@ -210,10 +188,10 @@ async function createTask(form){
  await openTask(result.id);
 }
 async function saveTask(form){
- const values=new FormData(form),target=taskTargetPayload(values.get('target'));
+ const values=new FormData(form),binding=bindingPayload(form.querySelector('[data-binding-host]'));
  const changes={title:values.get('title'),description:values.get('description')||'',
   due_date:values.get('due_date')||null,priority:values.get('priority'),
-  assignee_user_id:values.get('assignee_user_id')?Number(values.get('assignee_user_id')):null,...target};
+  assignee_user_id:values.get('assignee_user_id')?Number(values.get('assignee_user_id')):null,...binding};
  try{
   const result=await api('/api/action',{project_id:projectId||0,action:'task-update',
    data:{id:Number(form.dataset.id),changes,expected:Number(form.dataset.version)}});

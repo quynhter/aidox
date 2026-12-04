@@ -212,7 +212,7 @@ WEB_READS = {
     '/api/remark-statuses': 'viewer', '/api/remark-file': 'viewer', '/api/notifications': 'viewer',
     '/api/assignees': 'editor',
     '/api/tasks': 'viewer', '/api/task': 'viewer', '/api/task-csv': 'viewer',
-    '/api/task-targets': 'viewer',
+    '/api/binding-options': 'viewer', '/api/binding-package-sets': 'viewer',
     '/api/package-sets': 'viewer', '/api/package-set': 'viewer',
     '/api/package-set-targets': 'viewer', '/api/package-set/csv': 'viewer',
     '/api/overview': 'viewer',

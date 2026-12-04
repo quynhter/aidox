@@ -47,7 +47,7 @@ class AcceptanceTests(unittest.TestCase):
                                              'remark_date': '2026-06-01'})
             task = tasks.create(c, {'object_id': object_id, 'project_id': project_id,
                                     'title': 'Проверить крепление по замечанию',
-                                    'assignee_user_id': user['id'], 'remark_id': task_source['id'],
+                                    'assignee_user_id': user['id'],
                                     'due_date': '2026-06-05'})
             tasks.transition(c, task['id'], 'start', None, 1)
             tasks.transition(c, task['id'], 'submit', None, 2)

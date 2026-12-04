@@ -76,7 +76,7 @@ async function submitArchitectureForm(form){
   // Статус и подписанты сохраняются одним серверным действием.
   if(!await saveDatedJournal('/api/action',{project_id:projectId,action:'act-status',data:{act_id:aid,...Object.fromEntries(fd),signatories:choices,expected_revision:Number(form.dataset.revision)}},'data'))return;
  }
- closeEditor(true);formDirty=false;if(id!=='ojr-title-form')await reloadJournalWorkspace();await loadProject(projectId);render();toast('Сохранено');
+ closeEditor(true);formDirty=false;if(id!=='ojr-title-form')await reloadJournalWorkspace();await loadProject(projectId);if(typeof invalidateReadiness==='function')invalidateReadiness();render();toast('Сохранено');
 }
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.hasAttribute('data-material-add')){workMaterialsDraft.push({resource_id:null,quantity:null});$('#used-materials').innerHTML=usedMaterialsHtml();decorateSelects();formDirty=true;}

@@ -1,7 +1,7 @@
 'use strict';
 // Реестр замечаний и карточка. Чтение и запись идут только через сервисный API;
 // права проверяет сервер, интерфейс лишь не показывает недоступные действия.
-let remarksData=null,remarksBusy=false,remarkDetailCache=null,remarksFilter={overdue:false};
+let remarksData=null,remarksBusy=false,remarkDetailCache=null,remarksFilter={overdue:false},remarkAssigneesCache=null;
 
 function remarkToday(){
  const now=new Date(),pad=value=>String(value).padStart(2,'0');
@@ -19,16 +19,6 @@ function remarkSection(title,content,label=''){
 }
 function remarkToolbar(label,content){
  return `<div data-astryx-toolbar data-label="${esc(label)}">${content}</div>`;
-}
-function remarkTargetOptions(){
- const options=[['','Без привязки']];
- for(const act of pdata?.acts||[])options.push(['act:'+act.id,`Документ ${act.act_num||act.id}. ${actName(act)}`]);
- for(const release of pdata?.releases||[]){
-  const name=String(release.path||'').split(/[\\/]/).pop();
-  options.push(['release:'+release.id,`Выпуск ${name||('№ '+release.id)}`]);
- }
- for(const file of pdata?.attachments||[])options.push(['attachment:'+file.id,`Вложение ${file.title||file.original_name}`]);
- return options.map(([value,label])=>option(value,label,'')).join('');
 }
 // Реестр замечаний перенесён в React-остров (#remarks-app, window.ITDDesign.renderRemarks).
 // Нативный слой оставляет загрузку, карточку, права и серверные действия.
@@ -55,7 +45,7 @@ function mountRemarksIsland(){
  const pid=projectId,workspace=currentUser?.workspace_id||'';
  window.ITDDesign.renderRemarks(host,{data:remarksData,role:currentUser?.role||'viewer',workspaceId:workspace,projectId:pid,filterOverdue:!!remarksFilter.overdue,
   onOpen:id=>action(()=>openRemark(Number(id))),
-  onNew:()=>openRemarkForm(),
+  onNew:()=>action(()=>openRemarkForm()),
   onExport:()=>exportRemarks(),
   onResetFilter:resetRemarksFilter});
  return true;
@@ -78,10 +68,21 @@ function exportRemarks(){
  const extra=remarksFilter.overdue?'&overdue=1':'';
  return action(()=>downloadManual('/api/v1/remark-csv?limit=500'+extra,'Замечания.csv'));
 }
+function remarkAssignees(){
+ if(remarkAssigneesCache)return Promise.resolve(remarkAssigneesCache);
+ return api('/api/assignees').then(value=>{remarkAssigneesCache=value;return value;});
+}
+function remarkAssigneeOptions(assignees,selected,fallback){
+ const items=(assignees||[]).map(item=>option(item.id,item.name,selected)).join('');
+ const known=(assignees||[]).some(item=>String(item.id)===String(selected));
+ const missing=selected&&!known?option(selected,fallback||('Пользователь '+selected),selected):'';
+ return `<option value="">Не назначен</option>${missing}${items}`;
+}
 function remarkField(label,content,wide=false){return `<div class="field ${wide?'wide':''}"><span>${esc(label)}</span><p>${content||'—'}</p></div>`;}
-function remarkCardHtml(item){
+function remarkCardHtml(item,assignees){
  const canEdit=item.capabilities?.edit,canWrite=item.capabilities?.write;
- const place=[item.object_name,item.project_label,item.target_label].filter(Boolean).map(esc).join(' · ');
+ const links=item.binding?.links||[];
+ const place=[item.object_name,item.project_label].filter(Boolean).map(esc).join(' · ');
  const head=remarkSection('',`<header class="remark-card-head"><h3>${esc(item.number)}</h3>${remarkStatusText(item)}`
   +(item.overdue?remarkBadge('Просрочено'):'')+'</header>'
   +`<p class="small">${place||'Объект не указан'}</p>`,'Замечание');
@@ -90,12 +91,14 @@ function remarkCardHtml(item){
   +`${remarkField('Ответственный',esc(item.responsible_name||'—'))}`
   +`${remarkField('Автор',esc(item.author_name||'—'))}`
   +`${remarkField('Дата закрытия',esc(item.closed_at?displayTableDate(item.closed_at):'—'))}`
+  +`${remarkField('Связанный элемент',links.length?esc(links.map(link=>link.label).join('; ')):(item.binding?.object_id||item.binding?.project_id?'Записи не выбраны':'Свободная форма'),true)}`
   +`${remarkField('Описание',esc(item.description),true)}`+'</div>');
- const editor=canEdit?remarkSection('Изменить сведения',`<form id="remark-edit-form" data-id="${item.id}" data-revision="${item.revision}"><div class="grid">`
+ const editor=canEdit?remarkSection('Изменить сведения',`<form id="remark-edit-form" data-id="${item.id}" data-revision="${item.revision}">`
   +`<label class="field wide"><span>Описание *</span><textarea name="description" maxlength="5000" required>${esc(item.description)}</textarea></label>`
-  +`<label class="field"><span>Дата замечания</span><input type="date" name="remark_date" value="${esc(item.remark_date||'')}"></label>`
+  +'<div data-binding-host></div>'
+  +`<div class="grid"><label class="field"><span>Дата замечания</span><input type="date" name="remark_date" value="${esc(item.remark_date||'')}"></label>`
   +`<label class="field"><span>Срок устранения</span><input type="date" name="due_date" value="${esc(item.due_date||'')}"></label>`
-  +`<label class="field wide"><span>Ответственный</span><input name="responsible_name" maxlength="150" value="${esc(item.responsible_name||'')}"></label></div>`
+  +`<label class="field wide"><span>Ответственный</span><select name="responsible_user_id">${remarkAssigneeOptions(assignees,item.responsible_user_id,item.responsible_name)}</select></label></div>`
   +remarkToolbar('Действия формы изменения','<button type="submit">Сохранить изменения</button>')+'</form>'):'';
  const statuses=(item.statuses||[]).map(status=>option(status.name,status.name,item.status)).join('');
  const statusForm=canWrite?remarkSection('Сменить статус',`<form id="remark-status-form" data-id="${item.id}" data-revision="${item.revision}"><div class="grid">`
@@ -120,44 +123,36 @@ async function openRemark(id){
  editorWindow.setTitle('Замечание');
  $('#editor-content').innerHTML='<p class="small" role="status">Загрузка карточки…</p>';
  const data=await api('/api/remark?id='+id);
+ const assignees=data.capabilities?.write?await remarkAssignees():[];
  remarkDetailCache=data;
- $('#editor-content').innerHTML=remarkCardHtml(data);
+ $('#editor-content').innerHTML=remarkCardHtml(data,assignees);
  decorateSelects();
+ const host=$('#remark-edit-form [data-binding-host]');
+ if(host)await bindingInit(host,bindingFromRecord(data));
  $('#editor-dialog .dialog-title')?.focus({preventScroll:true});
 }
-function openRemarkForm(){
- if(!state.object?.id){notice('Сначала выберите объект.');return;}
+async function openRemarkForm(){
  if(dirty||formDirty){notice('Сначала сохраните изменения.');return;}
+ const assignees=await remarkAssignees();
  if(!$('#editor-dialog').open){formDirty=false;openEditor('manual');}
  editorWindow.setTitle('Новое замечание');
- const projectOptions=(state.projects||[]).filter(project=>project.id).map(project=>option(project.id,`${project.code} «${project.name}»`,projectId)).join('');
- $('#editor-content').innerHTML=`<form id="remark-create-form"><div class="grid">`
-  +`<label class="field wide"><span>Объект</span><input readonly value="${esc(state.object.display_name||state.object.name||'')}"></label>`
-  +`<label class="field"><span>Раздел</span><select name="project_id"><option value="">Без раздела</option>${projectOptions}</select></label>`
-  +`<label class="field"><span>Цель замечания</span><select name="target">${remarkTargetOptions()}</select></label>`
-  +`<label class="field"><span>Дата замечания *</span><input type="date" name="remark_date" value="${remarkToday()}" required></label>`
+ $('#editor-content').innerHTML=`<form id="remark-create-form">`
+  +`<label class="field wide"><span>Описание *</span><textarea name="description" maxlength="5000" required></textarea></label>`
+  +'<div data-binding-host></div>'
+  +`<div class="grid"><label class="field"><span>Дата замечания *</span><input type="date" name="remark_date" value="${remarkToday()}" required></label>`
   +`<label class="field"><span>Срок устранения</span><input type="date" name="due_date"></label>`
-  +`<label class="field wide"><span>Ответственный</span><input name="responsible_name" maxlength="150"></label>`
-  +`<label class="field wide"><span>Описание *</span><textarea name="description" maxlength="5000" required></textarea></label></div>`
-  +'<p class="hint">Замечание относится к объекту; акт, выпуск, вложение или передача — необязательная цель, не более одной.</p>'
+  +`<label class="field wide"><span>Ответственный</span><select name="responsible_user_id">${remarkAssigneeOptions(assignees,'')}</select></label></div>`
   +'<div class="ux-form-actions"><button type="submit">Создать замечание</button><button type="button" class="secondary" data-action="cancel-entry">Отменить</button></div></form>';
  decorateSelects();
+ await bindingInit($('#remark-create-form [data-binding-host]'),bindingDefault());
  $('#editor-content textarea[name="description"]')?.focus();
 }
-function remarkTargetPayload(value){
- const result={act_id:null,target_release_id:null,attachment_id:null};
- if(!value)return result;
- const [kind,id]=value.split(':');
- const field={act:'act_id',release:'target_release_id',attachment:'attachment_id'}[kind];
- if(field)result[field]=Number(id);
- return result;
-}
 async function createRemark(form){
- const values=new FormData(form),target=remarkTargetPayload(values.get('target'));
- const data={object_id:state.object.id,description:values.get('description'),
+ const values=new FormData(form),binding=bindingPayload(form.querySelector('[data-binding-host]'));
+ const data={description:values.get('description'),
   remark_date:values.get('remark_date')||null,due_date:values.get('due_date')||null,
-  responsible_name:values.get('responsible_name')||null,
-  project_id:values.get('project_id')?Number(values.get('project_id')):null,...target};
+  responsible_user_id:values.get('responsible_user_id')?Number(values.get('responsible_user_id')):null,
+  ...binding};
  const result=await api('/api/action',{project_id:projectId||0,action:'remark-create',data});
  closeEditor(true);
  await refreshRemarks();
@@ -166,8 +161,9 @@ async function createRemark(form){
  await openRemark(result.id);
 }
 async function saveRemark(form){
- const values=new FormData(form);
- const changes={description:values.get('description'),remark_date:values.get('remark_date')||null,due_date:values.get('due_date')||null,responsible_name:values.get('responsible_name')||null};
+ const values=new FormData(form),binding=bindingPayload(form.querySelector('[data-binding-host]'));
+ const changes={description:values.get('description'),remark_date:values.get('remark_date')||null,due_date:values.get('due_date')||null,
+  responsible_user_id:values.get('responsible_user_id')?Number(values.get('responsible_user_id')):null,...binding};
  try{
   const result=await api('/api/action',{project_id:projectId||0,action:'remark-update',
    data:{id:Number(form.dataset.id),changes,expected:Number(form.dataset.revision)}});

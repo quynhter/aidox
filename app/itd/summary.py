@@ -22,13 +22,10 @@ def _sets(connection, object_id):
             totals['not_ready'] += 1
             continue
         totals['total'] += 1
-        requirements = data['requirements']
-        if not requirements:
-            totals['not_ready'] += 1
-            continue
-        required = [item for item in requirements if item['is_required']]
-        ready = all(item['state_value'] in ('complete', 'not_applicable') for item in required)
-        if not ready:
+        # Готовность считается по единицам: обязательные требования и акты
+        # вне перечня. Пустой перечень при наличии подписанного документа
+        # даёт 100 %, а без документов — 0 %.
+        if data['stats']['percent'] < 100:
             totals['not_ready'] += 1
     return totals
 

@@ -3,14 +3,15 @@ let documentVersionState=null;
 const otherSignerRoles=['other_1','other_2','other_3'];
 function versionEffectiveFields(a,version){const definition=pdata.forms.find(f=>f.code===a.act_type),base=(definition?.ui_fields||definition?.fields||[]).map(f=>a.act_type.startsWith('TPL_')&&f.kind==='literal'?{...f,expression:true}:f),overrides=version.card.fields||[];const fields=base.map(f=>{const override=overrides.find(x=>x.key===f.key);return override?{...Object.fromEntries(Object.entries(f).filter(([key])=>!['kind','source','value','role','template','presentation'].includes(key))),...override}:f;}).concat(overrides.filter(f=>!base.some(x=>x.key===f.key)));
  return normalizeFormFields(a.act_type,fields);}
+function invalidateReadiness(){
+ if(typeof invalidatePackageSets==='function')invalidatePackageSets();
+ if(typeof invalidateOverview==='function')invalidateOverview();
+}
 async function openDocumentVersions(aid){
- let result=await api('/api/versions/list',{project_id:projectId,act_id:aid});
- if(!result.versions.length) result=await api('/api/versions/ensure',{project_id:projectId,act_id:aid});
- else {
-  const last=result.versions.at(-1);
-  if((last.signers||[]).some(s=>s.signed))
-   result=await api('/api/versions/create',{project_id:projectId,act_id:aid,expected:{id:last.id,revision:last.revision}});
- }
+ // Открытие карточки только читает версии. Карточка создаётся кнопкой
+ // «Создать карточку», следующая версия — кнопкой «+»: иначе просмотр
+ // подписанного документа переводил бы акт в черновик и снижал готовность.
+ const result=await api('/api/versions/list',{project_id:projectId,act_id:aid});
  documentVersionState={...result,aid,selected:result.versions.at(-1)?.id};
  openEditor('manual');editorWindow.setTitle('Изменить документ');renderDocumentVersion();
 }
@@ -197,6 +198,7 @@ async function saveDocumentVersion(){
  formDirty=false;
  await reloadJournalWorkspace();
  await loadProject(projectId);
+ invalidateReadiness();
  model.candidates=pdata.participant_choices.people;
  model.organization_candidates=pdata.participant_choices.organizations;
  render();
@@ -211,6 +213,7 @@ async function createDocumentVersion(){
  model.versions=result.versions;
  model.selected=model.versions.at(-1).id;
  await loadProject(projectId);
+ invalidateReadiness();
  render();
  renderDocumentVersion();
 }
@@ -393,7 +396,7 @@ async function regenerateDocumentVersion(){
  const m=documentVersionState,v=m.versions.find(v=>v.id===m.selected);
  const result=await api('/api/versions/regenerate',{project_id:projectId,act_id:m.aid,id:v.id,revision:v.revision});
  m.versions=result.versions;
- await loadProject(projectId);render();renderDocumentVersion();toast('Файл пересоздан на диске');
+ await loadProject(projectId);invalidateReadiness();render();renderDocumentVersion();toast('Файл пересоздан на диске');
 }
 async function deleteDocumentVersion(){
  const m=documentVersionState,v=m.versions.find(v=>v.id===m.selected);
@@ -401,7 +404,7 @@ async function deleteDocumentVersion(){
  if(!await confirmWorkspace(`Удалить версию ${v.ordinal}? ${formDirty?'Несохранённые изменения будут потеряны. ':''}Остальные версии будут пронумерованы по порядку. Архивные файлы сохранятся.`, 'Удалить версию'))return;
  const result=await api('/api/versions/delete',{project_id:projectId,act_id:m.aid,id:v.id,revision:v.revision,expected:m.versions.map(v=>({id:v.id,revision:v.revision}))});
  m.versions=result.versions;m.selected=m.versions.at(-1).id;m.pendingSignedFile=null;formDirty=false;
- await loadProject(projectId);render();renderDocumentVersion();toast('Версия удалена');
+ await loadProject(projectId);invalidateReadiness();render();renderDocumentVersion();toast('Версия удалена');
 }
 
 function documentRequiredRoles(fields){

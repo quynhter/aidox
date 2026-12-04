@@ -6,7 +6,7 @@ export const remarkColumns=[
  {key:'number',label:'Номер'},
  {key:'remark_date',label:'Дата',type:'date'},
  {key:'object',label:'Объект / раздел'},
- {key:'target',label:'Документ'},
+ {key:'target',label:'Связанные записи'},
  {key:'description',label:'Описание'},
  {key:'responsible',label:'Ответственный'},
  {key:'due_date',label:'Срок устранения',type:'date'},

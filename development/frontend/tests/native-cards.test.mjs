@@ -66,9 +66,10 @@ test('real remark card becomes Astryx sections and toolbars while keeping native
  const form=d.getElementById('remark-edit-form');
  assert.ok(form);
  assert.equal(new w.FormData(form).get('description'),'Проверить узел');
- assert.equal(new w.FormData(form).get('responsible_name'),'Петров');
+ assert.equal(new w.FormData(form).get('responsible_user_id'),'');
+ assert.match(form.innerHTML,/data-binding-host/);
  assert.equal(d.querySelectorAll('#remark-edit-form .date-island').length,2,'date inputs keep native values behind Astryx DateInput');
- assert.equal(d.querySelectorAll('#remark-edit-form .itd-field-control').length,2,'text controls get the shared Field frame');
+ assert.equal(d.querySelectorAll('#remark-edit-form .itd-field-control').length,1,'text controls get the shared Field frame');
  assert.equal(d.getElementById('editor-footer').childElementCount,0,'card action groups stay inside their forms');
  assert.equal(errors.length,0,errors.map(error=>error.detail?.stack||error.message).join('\n'));
  dom.window.close();
@@ -110,6 +111,20 @@ test('real package set card becomes Реквизиты, Требования and
  const save=d.querySelector('#package-set-form [role="toolbar"] button');
  assert.equal(save.getAttribute('type'),'submit');
  assert.equal(d.querySelectorAll('#editor-content section[data-astryx-section],#editor-content [data-astryx-toolbar]').length,0);
+ assert.equal(errors.length,0,errors.map(error=>error.detail?.stack||error.message).join('\n'));
+ dom.window.close();
+});
+
+test('real package set card shows standalone document counters',async()=>{
+ const {dom,w,d,errors}=boot();
+ w.icon=()=>'';
+ w.currentUser={role:'editor'};
+ w.eval(asset('package-sets.js')+'\nwindow.packageSetDetailHtml=packageSetDetailHtml;');
+ const detail={set:{id:9,name:'Основной комплект',responsible:'Иванов',note:null,is_active:1},stats:{total:0,complete:0,in_work:0,missing:0,not_applicable:0,optional_total:0,optional_missing:0,documents_total:1,documents_complete:0,units_total:1,units_complete:0,percent:0},deliveries:[],requirements:[]};
+ d.getElementById('editor-content').innerHTML=w.packageSetDetailHtml(detail);
+ await until(()=>d.querySelector('[data-package-documents="9"]')&&d.querySelector('[role="progressbar"]'));
+ assert.match(d.querySelector('[data-package-documents="9"]').textContent,/Документов вне перечня: 1, готово 0/);
+ assert.equal(d.querySelector('[role="progressbar"]').getAttribute('aria-valuenow'),'0');
  assert.equal(errors.length,0,errors.map(error=>error.detail?.stack||error.message).join('\n'));
  dom.window.close();
 });

@@ -60,7 +60,8 @@ Host сверяется с адресом принявшего соединен�
 | GET | `/api/status` | `/api/v1/status` | Н |
 | GET | `/api/task` | `/api/v1/task` | Н |
 | GET | `/api/task-csv` | `/api/v1/task-csv` | Н |
-| GET | `/api/task-targets` | `/api/v1/task-targets` | Н |
+| GET | `/api/binding-options` | `/api/v1/binding-options` | Н |
+| GET | `/api/binding-package-sets` | `/api/v1/binding-package-sets` | Н |
 | GET | `/api/tasks` | `/api/v1/tasks` | Н |
 | GET | `/api/workspace` | `/api/v1/workspace` | Н |
 | POST | `/api/account/profile` | `/api/v1/account/profile` | Н (свой профиль) |
@@ -115,9 +116,9 @@ session-expired и завершение. Ожидание клиента не д
 `remark-status`, `remark-comment`, `remark-file`, `remark-delete`, `remark-status-add`.
 Удаление и словарь статусов требуют администратора; наблюдателю запись запрещена.
 Правка и смена статуса передают ожидаемую `expected` (revision); устаревшая ревизия
-даёт 409 с кодом `conflict`. Замечание принадлежит объекту, а `project_id`, `act_id`,
-`target_release_id`, `attachment_id` и `delivery_id` проверяются на принадлежность;
-цель может быть только одна.
+даёт 409 с кодом `conflict`. Замечание может быть свободной формой без объекта;
+иначе `object_id`, `project_id`, `package_set_id` и `links` (вид + запись) проверяются
+на принадлежность. Легаси-поле `delivery_id` остаётся только для замечаний сдачи.
 
 `GET /api/v1/remarks` принимает `object_id`, `project_id`, `status`, `overdue=1`, `q`
 и `limit` (до 500) и возвращает `remarks`, `counters` и `statuses`. `GET /api/v1/remark`
@@ -150,21 +151,29 @@ session-expired и завершение. Ожидание клиента не д
 `GET /api/v1/tasks` принимает `scope=mine|created`, `status`, `priority`, `object_id`,
 `project_id`, `q`, `sort=due|updated|title|priority`, `page` и `limit` (до 100) и
 возвращает `tasks`, `counters` (active, overdue, review, done), `total`, `statuses`
-и `priorities`. `GET /api/v1/task` возвращает карточку с комментариями, историей,
-связанной записью и `capabilities` (доступные переходы). `GET /api/v1/task-targets`
-отдаёт документы, выпуски, вложения и замечания объекта для выбора связи.
+и `priorities`. `GET /api/v1/task` возвращает карточку с комментариями, историей, привязкой
+(`binding`) и `capabilities` (доступные переходы). `GET /api/v1/binding-options`
+принимает `project_id`, `kind` и необязательный `package_set_id` и отдаёт строки
+вида (`work`, `document`, `scheme`, `specification`, `incoming`, `fact`) с готовой
+подписью; `GET /api/v1/binding-package-sets` — комплекты раздела для выбора.
 `GET /api/v1/task-csv` выгружает те же колонки с `;`, BOM и защитой от формул;
 скачивание пишется в `<база>.audit.sqlite3`, без успешного аудита файл не выдаётся.
 
-Связь задачи с актом, выпуском, вложением или замечанием — не более одной. При
-удалении или очистке цели триггер снимает связь, пишет в историю «Снята связь»
-и увеличивает version; прямой `DELETE` и общее удаление дают один и тот же результат.
+Задача и замечание хранят объект, раздел, комплект и список связей в
+`task_links`/`remark_links`; связей одного вида может быть несколько. Задача и
+замечание без объекта — свободная форма. При удалении записи триггеры снимают
+связи; прямой `DELETE` и общее удаление дают один и тот же результат.
 
 ## Комплекты ИД
 
 `GET /api/v1/package-sets?project_id=` возвращает наборы раздела с процентом
 готовности и счётчиками; `GET /api/v1/package-set?id=` — карточку набора с
-требованиями, связями и статистикой. `GET /api/v1/package-set-targets?project_id=`
+требованиями, связями и статистикой. Процент считается по единицам:
+обязательное требование или активный акт вне перечня; акт, закрывающий
+требование, входит в ту же единицу и второй раз не считается. Необязательные
+и неприменимые требования процент не уменьшают. В `stats` есть
+`documents_total`, `documents_complete`, `units_total`, `units_complete` и
+`percent`. `GET /api/v1/package-set-targets?project_id=`
 отдаёт акты, вложения, схемы и выпуски раздела для выбора связи.
 `GET /api/v1/package-set/csv` выгружает недостающие позиции (`;`, BOM, защита от
 формул) и пишет `package-set-csv` в `<база>.audit.sqlite3`; без аудита файл не

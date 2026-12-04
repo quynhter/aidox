@@ -28,7 +28,7 @@ function setup({role='editor',remarks=null}={}){
  w.formDirty=false;w.dirty=false;
  w.pdata={acts:[{id:4,act_num:'01/ЭОМ',act_type:'АОСР'}],releases:[{id:5,path:'ИТД/выпуск.pdf'}],attachments:[{id:6,title:'Схема',original_name:'схема.pdf'}]};
  w.state={object:{id:1,name:'Объект'},projects:[{id:2,code:'РД-01',name:'Электроснабжение'}]};
- w.eval(asset('remarks.js')+'\nwindow.remarksPage=remarksPage;window.remarkCardHtml=remarkCardHtml;window.remarkTargetPayload=remarkTargetPayload;window.mountRemarks=mountRemarks;window.__setRemarksData=value=>{remarksData=value;};window.__setRemarksFilter=value=>{remarksFilter=value;};window.__remarksFilter=()=>remarksFilter;');
+ w.eval(asset('bindings.js')+asset('remarks.js')+'\nwindow.remarksPage=remarksPage;window.remarkCardHtml=remarkCardHtml;window.mountRemarks=mountRemarks;window.__setRemarksData=value=>{remarksData=value;};window.__setRemarksFilter=value=>{remarksFilter=value;};window.__remarksFilter=()=>remarksFilter;');
  w.__setRemarksData(remarks);
  return {dom,w,d};
 }
@@ -71,7 +71,7 @@ test('native bridge loads the registry once and passes data, rights and actions 
  const requests=[],mounts=[],downloads=[];
  let renders=0;
  w.ITDDesign={renderRemarks:(host,props)=>mounts.push({host,props})};
- w.api=async path=>{requests.push(path);return path.startsWith('/api/remark?')?detail:{remarks:[row],counters,statuses:[]};};
+ w.api=async path=>{requests.push(path);if(path==='/api/assignees')return [{id:2,name:'Петров Иван',role:'editor'}];return path.startsWith('/api/remark?')?detail:{remarks:[row],counters,statuses:[]};};
  w.action=fn=>Promise.resolve(fn());
  w.downloadManual=async(path,name)=>downloads.push([path,name]);
  w.openEditor=()=>{};w.editorWindow={setTitle(){}};w.decorateSelects=()=>{};
@@ -101,7 +101,7 @@ test('native bridge loads the registry once and passes data, rights and actions 
  props.onResetFilter();
  await tick();
  assert.deepEqual({...w.__remarksFilter()},{overdue:false});
- assert.deepEqual(requests,['/api/remarks?limit=500','/api/remark?id=7','/api/remarks?limit=500'],'the reset reloads the full registry');
+ assert.deepEqual(requests,['/api/remarks?limit=500','/api/remark?id=7','/api/assignees','/api/remarks?limit=500'],'the reset reloads the full registry');
  assert.equal(renders,2);
  dom.window.close();
 });
@@ -133,27 +133,26 @@ test('card shows editable forms only for an authorized editor and delete only fo
  dom.window.close();
 });
 
-test('card actions are native buttons and targets map to exact identifiers',()=>{
+test('card actions are native buttons and the editor keeps the binding host',()=>{
  const {dom,w}=setup({role:'editor'});
- const card=w.remarkCardHtml(detail);
+ const card=w.remarkCardHtml(detail,[]);
  assert.doesNotMatch(card,/onclick=|onchange=|href="javascript:/);
  for(const match of card.matchAll(/<button ([^>]*)>/g))assert.match(match[1],/type="(submit|button)"/);
- const payload=value=>JSON.parse(JSON.stringify(w.remarkTargetPayload(value)));
- assert.deepEqual(payload(''),{act_id:null,target_release_id:null,attachment_id:null});
- assert.deepEqual(payload('act:4'),{act_id:4,target_release_id:null,attachment_id:null});
- assert.deepEqual(payload('release:5'),{act_id:null,target_release_id:5,attachment_id:null});
- assert.deepEqual(payload('attachment:6'),{act_id:null,target_release_id:null,attachment_id:6});
+ assert.match(card,/data-binding-host/);
+ assert.doesNotMatch(card,/name="target"/);
+ assert.doesNotMatch(card,/name="responsible_name"/);
+ assert.match(card,/name="responsible_user_id"/);
  dom.window.close();
 });
 
 test('registry columns keep date types, exclude the action column from filters and export guarded CSV',()=>{
  assert.deepEqual(remarkColumns.map(column=>[column.label,column.type||'text',!!column.action]),[
-  ['Номер','text',false],['Дата','date',false],['Объект / раздел','text',false],['Документ','text',false],
+  ['Номер','text',false],['Дата','date',false],['Объект / раздел','text',false],['Связанные записи','text',false],
   ['Описание','text',false],['Ответственный','text',false],['Срок устранения','date',false],
   ['Просрочено','text',false],['Статус','text',false],['Действие','text',true]]);
  const headers=remarkTableHeaders();
  assert.deepEqual(headers.filter(header=>!header.action).map(header=>header.label),
-  ['Номер','Дата','Объект / раздел','Документ','Описание','Ответственный','Срок устранения','Просрочено','Статус']);
+  ['Номер','Дата','Объект / раздел','Связанные записи','Описание','Ответственный','Срок устранения','Просрочено','Статус']);
  assert.deepEqual(headers.filter(header=>header.type==='date').map(header=>header.label),['Дата','Срок устранения']);
  assert.deepEqual(headers.filter(header=>header.action).map(header=>header.label),['Действие']);
  assert.equal(displayRemarkDate('2026-01-10'),'10.01.2026');
@@ -165,7 +164,7 @@ test('registry columns keep date types, exclude the action column from filters a
  assert.ok(csv.startsWith('\ufeff'));
  const lines=csv.split('\r\n');
  assert.equal(lines.length,3);
- assert.equal(lines[0].replace(/^\ufeff/,''),'"Номер";"Дата";"Объект / раздел";"Документ";"Описание";"Ответственный";"Срок устранения";"Просрочено";"Статус"');
+ assert.equal(lines[0].replace(/^\ufeff/,''),'"Номер";"Дата";"Объект / раздел";"Связанные записи";"Описание";"Ответственный";"Срок устранения";"Просрочено";"Статус"');
  assert.doesNotMatch(csv,/"Действие"/);
  assert.match(lines[1],/";"'=SUM\(A1:A2\); описание";/);
 });
@@ -249,7 +248,7 @@ test('island keeps shared search, filter columns, column settings and pagination
  await until(()=>panel()?.textContent.includes('Номер'));
  assert.equal(combo.getAttribute('aria-expanded'),'true');
  const options=panel();
- assert.equal(options.textContent,['Номер','Дата','Объект / раздел','Документ','Описание','Ответственный','Срок устранения','Просрочено','Статус'].join(''));
+ assert.equal(options.textContent,['Номер','Дата','Объект / раздел','Связанные записи','Описание','Ответственный','Срок устранения','Просрочено','Статус'].join(''));
  assert.doesNotMatch(options.textContent,/Действие/);
  assert.equal(errors.length,0,errors.map(error=>error.detail?.stack||error.message).join('\n'));
  dom.window.close();

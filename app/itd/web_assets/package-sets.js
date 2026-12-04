@@ -15,6 +15,7 @@ function packageSetsPage(){return title('Комплекты ИТД','Набор�
 async function loadPackageSets(){
  packageSetsData=await api('/api/package-sets?project_id='+projectId);
 }
+function invalidatePackageSets(){packageSetsData=null;packageSetDetail=null;}
 async function refreshPackageSets(){
  packageSetsData=null;
  try{await loadPackageSets();}catch(error){packageSetsData={sets:[]};throw error;}
@@ -102,10 +103,13 @@ function packageSetDetailHtml(data){
  const dateText=value=>/^\d{4}-\d{2}-\d{2}$/.test(value||'')?value.split('-').reverse().join('.'):(value||'—');
  const actions=(canWrite?`<button type="button" data-requirement-new="${set.id}">${icon('plus')}Добавить требование</button>`:'')
   +'<button type="button" class="secondary" data-package-csv="'+set.id+'">Недостающие в CSV</button>';
+ const documentsLine=(Number(stats.documents_total)||0)>0
+  ?`<p class="small" data-package-documents="${set.id}">Документов вне перечня: ${stats.documents_total||0}, готово ${stats.documents_complete||0}.</p>`:'';
  const head=packageSection('',`<header class="remark-card-head"><h3>${esc(set.name)}</h3></header>`
   +packageToolbar('Действия комплекта',actions)
   +`<progress class="package-progress" max="100" value="${Number(stats.percent)||0}" aria-label="Готовность комплекта">${Number(stats.percent)||0}%</progress>`
-  +`<p class="small">Готово ${stats.complete||0} В работе ${stats.in_work||0} Не закрыто ${stats.missing||0} Не применяется ${stats.not_applicable||0}</p>`,'Комплект');
+  +`<p class="small">Готово ${stats.complete||0} В работе ${stats.in_work||0} Не закрыто ${stats.missing||0} Не применяется ${stats.not_applicable||0}</p>`
+  +documentsLine,'Комплект');
  const attributes=canWrite?packageSection('',`<form id="package-set-form" data-id="${set.id}"><div class="grid">`
   +`<label class="field"><span>Название *</span><input name="name" maxlength="200" value="${esc(set.name)}" required></label>`
   +`<label class="field"><span>Ответственный</span><input name="responsible" maxlength="150" value="${esc(set.responsible||'')}"></label>`
@@ -115,7 +119,7 @@ function packageSetDetailHtml(data){
  const requirementsSection=packageSection(`Требования (${requirements.length})`,
   (requirements.length?`<ul class="package-requirements">${requirements.map(item=>packageRequirementItem(item,canWrite)).join('')}</ul>`
    :'<div data-astryx-empty data-compact="1" data-title="В комплекте пока нет требований" data-description="Добавьте первый документ."></div>')
-  +'<p class="hint">Готовность увеличивают только документы, подписанные всеми подписантами и со сканом подписанного оригинала. Вложения и схемы учитываются по факту привязки. Необязательные требования процент не уменьшают.</p>');
+  +'<p class="hint">Готовность = закрытые обязательные требования + подписанные документы вне перечня; документ, закрывающий требование, считается один раз. Вложения и схемы учитываются по факту привязки, необязательные и неприменимые требования процент не уменьшают.</p>');
  const linked=[];
  for(const item of requirements)for(const link of item.links||[])linked.push({...link,requirement:item.title});
  const linksSection=packageSection('Связи',linked.length

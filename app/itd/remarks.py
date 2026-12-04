@@ -11,20 +11,20 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 import tempfile
 
+from . import bindings
 from .changes import log_event
 from .db import calendar_date, required_text
 from .errors import ConflictError, NotFoundError
 from .workflow import payload
 
 CREATE_FIELDS = (
-    'object_id', 'project_id', 'act_id', 'target_release_id', 'attachment_id', 'delivery_id',
+    'object_id', 'project_id', 'package_set_id', 'links', 'delivery_id',
     'remark_date', 'description', 'responsible_name', 'responsible_user_id', 'due_date', 'status',
 )
 UPDATE_FIELDS = (
-    'project_id', 'act_id', 'target_release_id', 'attachment_id', 'delivery_id',
+    'object_id', 'project_id', 'package_set_id', 'links',
     'remark_date', 'description', 'responsible_name', 'responsible_user_id', 'due_date',
 )
-TARGET_FIELDS = ('act_id', 'target_release_id', 'attachment_id', 'delivery_id')
 STATUS_ADD_FIELDS = ('name', 'closing', 'sort_order')
 MAX_DESCRIPTION = 5000
 MAX_COMMENT = 2000
@@ -83,92 +83,6 @@ def _flag(value, label):
     if type(value) not in (bool, int) or value not in (0, 1):
         raise ValueError(f'{label}: требуется 0 или 1')
     return int(value)
-
-
-def _project_of(connection, table, record_id, label):
-    row = connection.execute(f'SELECT project_id FROM {table} WHERE id=?', (record_id,)).fetchone()
-    if row is None:
-        raise ValueError(f'{label} не найден')
-    if row[0] is None:
-        raise ValueError(f'{label} не относится к разделу')
-    return row[0]
-
-
-def _project_object(connection, project_id):
-    row = connection.execute('SELECT object_id FROM projects WHERE id=?', (project_id,)).fetchone()
-    if row is None:
-        raise ValueError('Раздел не найден')
-    return row[0]
-
-
-def _attachment_projects(connection, attachment_id):
-    rows = connection.execute(
-        '''SELECT p.id, p.object_id FROM project_attachments pa JOIN projects p ON p.id=pa.project_id
-           WHERE pa.attachment_id=?
-           UNION SELECT p.id, p.object_id FROM act_attachments aa JOIN acts a ON a.id=aa.act_id
-             JOIN projects p ON p.id=a.project_id WHERE aa.attachment_id=?
-           UNION SELECT p.id, p.object_id FROM resource_attachments ra JOIN resources r ON r.id=ra.resource_id
-             JOIN projects p ON p.id=r.project_id WHERE ra.attachment_id=?
-           UNION SELECT p.id, p.object_id FROM scheme_attachments sa JOIN schemes s ON s.id=sa.scheme_id
-             JOIN projects p ON p.id=s.project_id WHERE sa.attachment_id=?
-           UNION SELECT p.id, p.object_id FROM object_attachments oa JOIN projects p ON p.object_id=oa.object_id
-             WHERE oa.attachment_id=?''',
-        (attachment_id,) * 5,
-    ).fetchall()
-    if not rows:
-        raise ValueError('Вложение не связано с объектом')
-    return {(row[0], row[1]) for row in rows}
-
-
-def resolve_scope(connection, values, target_fields=TARGET_FIELDS):
-    """Проверяет принадлежность цели объекту и выводит раздел, если он не задан."""
-    object_id = _optional_id(values.get('object_id'), 'Объект')
-    if object_id is None:
-        raise ValueError('Укажите объект замечания')
-    if not connection.execute('SELECT 1 FROM objects WHERE id=?', (object_id,)).fetchone():
-        raise ValueError('Объект не найден')
-    project_id = _optional_id(values.get('project_id'), 'Раздел')
-    targets = {field: _optional_id(values.get(field), field) for field in target_fields}
-    present = [field for field, value in targets.items() if value is not None]
-    if len(present) > 1:
-        raise ValueError('Замечание может относиться только к одной цели: акт, выпуск, вложение или передача')
-    if project_id is not None and _project_object(connection, project_id) != object_id:
-        raise ValueError('Раздел относится к другому объекту')
-    if present:
-        field = present[0]
-        target_id = targets[field]
-        if field == 'act_id':
-            derived = _project_of(connection, 'acts', target_id, 'Акт')
-        elif field == 'target_release_id':
-            derived = _project_of(connection, 'releases', target_id, 'Выпуск')
-        elif field == 'delivery_id':
-            derived = _project_of(connection, 'deliveries', target_id, 'Передача')
-        elif field == 'remark_id':
-            linked = connection.execute('SELECT object_id, project_id FROM remarks WHERE id=?',
-                                        (target_id,)).fetchone()
-            if linked is None:
-                raise ValueError('Связанное замечание не найдено')
-            if linked[0] != object_id:
-                raise ValueError('Связанное замечание относится к другому объекту')
-            derived = linked[1]
-        else:
-            candidates = _attachment_projects(connection, target_id)
-            if object_id not in {object_id_ for _, object_id_ in candidates}:
-                raise ValueError('Вложение относится к другому объекту')
-            if project_id is not None:
-                if (project_id, object_id) not in candidates:
-                    raise ValueError('Вложение не связано с выбранным разделом')
-                derived = None
-            else:
-                projects = {project for project, object_id_ in candidates if object_id_ == object_id}
-                derived = next(iter(projects)) if len(projects) == 1 else None
-        if derived is not None:
-            if _project_object(connection, derived) != object_id:
-                raise ValueError('Цель замечания относится к другому объекту')
-            if project_id is not None and project_id != derived:
-                raise ValueError('Цель замечания относится к другому разделу')
-            project_id = derived
-    return object_id, project_id, targets
 
 
 def statuses(connection):
@@ -257,8 +171,12 @@ def _notify(connection, remark, *, kind, text, dedupe_key):
 
 def create(connection, data, *, source=None, enforce=True):
     actor = _require('editor') if enforce else _actor()
-    d = payload(data, CREATE_FIELDS, ('object_id', 'description'))
-    object_id, project_id, targets = resolve_scope(connection, d)
+    d = payload(data, CREATE_FIELDS, ('description',))
+    scope = bindings.resolve_scope(connection, d)
+    delivery_id = _optional_id(d.get('delivery_id'), 'Передача')
+    if delivery_id is not None and not connection.execute(
+            'SELECT 1 FROM deliveries WHERE id=?', (delivery_id,)).fetchone():
+        raise ValueError('Передача не найдена')
     description = required_text(d.get('description'), 'описание замечания')
     if len(description) > MAX_DESCRIPTION:
         raise ValueError(f'Описание замечания: не длиннее {MAX_DESCRIPTION} символов')
@@ -275,17 +193,20 @@ def create(connection, data, *, source=None, enforce=True):
     number = next_number(connection, int(remark_date[:4]))
     now = _now()
     cursor = connection.execute(
-        '''INSERT INTO remarks (object_id, project_id, act_id, target_release_id, attachment_id, delivery_id,
+        '''INSERT INTO remarks (object_id, project_id, package_set_id, delivery_id,
              number, remark_date, description, responsible_name, responsible_user_id, due_date, status,
              closed_at, author_user_id, author_name, created_at, updated_at, revision)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)''',
-        (object_id, project_id, targets['act_id'], targets['target_release_id'],
-         targets['attachment_id'], targets['delivery_id'], number, remark_date, description, responsible_name,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)''',
+        (scope['object_id'], scope['project_id'], scope['package_set_id'], delivery_id,
+         number, remark_date, description, responsible_name,
          responsible_user_id, due_date, status, remark_date if status_row['closing'] else None,
          author_user_id, author_name, now, now),
     )
     remark_id = cursor.lastrowid
+    bindings.replace_links(connection, 'remark', remark_id, scope['links'])
     _history(connection, remark_id, 'Создано', status_to=status, comment=source)
+    if scope['links']:
+        _history(connection, remark_id, 'Привязка', comment=f"Записей: {len(scope['links'])}")
     remark = _get(connection, remark_id)
     log_event(connection, 'remark-create', entity='remarks', entity_id=remark_id,
               after={'number': number, 'status': status})
@@ -355,8 +276,12 @@ def update(connection, remark_id, changes, expected):
     d = payload(changes, UPDATE_FIELDS)
     if not d:
         raise ValueError('Изменения не заданы')
-    combined = {**before, **d}
-    object_id, project_id, _targets = resolve_scope(connection, combined)
+    current_links = [{'kind': item['kind'], 'record_id': item['record_id']}
+                     for item in bindings.stored_links(connection, 'remark', remark_id)]
+    combined = {**before, **{key: value for key, value in d.items() if key != 'links'}}
+    combined['links'] = d.get('links', current_links)
+    scope = bindings.resolve_scope(connection, combined)
+    links_changed = 'links' in d and scope['links'] != current_links
     normalized = {}
     if 'description' in d:
         normalized['description'] = required_text(d.get('description'), 'описание замечания')
@@ -379,15 +304,15 @@ def update(connection, remark_id, changes, expected):
             connection, user_id, normalized.get('responsible_name', before['responsible_name'])
         )
         responsible_changed = user_id != before['responsible_user_id'] and user_id is not None
-    if {'act_id', 'target_release_id', 'attachment_id', 'delivery_id'} & set(d):
-        for field in TARGET_FIELDS:
-            if field in d:
-                normalized[field] = _optional_id(d.get(field), field)
-    normalized['project_id'] = project_id
+    for field in ('object_id', 'project_id', 'package_set_id'):
+        normalized[field] = scope[field]
     normalized['updated_at'] = _now()
     normalized['revision'] = before['revision'] + 1
     assignments = ', '.join(f'{field}=?' for field in normalized)
     connection.execute(f'UPDATE remarks SET {assignments} WHERE id=?', (*normalized.values(), remark_id))
+    if links_changed:
+        bindings.replace_links(connection, 'remark', remark_id, scope['links'])
+        _history(connection, remark_id, 'Привязка', comment=f"Записей: {len(scope['links'])}")
     after = _get(connection, remark_id)
     _history(connection, remark_id, 'Изменено')
     log_event(connection, 'remark-update', entity='remarks', entity_id=remark_id,
@@ -566,7 +491,7 @@ def _select_rows(connection, where='', parameters=(), limit=None):
                   att.original_name AS attachment_name,
                   dn.number AS delivery_number, dn.event_date AS delivery_date
            FROM remarks r
-           JOIN objects o ON o.id=r.object_id
+           LEFT JOIN objects o ON o.id=r.object_id
            JOIN remark_statuses s ON s.name=r.status
            LEFT JOIN projects p ON p.id=r.project_id
            LEFT JOIN acts a ON a.id=r.act_id
@@ -580,10 +505,12 @@ def _select_rows(connection, where='', parameters=(), limit=None):
     return connection.execute(sql, parameters).fetchall()
 
 
-def _row(record):
+def _row(record, links=()):
     item = dict(record)
     item['closing'] = int(record['closing'])
-    item['target_label'] = _target_label(record)
+    item['binding_links'] = list(links)
+    item['target_label'] = (_target_label(record)
+                            or '; '.join(link['label'] for link in item['binding_links']))
     item['project_label'] = (
         f"{record['section_code']} «{record['project_name']}»"
         if record['project_id'] is not None and record['section_code'] else ''
@@ -639,7 +566,8 @@ def list_rows(connection, values=None):
            FROM remarks r JOIN remark_statuses s ON s.name=r.status''' + counter_where,
         counter_parameters,
     ).fetchone()
-    return {'remarks': [_row(record) for record in rows],
+    links = bindings.links_map(connection, 'remark', [record['id'] for record in rows])
+    return {'remarks': [_row(record, links.get(record['id'], [])) for record in rows],
             'counters': dict(counters), 'statuses': statuses(connection)}
 
 
@@ -656,7 +584,10 @@ def detail(connection, remark_id):
     records = _select_rows(connection, ' WHERE r.id=?', (remark_id,))
     if not records:
         raise NotFoundError('Замечание не найдено')
-    item = _row(records[0])
+    stored = bindings.stored_links(connection, 'remark', remark_id)
+    item = _row(records[0], stored)
+    item['binding'] = {'object_id': item['object_id'], 'project_id': item['project_id'],
+                       'package_set_id': item['package_set_id'], 'links': stored}
     item['comments'] = [dict(row) for row in connection.execute(
         '''SELECT id, text, author_user_id, author_name, created_at
            FROM remark_comments WHERE remark_id=? ORDER BY id''', (remark_id,)

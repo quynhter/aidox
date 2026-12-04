@@ -2,9 +2,11 @@
 
 Требование хранит вид документа и 0..N связей (акт, вложение, схема, выпуск).
 Состояние считается по лучшей связи: окончательный документ — готово, черновик
-или невыбранный выпуск — в работе. Необязательные требования не уменьшают
-процент, но видны отдельно. Проверка раздела читает активный набор и не меняет
-смысл замечаний сдачи.
+или невыбранный выпуск — в работе. Готовность считается по единицам:
+обязательное требование или активный акт вне перечня; акт, закрывающий
+требование, входит в ту же единицу. Необязательные и неприменимые требования
+процент не уменьшают, но видны отдельно. Проверка раздела читает активный
+набор и не меняет смысл замечаний сдачи.
 """
 from pathlib import Path
 
@@ -500,30 +502,78 @@ def _requirements(connection, set_id):
         'SELECT * FROM package_requirements WHERE set_id=? ORDER BY sort_order, id', (set_id,))]
 
 
-def _stats(requirements, has_documents=False):
+def _stats(requirements, documents=None):
+    """Готовность по единицам: обязательное требование или отдельный акт.
+
+    Акт, закрывающий требование, входит в ту же единицу и второй раз не
+    считается. Необязательные и неприменимые требования единиц не образуют.
+    """
+    documents = documents or {}
     total = len(requirements)
     complete = sum(1 for item in requirements if item['state_value'] == 'complete')
     in_work = sum(1 for item in requirements if item['state_value'] == 'in_work')
     not_applicable = sum(1 for item in requirements if item['state_value'] == 'not_applicable')
     missing = total - complete - in_work - not_applicable
     required = [item for item in requirements if item['is_required'] and item['state_value'] != 'not_applicable']
-    denominator = len(required)
-    numerator = sum(1 for item in required if item['state_value'] == 'complete')
-    percent = round(numerator / denominator * 100) if denominator else (100 if has_documents else 0)
+    documents_total = documents.get('total', 0)
+    documents_complete = documents.get('complete', 0)
+    units_total = len(required) + documents_total
+    units_complete = sum(1 for item in required if item['state_value'] == 'complete') + documents_complete
+    if units_total:
+        percent = round(units_complete / units_total * 100)
+    elif requirements:
+        # Перечень задан, но обязательных пунктов нет: закрывать нечего.
+        percent = 100
+    else:
+        percent = 0
     optional = [item for item in requirements if not item['is_required']]
     return {'total': total, 'complete': complete, 'in_work': in_work, 'missing': missing,
             'not_applicable': not_applicable, 'optional_total': len(optional),
             'optional_missing': sum(1 for item in optional if item['state_value'] == 'missing'),
+            'documents_total': documents_total, 'documents_complete': documents_complete,
+            'units_total': units_total, 'units_complete': units_complete,
             'percent': percent}
 
 
-def _has_documents(connection, project_id, set_id=None):
+def _linked_act_ids(requirements):
+    return {link['target_id'] for requirement in requirements
+            for link in requirement.get('links', []) if link['kind'] == 'act'}
+
+
+def _document_stats(connection, project_id, set_id, requirements):
+    """Активные акты раздела, не входящие в требования комплекта.
+
+    Документ, связанный с требованием, учитывается вместе с ним. Акты,
+    связанные с необязательными или неприменимыми требованиями, отдельную
+    единицу тоже не образуют: такие требования не уменьшают готовность.
+    """
+    linked = _linked_act_ids(requirements)
     if set_id is None:
-        return bool(connection.execute(
-            'SELECT 1 FROM acts WHERE project_id=? AND is_active=1 LIMIT 1', (project_id,)).fetchone())
-    return bool(connection.execute(
-        'SELECT 1 FROM acts WHERE project_id=? AND is_active=1 AND (package_set_id=? OR package_set_id IS NULL) LIMIT 1',
-        (project_id, set_id)).fetchone())
+        condition = 'a.project_id=? AND a.is_active=1'
+        parameters = (project_id,)
+    else:
+        condition = ('a.project_id=? AND a.is_active=1 '
+                     'AND (a.package_set_id=? OR a.package_set_id IS NULL)')
+        parameters = (project_id, set_id)
+    rows = connection.execute(
+        f'''WITH latest AS (
+                SELECT v.act_id, s.state, v.signed_attachment_id,
+                       ROW_NUMBER() OVER (PARTITION BY v.act_id ORDER BY v.ordinal DESC) AS rn
+                FROM document_versions v
+                LEFT JOIN act_execution_status s ON s.act_id=v.act_id
+            )
+            SELECT a.id, latest.state, latest.signed_attachment_id
+            FROM acts a
+            LEFT JOIN latest ON latest.act_id=a.id AND latest.rn=1
+            WHERE {condition}''', parameters)
+    total = complete = 0
+    for row in rows:
+        if row['id'] in linked:
+            continue
+        total += 1
+        if row['state'] == 'signed' and row['signed_attachment_id']:
+            complete += 1
+    return {'total': total, 'complete': complete}
 
 
 def matrix(connection, project_id, set_id=None):
@@ -535,12 +585,14 @@ def matrix(connection, project_id, set_id=None):
     else:
         selected = default_set(connection, project['id'])
     if selected is None:
+        documents = _document_stats(connection, project['id'], None, [])
         return {'project_id': project['id'], 'set': None, 'requirements': [],
-                'configured': False, 'stats': _stats([], _has_documents(connection, project['id'])),
+                'configured': False, 'stats': _stats([], documents),
                 'scope': 'Только явно согласованный перечень; наличие файла не подтверждает его пригодность'}
     requirements = _requirements(connection, selected['id'])
+    documents = _document_stats(connection, project['id'], selected['id'], requirements)
     return {'project_id': project['id'], 'set': selected, 'requirements': requirements,
-            'configured': bool(requirements), 'stats': _stats(requirements, _has_documents(connection, project['id'])),
+            'configured': bool(requirements), 'stats': _stats(requirements, documents),
             'scope': 'Только явно согласованный перечень; наличие файла не подтверждает его пригодность'}
 
 
@@ -556,7 +608,8 @@ def list_sets(connection, project_id):
         item = dict(row)
         requirements = _requirements(connection, item['id'])
         item['requirements_count'] = len(requirements)
-        item['stats'] = _stats(requirements, _has_documents(connection, project['id'], item['id']))
+        documents = _document_stats(connection, project['id'], item['id'], requirements)
+        item['stats'] = _stats(requirements, documents)
         result.append(item)
     return {'project_id': project['id'], 'sets': result}
 

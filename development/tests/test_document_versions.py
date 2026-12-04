@@ -113,6 +113,25 @@ class DocumentVersionTests(WorkspaceFixture,unittest.TestCase):
             self.assertEqual(len(result['signers']),2)
             self.assertEqual({s['person_id'] for s in result['signers']},{other,self.person})
 
+    def test_new_version_from_signed_act_without_work_description(self):
+        with connect(self.path) as c:
+            register_form(c, code='NO_WORK_DESC', name='Акт без описания работ',
+                          fields=[{'key': 'person', 'kind': 'signatory',
+                                   'role': 'customer_control', 'required': True}])
+            aid = add_act(c, project_id=self.pid, act_type='NO_WORK_DESC')
+            c.execute(
+                'INSERT INTO act_execution_status '
+                '(act_id, state, work_description, basis, signers_json, signed_date) '
+                "VALUES (?, 'signed', '', 'Подписан', '{}', '2026-12-03')", (aid,))
+            first = versions.ensure(c, self.pid, aid)[-1]
+            created = versions.create(c, self.pid, aid,
+                                      {'id': first['id'], 'revision': first['revision']})
+            status = c.execute(
+                'SELECT state, work_description FROM act_execution_status WHERE act_id=?',
+                (aid,)).fetchone()
+            self.assertEqual(tuple(status), ('draft', ''))
+            self.assertEqual(len(created), 2)
+
     def test_missing_required_role_cannot_mark_whole_version_signed(self):
         with connect(self.path) as c:
             data=self.draft(c);data['signers'][0].update(role='builder',signed=True,signed_date='2026-11-03')

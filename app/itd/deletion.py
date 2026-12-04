@@ -152,6 +152,9 @@ def _build(c,pid,table,identity):
             mandatory=any(columns[child][col]['notnull'] or columns[child][col]['pk'] for col in fields)
             # Назначение допускает ровно один уровень. Потеря уровня удаляет назначение.
             if child in ('organization_assignments','signatory_assignments') and set(fields)&{'project_id','object_id'}:mandatory=True
+            # Задачи и замечания принадлежат объекту и разделу, хотя объект
+            # у свободной формы необязателен; без объекта/раздела они не остаются.
+            if child in ('remarks','tasks') and set(fields)&{'object_id','project_id'}:mandatory=True
             # Замечания сдачи следуют за передачей, а не становятся общими.
             if child=='remarks' and parent=='deliveries' and set(fields)=={'delivery_id'}:mandatory=True
             reason=f'{LABELS.get(parent,parent)} {_caption(parent,row)}. '+', '.join(FIELD_LABELS.get(col,'Связь') for col in fields)

@@ -39,15 +39,17 @@ def account_users(connection, role=None):
         with closing(sqlite3.connect(path, timeout=5)) as accounts:
             accounts.execute('PRAGMA query_only = ON')
             rows = accounts.execute(
-                'SELECT id, first_name, last_name, role FROM users ORDER BY last_name, first_name, id'
+                'SELECT id, first_name, last_name, middle_name, position, role FROM users ORDER BY last_name, first_name, id'
             ).fetchall()
     except sqlite3.Error:
         return []
-    result = [{'id': row[0], 'first_name': row[1], 'last_name': row[2], 'role': row[3]} for row in rows]
+    result = [{'id': row[0], 'first_name': row[1], 'last_name': row[2], 'middle_name': row[3],
+               'position': row[4], 'role': row[5]} for row in rows]
     if role is not None:
         result = [item for item in result if item['role'] == role]
     for item in result:
-        item['name'] = ' '.join(part for part in (item.get('first_name'), item.get('last_name')) if part).strip()
+        item['name'] = ' '.join(part for part in (item.get('position'), item.get('last_name'),
+                                                  item.get('first_name'), item.get('middle_name')) if part).strip()
     return result
 
 

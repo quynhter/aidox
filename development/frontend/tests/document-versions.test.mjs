@@ -19,7 +19,7 @@ function fixture(theme='light'){
  w.eval(asset('templates.js')+'\n'+asset('act-fields.js')+'\n'+asset('field-functions.js')+'\n'+asset('document-versions.js')+`
  documentVersionState={aid:1,selected:11,required_roles:['first','second'],candidates:{first:[{id:1,fio:'Первый'}],second:[{id:2,fio:'Второй'}]},versions:[{id:11,ordinal:1,revision:1,card:{fields:[],date_signed:null},signers:[{role:'first',person_id:1,signed:false},{role:'second',person_id:2,signed:false}]}],binding_sources:[{source:'object.city',group:'Объект',label:'Город',value:'Москва'},{source:'project.name',group:'Раздел',label:'Название раздела',value:'Раздел 1'}]};
  renderDocumentVersion();
- window.openDocumentVersions=openDocumentVersions;window.saveDocumentVersion=saveDocumentVersion;window.collect=collectVersionDraft;window.model=()=>documentVersionState;window.renderCard=renderDocumentVersion;
+ window.openDocumentVersions=openDocumentVersions;window.saveDocumentVersion=saveDocumentVersion;window.collect=collectVersionDraft;window.model=()=>documentVersionState;window.renderCard=renderDocumentVersion;window.invalidateReadiness=invalidateReadiness;
  `);
  return dom;
 }
@@ -39,7 +39,7 @@ test('signed upload appears after the last signature in either order and retains
   d.querySelector('[data-signature-toggle="0"]').click();assert.ok(d.querySelector('#signed-document-section').hidden);
   d.querySelector('[data-signature-toggle="0"]').click();assert.match(d.querySelector('#signed-document-name').textContent,/signed.pdf/);
   const buttons=[...d.querySelectorAll('.ux-form-actions button')].map(b=>b.textContent.trim());
-  assert.deepEqual(buttons,['Сохранить','Обновить на диске','Скачать документ','Удалить версию','Отмена']);
+  assert.deepEqual(buttons,['Сохранить','Скачать документ','Удалить версию','Отмена']);
   assert.equal(d.querySelector('[data-delete-document-version]').disabled,true);
   dom.window.close();
  }
@@ -168,6 +168,29 @@ test('empty version list offers an explicit card action in both themes',async()=
   assert.equal(d.querySelector('#document-version-form'),null);
   dom.window.close();
  }
+});
+
+test('opening a signed document reads versions without creating a draft',async()=>{
+ const dom=fixture(),w=dom.window,d=w.document,calls=[];
+ w.openEditor=()=>{};w.editorWindow={setTitle:()=>{}};
+ const state=w.model();
+ state.versions[0].signers[0].signed=true;
+ w.api=async(path)=>{calls.push(path);return {versions:state.versions,candidates:state.candidates,
+  required_roles:state.required_roles,binding_sources:state.binding_sources,
+  organization_candidates:state.organization_candidates,table_headers:{}};};
+ await w.openDocumentVersions(1);
+ assert.deepEqual(calls,['/api/versions/list']);
+ assert.ok(d.querySelector('#document-version-form'));
+ dom.window.close();
+});
+
+test('readiness caches are invalidated after version changes',()=>{
+ const dom=fixture(),w=dom.window,calls=[];
+ w.invalidatePackageSets=()=>calls.push('sets');
+ w.invalidateOverview=()=>calls.push('overview');
+ w.invalidateReadiness();
+ assert.deepEqual(calls,['sets','overview']);
+ dom.window.close();
 });
 
 test('card initialization writes only after the explicit button action',async()=>{

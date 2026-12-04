@@ -11,23 +11,24 @@ from pathlib import Path
 from .changes import log_event
 from .db import calendar_date, required_text
 from .errors import ConflictError, NotFoundError
-from .remarks import resolve_scope
+from . import bindings
 from .workflow import payload
 
 PRIORITIES = ('Низкий', 'Обычный', 'Высокий', 'Срочный')
 STATUSES = ('Новая', 'В работе', 'На проверке', 'Выполнена', 'Отменена')
 CLOSED = frozenset(('Выполнена', 'Отменена'))
-TARGET_FIELDS = ('act_id', 'target_release_id', 'attachment_id', 'remark_id')
-CREATE_FIELDS = ('object_id', 'project_id', 'title', 'description', 'assignee_user_id',
-                 'due_date', 'priority', *TARGET_FIELDS)
-UPDATE_FIELDS = ('project_id', 'title', 'description', 'assignee_user_id',
-                 'due_date', 'priority', *TARGET_FIELDS)
+BINDING_FIELDS = ('object_id', 'project_id', 'package_set_id', 'links')
+CREATE_FIELDS = ('title', 'description', 'assignee_user_id',
+                 'due_date', 'priority', *BINDING_FIELDS)
+UPDATE_FIELDS = ('title', 'description', 'assignee_user_id',
+                 'due_date', 'priority', *BINDING_FIELDS)
 MAX_TITLE = 240
 MAX_DESCRIPTION = 10000
 MAX_COMMENT = 5000
 LABELS = {
     'title': 'Название', 'description': 'Описание', 'assignee_user_id': 'Исполнитель',
     'due_date': 'Срок', 'priority': 'Приоритет', 'project_id': 'Раздел',
+    'object_id': 'Объект', 'package_set_id': 'Комплект', 'links': 'Привязка',
     'act_id': 'Документ', 'target_release_id': 'Выпуск', 'attachment_id': 'Вложение',
     'remark_id': 'Замечание',
 }
@@ -171,8 +172,9 @@ def _notify(connection, task, *, kind, text, event, recipients):
 
 def create(connection, data):
     actor = _require('editor')
-    d = payload(data, CREATE_FIELDS, ('object_id', 'title'))
-    object_id, project_id, targets = resolve_scope(connection, d, TARGET_FIELDS)
+    d = payload(data, CREATE_FIELDS, ('title',))
+    scope = bindings.resolve_scope(connection, d)
+    object_id, project_id, package_set_id = scope['object_id'], scope['project_id'], scope['package_set_id']
     title = required_text(d.get('title'), 'название задачи')
     if len(title) > MAX_TITLE:
         raise ValueError(f'Название задачи: не длиннее {MAX_TITLE} символов')
@@ -185,17 +187,19 @@ def create(connection, data):
     assignee_name = _assignee_name(connection, assignee_user_id) if assignee_user_id is not None else None
     now = _now()
     cursor = connection.execute(
-        '''INSERT INTO tasks (object_id, project_id, title, description, assignee_user_id,
-             assignee_name, creator_user_id, creator_name, due_date, priority, status,
-             act_id, target_release_id, attachment_id, remark_id, version, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Новая', ?, ?, ?, ?, 1, ?, ?)''',
-        (object_id, project_id, title, description, assignee_user_id, assignee_name,
-         _user_id(actor), _name(actor), due_date, priority,
-         targets['act_id'], targets['target_release_id'], targets['attachment_id'],
-         targets['remark_id'], now, now),
+        '''INSERT INTO tasks (object_id, project_id, package_set_id, title, description,
+             assignee_user_id, assignee_name, creator_user_id, creator_name, due_date,
+             priority, status, version, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Новая', 1, ?, ?)''',
+        (object_id, project_id, package_set_id, title, description,
+         assignee_user_id, assignee_name, _user_id(actor), _name(actor), due_date,
+         priority, now, now),
     )
     task_id = cursor.lastrowid
+    bindings.replace_links(connection, 'task', task_id, scope['links'])
     _history(connection, task_id, 'Создана задача', after='Новая')
+    if scope['links']:
+        _history(connection, task_id, LABELS['links'], after=f"Записей: {len(scope['links'])}")
     task = _get(connection, task_id)
     log_event(connection, 'task-create', entity='tasks', entity_id=task_id,
               after={'status': 'Новая', 'assignee_user_id': assignee_user_id})
@@ -217,8 +221,12 @@ def update(connection, task_id, changes, expected):
     d = payload(changes, UPDATE_FIELDS)
     if not d:
         raise ValueError('Изменения не заданы')
-    combined = {**task, **d}
-    object_id, project_id, targets = resolve_scope(connection, combined, TARGET_FIELDS)
+    current_links = [{'kind': item['kind'], 'record_id': item['record_id']}
+                     for item in bindings.stored_links(connection, 'task', task_id)]
+    combined = {**task, **{key: value for key, value in d.items() if key != 'links'}}
+    combined['links'] = d.get('links', current_links)
+    scope = bindings.resolve_scope(connection, combined)
+    links_changed = 'links' in d and scope['links'] != current_links
     normalized = {}
     if 'title' in d:
         normalized['title'] = required_text(d.get('title'), 'название задачи')
@@ -243,21 +251,22 @@ def update(connection, task_id, changes, expected):
                 _assignee_name(connection, assignee_user_id) if assignee_user_id is not None else None
             )
             assignee_changed = True
-    for field in TARGET_FIELDS:
-        if field in d:
-            normalized[field] = targets[field]
-    normalized['project_id'] = project_id
+    for field in ('object_id', 'project_id', 'package_set_id'):
+        normalized[field] = scope[field]
     if assignee_changed and task['status'] not in CLOSED:
         normalized['status'] = 'Новая'
     changed = [field for field, value in normalized.items()
                if field not in ('status', 'version', 'updated_at', 'assignee_name')
                and value != task[field]]
-    if not changed and not assignee_changed:
+    if not changed and not assignee_changed and not links_changed:
         return detail(connection, task_id)
     normalized['version'] = task['version'] + 1
     normalized['updated_at'] = _now()
     assignments = ', '.join(f'{field}=?' for field in normalized)
     connection.execute(f'UPDATE tasks SET {assignments} WHERE id=?', (*normalized.values(), task_id))
+    if links_changed:
+        bindings.replace_links(connection, 'task', task_id, scope['links'])
+        _history(connection, task_id, LABELS['links'], after=f"Записей: {len(scope['links'])}")
     for field in changed:
         before = task[field]
         after = normalized[field]
@@ -360,7 +369,7 @@ SELECT = '''SELECT t.*, o.name AS object_name, p.section_code, p.name AS project
                   att.original_name AS attachment_name, att.title AS attachment_title,
                   r.number AS remark_number
            FROM tasks t
-           JOIN objects o ON o.id=t.object_id
+           LEFT JOIN objects o ON o.id=t.object_id
            LEFT JOIN projects p ON p.id=t.project_id
            LEFT JOIN acts a ON a.id=t.act_id
            LEFT JOIN document_types dt ON dt.code=a.act_type
@@ -369,9 +378,11 @@ SELECT = '''SELECT t.*, o.name AS object_name, p.section_code, p.name AS project
            LEFT JOIN remarks r ON r.id=t.remark_id'''
 
 
-def _row_out(record):
+def _row_out(record, links=()):
     item = dict(record)
-    item['target_label'] = _target_label(record)
+    item['binding_links'] = list(links)
+    item['target_label'] = (_target_label(record)
+                            or '; '.join(link['label'] for link in item['binding_links']))
     item['project_label'] = (
         f"{record['section_code']} «{record['project_name']}»"
         if record['project_id'] is not None and record['section_code'] else ''
@@ -470,7 +481,8 @@ def list_rows(connection, values=None):
         key: value for key, value in values.items()
         if key not in ('status', 'priority', 'sort', 'page', 'limit', 'overdue')
     })
-    return {'tasks': [_row_out(row) for row in rows],
+    links = bindings.links_map(connection, 'task', [row['id'] for row in rows])
+    return {'tasks': [_row_out(row, links.get(row['id'], [])) for row in rows],
             'counters': _counters(connection, counter_where, counter_parameters),
             'total': total, 'page': page, 'page_size': limit,
             'statuses': list(STATUSES), 'priorities': list(PRIORITIES)}
@@ -488,7 +500,10 @@ def detail(connection, task_id):
     records = connection.execute(SELECT + ' WHERE t.id=?', (task_id,)).fetchall()
     if not records:
         raise NotFoundError('Задача не найдена')
-    item = _row_out(records[0])
+    stored = bindings.stored_links(connection, 'task', task_id)
+    item = _row_out(records[0], stored)
+    item['binding'] = {'object_id': item['object_id'], 'project_id': item['project_id'],
+                       'package_set_id': item['package_set_id'], 'links': stored}
     item['comments'] = [dict(row) for row in connection.execute(
         '''SELECT id, text, author_user_id, author_name, created_at
            FROM task_comments WHERE task_id=? ORDER BY id''', (task_id,))]
@@ -497,37 +512,6 @@ def detail(connection, task_id):
     item['statuses'] = list(STATUSES)
     item['priorities'] = list(PRIORITIES)
     return item
-
-
-def targets(connection, object_id):
-    object_id = _optional_id(object_id, 'Объект')
-    if not connection.execute('SELECT 1 FROM objects WHERE id=?', (object_id,)).fetchone():
-        raise ValueError('Объект не найден')
-    acts = [{'id': row['id'], 'kind': 'act',
-             'label': f"Документ {row['act_num']}. {row['form_name'] or row['act_type']}"}
-            for row in connection.execute(
-                '''SELECT a.id, a.act_num, a.act_type, dt.name AS form_name
-                   FROM acts a JOIN projects p ON p.id=a.project_id
-                   LEFT JOIN document_types dt ON dt.code=a.act_type
-                   WHERE p.object_id=? ORDER BY a.id DESC''', (object_id,))]
-    releases = [{'id': row['id'], 'kind': 'release',
-                 'label': 'Выпуск ' + (Path(row['path']).name or str(row['id']))}
-                for row in connection.execute(
-                    '''SELECT r.id, r.path FROM releases r JOIN projects p ON p.id=r.project_id
-                       WHERE p.object_id=? ORDER BY r.id DESC''', (object_id,))]
-    attachments = [{'id': row['id'], 'kind': 'attachment',
-                    'label': 'Вложение ' + (row['title'] or row['original_name'])}
-                   for row in connection.execute(
-                       '''SELECT a.id, a.title, a.original_name FROM project_attachments pa
-                          JOIN projects p ON p.id=pa.project_id
-                          JOIN attachments a ON a.id=pa.attachment_id
-                          WHERE p.object_id=? ORDER BY a.id DESC''', (object_id,))]
-    remarks = [{'id': row['id'], 'kind': 'remark',
-                'label': f"Замечание {row['number']}. {row['description'][:120]}"}
-               for row in connection.execute(
-                   '''SELECT id, number, description FROM remarks WHERE object_id=?
-                      ORDER BY id DESC''', (object_id,))]
-    return {'acts': acts, 'releases': releases, 'attachments': attachments, 'remarks': remarks}
 
 
 def execute(connection, action, data):

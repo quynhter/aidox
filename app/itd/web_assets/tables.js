@@ -281,14 +281,18 @@ function handleRowSelection(table,model,e){
   applyDataTable(table,model);
 }
 function enhanceDataTable(table){
-  if(!table.closest('#content,#write-preview-dialog [data-write-spec]')||table.closest('form,[data-version-table],[data-document-table]')||!table.tHead||!table.tBodies[0])return;
+  const standalone=table.hasAttribute('data-table-standalone');
+  if((!table.closest('#content,#write-preview-dialog [data-write-spec]')&&!standalone)
+     ||(table.closest('form,[data-version-table],[data-document-table]')&&!standalone)
+     ||!table.tHead||!table.tBodies[0])return;
   if(typeof enhanceRowDeletion==='function')enhanceRowDeletion(table);
   const scroll=table.closest('.table-scroll'),body=table.tBodies[0];
   const headers=[...table.tHead.rows[0].cells].filter(cell=>!cell.hasAttribute('data-table-fill'));
   let model=dataTableModels.get(table);
   if(!model){
    const context=[projectId,workspaceView,journalSection,resourcePanel];
-   const key=JSON.stringify([...context,headers.map(th=>th.textContent.trim()),[...document.querySelectorAll('#content table')].indexOf(table)]);
+   const key=standalone?('standalone:'+(table.dataset.tableKey||'table'))
+    :JSON.stringify([...context,headers.map(th=>th.textContent.trim()),[...document.querySelectorAll('#content table')].indexOf(table)]);
    const prefs=dataTablePreferences.get(key)||{query:'',page:0,filters:{},dates:{},...savedTablePreferences(key,headers.length)};
    dataTablePreferences.set(key,prefs);
    if(dataTablePreferences.size>100)dataTablePreferences.delete(dataTablePreferences.keys().next().value);

@@ -14,7 +14,7 @@ from itd.assistant_runtime import Runtime
 from itd.http_api import create_app
 from itd.server_state import WorkspaceState
 from itd.services.context import Actor, ServiceContext
-from itd.services.assistants import Chats
+from itd.services.assistants import Chats, StaleSkill
 from itd.db import connect, add_object, add_project
 
 PROFILE = {'protocol':'chat','base_url':'http://127.0.0.1:1/v1','api_key':'test-secret-not-real'}
@@ -80,8 +80,13 @@ class AssistantTests(unittest.TestCase):
         with patch('itd.services.assistants.skills_version',return_value='new-version'):
             new = self.chats.create(self.ctx,self.viewer,{'assistant_id':self.aid})
             self.assertEqual(new['skill_version'],'new-version')
+            self.assertTrue(new['skill_current'])
             self.assertNotEqual(self.chats.thread(self.ctx,self.viewer,self.thread['id'])['skill_version'],'new-version')
-            with self.assertRaises(ValueError):
+            self.assertFalse(self.chats.thread(self.ctx,self.viewer,self.thread['id'])['skill_current'])
+            listed = {row['id']:row['skill_current'] for row in self.chats.threads(self.ctx,self.viewer)}
+            self.assertFalse(listed[self.thread['id']])
+            self.assertTrue(listed[new['id']])
+            with self.assertRaises(StaleSkill):
                 self.chats.start(self.ctx,self.viewer,self.thread['id'],'x','x')
         with self.assertRaises(ValueError):
             self.chats.save(self.admin,{'name':'bad','provider':'test','model':'x','skill_path':'README.md'}, {'test':PROFILE})
@@ -211,6 +216,15 @@ class AssistantTests(unittest.TestCase):
             admin_session = self.state.accounts.session(1)
             self.assertEqual(c.get('/api/v1/assistant/thread?thread_id='+str(self.thread['id']),headers={'X-ITD-Token':admin_session}).status_code,403)
             self.assertEqual(c.post('/api/v1/assistant/threads',headers=self.headers,json={'assistant_id':self.aid,'role':'admin'}).status_code,400)
+
+    def test_http_stale_skill_returns_actionable_error(self):
+        with patch('itd.services.assistants.skills_version',return_value='new-version'):
+            with TestClient(create_app(self.state),base_url='http://127.0.0.1:8765') as c:
+                response = c.post('/api/v1/assistant/messages',headers=self.headers,
+                    json={'thread_id':self.thread['id'],'text':'Вопрос','request_key':'stale'})
+        self.assertEqual(response.status_code,409)
+        self.assertEqual(response.json()['error']['code'],'chat_skill_stale')
+        self.assertIn('Создайте новый чат',response.json()['error']['message'])
 
     def test_http_stream_reader_disconnect_does_not_lose_generation(self):
         async def provider(*args):

@@ -10,7 +10,7 @@ import unittest
 from fastapi.testclient import TestClient
 
 import itd.db as db_module
-from itd import archive, deletion, notifications, remarks, tasks
+from itd import archive, deletion, notifications, package_sets, remarks, tasks
 from itd.accounts import Accounts
 from itd.acts import add_act, register_form
 from itd.db import add_object, add_project, connect, initialize
@@ -68,6 +68,9 @@ class TaskFixture(unittest.TestCase):
             register_form(c, code='АОСР', name='Акт освидетельствования',
                           fields=[{'key': 'city', 'kind': 'reference', 'source': 'project.city'}])
             self.act_id = add_act(c, project_id=self.project_id, act_type='АОСР')
+            self.set_id = package_sets.create_set(c, {'project_id': self.project_id,
+                                                      'name': 'Основной комплект'})['id']
+            c.execute('UPDATE acts SET package_set_id=? WHERE id=?', (self.set_id, self.act_id))
 
     def as_actor(self, actor):
         return scope(self.ctx, actor)
@@ -84,11 +87,13 @@ class TaskFixture(unittest.TestCase):
             return tasks.transition(c, task_id, action, reason, version)
 
     def test_creation_assignment_and_transition_matrix(self):
-        task = self.create(act_id=self.act_id)
+        task = self.create(package_set_id=self.set_id,
+                           links=[{'kind': 'document', 'record_id': self.act_id}])
         self.assertEqual((task['status'], task['version']), ('Новая', 1))
-        self.assertEqual(task['assignee_name'], 'Пётр Иванов')
+        self.assertEqual(task['assignee_name'], 'Иванов Пётр')
         self.assertEqual(task['creator_name'], 'Анна Петрова')
-        self.assertIn('Акт освидетельствования', task['target_label'])
+        self.assertIn('Акт освидетельствования', task['binding']['links'][0]['label'])
+        self.assertEqual(task['package_set_id'], self.set_id)
         self.assertTrue(task['capabilities']['edit'])
         self.assertNotIn('start', [item['key'] for item in task['capabilities']['actions']])
         with self.as_actor(self.assignee), connect(self.db) as c:
@@ -117,7 +122,7 @@ class TaskFixture(unittest.TestCase):
         with self.as_actor(self.author), connect(self.db) as c:
             updated = tasks.update(c, task['id'], {'assignee_user_id': self.author_user['id']}, 4)
         self.assertEqual(updated['status'], 'Новая')
-        self.assertEqual(updated['assignee_name'], 'Анна Петрова')
+        self.assertEqual(updated['assignee_name'], 'Петрова Анна')
         self.assertEqual([row['event'] for row in updated['history']][:2], ['Статус', 'Исполнитель'])
         self.assertEqual(updated['version'], 5)
 
@@ -199,7 +204,7 @@ class TaskFixture(unittest.TestCase):
             text = task_csv(tasks.list_rows(c, {})['tasks'])
         self.assertTrue(text.startswith('"№";"Задача"'))
         self.assertIn('"\'=SUM(A1:A2)"', text)
-        self.assertIn('Пётр Иванов', text)
+        self.assertIn('Иванов Пётр', text)
         self.assertIn('Новая', text)
 
     def test_notifications_are_event_based_and_private(self):
@@ -218,60 +223,57 @@ class TaskFixture(unittest.TestCase):
         with connect(self.db) as c:
             self.assertEqual(notifications.list_for_user(c, self.author_user['id'])['unread'], 0)
 
-    def test_link_is_cleared_once_for_each_target_type(self):
-        task = self.create(act_id=self.act_id)
+    def test_binding_links_are_cleared_when_record_is_deleted(self):
+        task = self.create(links=[{'kind': 'document', 'record_id': self.act_id}])
         with self.as_actor(self.admin), connect(self.db) as c:
             plan = deletion.preview(c, self.project_id, 'acts', self.act_id)
             deletion.apply(c, self.project_id, 'acts', self.act_id, plan['token'])
         with connect(self.db) as c:
-            row = dict(c.execute('SELECT * FROM tasks WHERE id=?', (task['id'],)).fetchone())
-            history = [dict(item) for item in c.execute(
-                'SELECT event FROM task_history WHERE task_id=? ORDER BY id', (task['id'],))]
-            self.assertIsNone(row['act_id'])
-            self.assertEqual(row['version'], 2)
-            self.assertEqual([item['event'] for item in history].count('Снята связь'), 1)
+            self.assertIsNone(c.execute('SELECT 1 FROM task_links WHERE task_id=?',
+                                        (task['id'],)).fetchone())
+            self.assertEqual(c.execute('SELECT version FROM tasks WHERE id=?',
+                                       (task['id'],)).fetchone()[0], 2)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM task_history WHERE task_id=? AND event='Снята связь'",
+                                       (task['id'],)).fetchone()[0], 1)
             self.assertEqual(c.execute('PRAGMA foreign_key_check').fetchall(), [])
+        with connect(self.db) as c:
+            resource_id = c.execute(
+                'INSERT INTO resources (project_id,name,unit,qty_proj,category) VALUES (?,?,?,?,?)',
+                (self.project_id, 'Шкаф', 'шт.', 1,
+                 'Шкафы, пульты, клеммные и распределительные коробки')).lastrowid
+        resource_task = self.create(title='По спецификации',
+                                    links=[{'kind': 'specification', 'record_id': resource_id}])
+        with connect(self.db) as c:
+            c.execute('DELETE FROM resources WHERE id=?', (resource_id,))
+            self.assertIsNone(c.execute('SELECT 1 FROM task_links WHERE task_id=?',
+                                        (resource_task['id'],)).fetchone())
 
+    def test_binding_requires_matching_project_and_keeps_free_form(self):
         with connect(self.db) as c:
-            release_id = c.execute(
-                '''INSERT INTO releases (project_id, kind, title, path, sha256, mode, selected)
-                   VALUES (?, 'docx', 'Выпуск', 'ИТД/выпуск.pdf', ?, 'draft', 0)''',
-                (self.project_id, 'a' * 64)).lastrowid
-        release_task = self.create(title='По выпуску', target_release_id=release_id)
+            scheme_id = c.execute(
+                'INSERT INTO schemes (project_id,num,name,package_set_id) VALUES (?,?,?,?)',
+                (self.project_id, '1', 'Схема', self.set_id)).lastrowid
+        linked = self.create(links=[{'kind': 'scheme', 'record_id': scheme_id}])
+        self.assertEqual(linked['binding']['links'][0]['label'], '1 «Схема»')
+        free = self.create(title='Свободная форма', object_id=None, project_id=None)
+        self.assertIsNone(free['object_id'])
+        self.assertEqual(free['binding']['links'], [])
+        with self.as_actor(self.author), connect(self.db) as c:
+            with self.assertRaises(ValueError):
+                tasks.create(c, {'title': 'Чужая связь', 'object_id': self.object_id,
+                                 'project_id': self.project_id,
+                                 'links': [{'kind': 'scheme', 'record_id': scheme_id + 999}]})
+            with self.assertRaises(ValueError):
+                tasks.create(c, {'title': 'Без раздела',
+                                 'links': [{'kind': 'document', 'record_id': self.act_id}]})
         with connect(self.db) as c:
-            c.execute('DELETE FROM releases WHERE id=?', (release_id,))
-            row = dict(c.execute('SELECT * FROM tasks WHERE id=?', (release_task['id'],)).fetchone())
-            self.assertIsNone(row['target_release_id'])
-            self.assertEqual(row['version'], 2)
-            self.assertEqual(c.execute("SELECT COUNT(*) FROM task_history WHERE task_id=? AND event='Снята связь'",
-                                       (release_task['id'],)).fetchone()[0], 1)
-
-        with connect(self.db) as c:
-            attachment_id = archive.import_file(
-                c, archive_root=self.root / 'archive',
-                source=self.file('схема.pdf', b'%PDF-1.4 attachment'), doc_type='other',
-                title='Схема')['id']
-            archive.link_file(c, attachment_id=attachment_id, entity='project', entity_id=self.project_id)
-        file_task = self.create(title='По вложению', attachment_id=attachment_id)
-        with self.as_actor(self.admin), connect(self.db) as c:
-            plan = deletion.preview(c, self.project_id, 'attachments', attachment_id)
-            deletion.apply(c, self.project_id, 'attachments', attachment_id, plan['token'])
-        with connect(self.db) as c:
-            row = dict(c.execute('SELECT * FROM tasks WHERE id=?', (file_task['id'],)).fetchone())
-            self.assertIsNone(row['attachment_id'])
-            self.assertEqual(row['version'], 2)
-            self.assertEqual(c.execute("SELECT COUNT(*) FROM task_history WHERE task_id=? AND event='Снята связь'",
-                                       (file_task['id'],)).fetchone()[0], 1)
-
-        with self.as_actor(self.admin), connect(self.db) as c:
-            remark = remarks.create(c, {'object_id': self.object_id, 'description': 'Замечание',
-                                        'remark_date': '2026-01-01'})
-            remark_task = tasks.create(c, {'object_id': self.object_id, 'title': 'По замечанию',
-                                           'remark_id': remark['id']})
-            remarks.delete(c, remark['id'])
-            row = dict(c.execute('SELECT * FROM tasks WHERE id=?', (remark_task['id'],)).fetchone())
-            self.assertIsNone(row['remark_id'])
-            self.assertEqual(row['version'], 2)
+            other_set = package_sets.create_set(c, {'project_id': self.project_id,
+                                                    'name': 'Другой комплект', 'is_active': 0})['id']
+        with self.as_actor(self.author), connect(self.db) as c:
+            with self.assertRaises(ValueError):
+                tasks.create(c, {'title': 'Чужой комплект', 'object_id': self.object_id,
+                                 'project_id': self.project_id, 'package_set_id': other_set,
+                                 'links': [{'kind': 'document', 'record_id': self.act_id}]})
 
     def test_reads_do_not_change_business_rows(self):
         task = self.create()
@@ -282,7 +284,6 @@ class TaskFixture(unittest.TestCase):
             tasks.list_rows(c, {'object_id': self.object_id})
             tasks.detail(c, task['id'])
             tasks.summary(c, {})
-            tasks.targets(c, self.object_id)
             self.assertEqual(c.total_changes, changes)
         self.assertEqual(before, dump(self.db))
 
@@ -366,7 +367,8 @@ class TaskHttpTests(unittest.TestCase):
         task = self.create(editor, user['id'])
         before = dump(self.state.database)
         for route in (f'/api/v1/tasks?object_id={self.object_id}', f'/api/v1/task?id={task["id"]}',
-                      f'/api/v1/task-targets?object_id={self.object_id}'):
+                      f'/api/v1/binding-options?project_id={self.project_id}&kind=document',
+                      f'/api/v1/binding-package-sets?project_id={self.project_id}'):
             self.assertEqual(self.client.get(route, headers={'X-ITD-Token': viewer}).status_code, 200, route)
         self.assertEqual(before, dump(self.state.database))
         self.assertEqual(self.client.get('/api/v1/assignees', headers={'X-ITD-Token': viewer}).status_code, 403)
@@ -398,10 +400,11 @@ class TaskHttpTests(unittest.TestCase):
             self.assertEqual(c.execute('SELECT operation FROM read_events').fetchall(), [('task-csv',)])
 
     def test_assets_are_served(self):
-        response = self.client.get('/tasks.js')
-        self.assertEqual(response.status_code, 200)
-        self.assertIn('text/javascript', response.headers['content-type'])
-        self.assertIn('/tasks.js', self.client.get('/').text)
+        for name in ('tasks.js', 'bindings.js'):
+            response = self.client.get('/' + name)
+            self.assertEqual(response.status_code, 200, name)
+            self.assertIn('text/javascript', response.headers['content-type'])
+            self.assertIn('/' + name, self.client.get('/').text)
 
 
 if __name__ == '__main__':

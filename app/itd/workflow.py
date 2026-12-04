@@ -276,7 +276,10 @@ def report(c, project_id):
             issue('act_context_error',act_id=act['id'],message=str(error))
     m = matrix(c,project_id)
     if m['set'] is None: issue('requirements_not_configured')
-    elif not m['requirements']: issue('set_empty')
+    # Пустой перечень — не ошибка, если в комплекте уже есть документы:
+    # готовность тогда считается по ним. Предупреждение нужно только когда
+    # нет ни требований, ни документов.
+    elif not m['requirements'] and not m['stats'].get('documents_total'): issue('set_empty')
     for req in m['requirements']:
         if not req.get('is_required',1): continue
         if req.get('state_value') in ('missing','inactive','binding_mismatch'):

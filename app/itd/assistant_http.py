@@ -12,6 +12,7 @@ from . import llm, tools
 from .services.context import Actor, actor_name
 from .services.permissions import require
 from .services import providers
+from .services.assistants import StaleSkill
 
 
 def install(app, state):
@@ -107,6 +108,8 @@ def install(app, state):
             return JSONResponse(result,headers=SECURITY_HEADERS)
         except AttachmentError as error:
             return JSONResponse({'error':{'code':'attachment_error','message':str(error)}},status_code=400,headers=SECURITY_HEADERS)
+        except StaleSkill as error:
+            return JSONResponse({'error':{'code':'chat_skill_stale','message':str(error)}},status_code=409,headers=SECURITY_HEADERS)
         except Exception as error:
             # Pydantic and provider errors may contain input values. Keep them out of responses/logs.
             if isinstance(error,PermissionError):

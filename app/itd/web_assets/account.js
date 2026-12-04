@@ -1,10 +1,16 @@
 'use strict';
 
 const roleNames = {admin:'Администратор', editor:'Редактор', viewer:'Наблюдатель'};
-const accountTabLabels = {profile:'Личные данные', templates:'Шаблоны документов', assistants:'Ассистенты', users:'Пользователи', tokens:'Токены API', access:'Вход и сеанс'};
+const accountTabLabels = {profile:'Личные данные', templates:'Шаблоны документов', users:'Пользователи', tokens:'Токены API', assistants:'Ассистенты', providers:'Провайдеры'};
+const providerProtocolLabels = {chat:'OpenAI Chat Completions', anthropic:'Anthropic Messages', gemini:'Gemini'};
+// Fixed-length sentinel for a stored secret; the real key never leaves the server.
+const providerKeyMask = '••••••••••••';
 let currentUser;
 let accountTab='profile';
 let accountData=null;
+let accountProviderEdit='';
+let accountProviders=null;
+let accountProvidersError='';
 let accountLoading=null;
 let sessionSuspended=false;
 let viewerObserver;
@@ -131,7 +137,7 @@ function setProfile(user){
  const avatar=$('#account-open');
  avatar.textContent='Настройки';
  avatar.setAttribute('aria-label','Настройки');
- avatar.title=`${[user.position,user.last_name,user.first_name].filter(Boolean).join(' ')}. ${roleNames[user.role]}`;
+ avatar.title=`${personName(user)}. ${roleNames[user.role]}`;
  avatar.hidden=false;
  $('#session-logout').hidden=false;
 }
@@ -142,11 +148,15 @@ async function logoutWorkspace(){
  leaveWorkspace();
 }
 
+function personName(user={}){
+ return [user.position,user.last_name,user.first_name,user.middle_name].filter(Boolean).join(' ');
+}
 function accountNames(user={}){
  return `<div class="grid">
  <label class="field wide"><span>Должность</span><input name="position" autocomplete="organization-title" maxlength="150" value="${esc(user.position||'')}"></label>
- <label class="field"><span>Фамилия</span><input name="last_name" autocomplete="family-name" required maxlength="80" value="${esc(user.last_name)}"></label>
- <label class="field"><span>Имя</span><input name="first_name" autocomplete="given-name" required maxlength="80" value="${esc(user.first_name)}"></label>
+ <label class="field"><span>Фамилия</span><input name="last_name" autocomplete="family-name" required maxlength="80" value="${esc(user.last_name||'')}"></label>
+ <label class="field"><span>Имя</span><input name="first_name" autocomplete="given-name" required maxlength="80" value="${esc(user.first_name||'')}"></label>
+ <label class="field"><span>Отчество</span><input name="middle_name" autocomplete="additional-name" maxlength="80" value="${esc(user.middle_name||'')}"></label>
  </div>`;
 }
 function roleField(value){
@@ -158,13 +168,12 @@ function accountCard(key, heading, body, iconName){
 function accountTabs(tabs){
   return `<nav class="tabs" data-tabs-horizontal aria-label="Разделы настроек">${tabs.map(([key,label])=>`<button type="button" data-account-tab="${key}" class="${key===accountTab?'active':''}" ${key===accountTab?'aria-current="page"':''}>${label}</button>`).join('')}</nav>`;
 }
-function adminPanels(model){
+function usersPanel(model){
  const {users}=model;
- return accountCard('assistants','Ассистенты',`<p class="hint">Провайдеры и ассистенты. Используется вся база знаний.</p><div id="assistant-settings-app"></div>`,'clipboard')
- + accountCard('users','Пользователи',`<form class="account-form" data-account-action="role">
+ return accountCard('users','Пользователи',`<form class="account-form" data-account-action="role">
  <label class="field"><span>Пользователь</span><select name="id" required>
  <option value="">Выберите пользователя…</option>
- ${users.map(u=>option(u.id,`${[u.position,u.last_name,u.first_name].filter(Boolean).join(' ')}. ${roleNames[u.role]}${u.id===currentUser.id?' (вы)':''}`)).join('')}
+ ${users.map(u=>option(u.id,`${personName(u)}. ${roleNames[u.role]}${u.id===currentUser.id?' (вы)':''}`)).join('')}
  </select></label>
  <div id="account-user-tools" hidden>${roleField('viewer')}
  <div class="account-actions"><button type="submit" class="secondary" id="account-save-role">Сохранить роль</button>
@@ -174,6 +183,58 @@ function adminPanels(model){
  <details class="ux-disclosure"><summary>Добавить пользователя</summary><div class="disclosure-body">
  <form class="account-form" data-account-action="create">${accountNames()}${roleField('viewer')}<button type="submit">Добавить пользователя</button></form>
  </div></details>`,'user');
+}
+function assistantsPanel(){
+ return accountCard('assistants','Ассистенты',`<p class="hint">Модель, инструкция и навык ассистента. Используется вся база знаний.</p><div id="assistant-settings-app"></div>`,'clipboard');
+}
+function providerTable(){
+ const rows=(accountProviders?.profiles||[]).map(profile=>[
+  esc(profile.name),
+  esc(providerProtocolLabels[profile.protocol]||profile.protocol),
+  `<span class="cell-text">${esc(profile.base_url)}</span>`,
+  profile.key_configured?'Сохранён':profile.allow_anonymous?'Без ключа':'—',
+  `<button type="button" class="secondary" data-account-task="provider-edit" data-provider-name="${esc(profile.name)}">Изменить</button>`
+ ]);
+ return journalTable(['Название','Протокол','Адрес API','Ключ','Действия'],rows);
+}
+function providerPanel(){
+ if(accountProvidersError)return accountCard('providers','Провайдеры',
+  `<p role="alert">${esc(accountProvidersError)}</p><div class="account-actions"><button type="button" class="secondary" data-account-task="providers-retry">Повторить загрузку</button></div>`,'cloud');
+ if(!accountProviders)return accountCard('providers','Провайдеры','<p class="hint" role="status">Загрузка подключений…</p>','cloud');
+ const presets=accountProviders.presets||[];
+ const selected=accountProviderEdit&&accountProviderEdit!=='new'?(accountProviders.profiles||[]).find(p=>p.name===accountProviderEdit)||null:null;
+ const editing=Boolean(selected);
+ const protocol=selected?.protocol||'chat';
+ const keyConfigured=Boolean(selected?.key_configured);
+ const keyPlaceholder=editing?(keyConfigured?providerKeyMask:'Ключ не задан'):'Введите ключ API';
+ const keyHint=editing&&keyConfigured?'Ключ сохранён. Оставьте поле пустым, чтобы не менять; введите новый только для замены.'
+  :editing?'Ключ не задан. Введите ключ или разрешите подключение без него.'
+  :'Ключ передаётся на сервер и больше не показывается.';
+ return accountCard('providers','Провайдеры',`<p class="hint">Подключения к моделям хранятся на сервере. Ключ не возвращается в браузер.</p>
+ ${providerTable()}
+ <form class="account-form" data-account-action="provider">
+ <h4>${editing?'Изменение подключения «'+esc(selected.name)+'»':'Новое подключение'}</h4>
+ ${editing?'':`<label class="field"><span>Готовый провайдер</span><select name="preset"><option value="">Свой вариант</option>${presets.map(p=>option(p.name,p.name+' · '+(providerProtocolLabels[p.protocol]||p.protocol))).join('')}</select></label>`}
+ <label class="field"><span>Название подключения</span><input name="name" required maxlength="100" pattern="[A-Za-z0-9_-]+" autocomplete="off" value="${esc(selected?.name||'')}" ${editing?'readonly':''}></label>
+ <p class="hint">Латиница, цифры, дефис или подчёркивание. После сохранения имя подключения не меняется.</p>
+ <label class="field"><span>Протокол</span><select name="protocol">${Object.entries(providerProtocolLabels).map(([value,label])=>option(value,label,protocol)).join('')}</select></label>
+ <label class="field wide"><span>Адрес API</span><input name="base_url" type="url" required maxlength="2000" autocomplete="off" placeholder="https://api.example.com/v1" value="${esc(selected?.base_url||'')}"></label>
+ <label class="field"><span>Ключ API</span><input name="api_key" type="password" maxlength="8192" autocomplete="new-password" spellcheck="false" placeholder="${esc(keyPlaceholder)}"></label>
+ <p class="hint">${esc(keyHint)}</p>
+ <label class="choice"><input type="checkbox" name="allow_anonymous" ${selected?.allow_anonymous?'checked':''}>Подключение без ключа (локальный сервис)</label>
+ <div class="account-actions"><button type="submit" class="secondary">Сохранить подключение</button>${editing?'<button type="button" class="secondary" data-account-task="provider-new">Новое подключение</button>':''}</div>
+ </form>`,'cloud');
+}
+async function loadProviders(){
+ accountProvidersError='';
+ try{
+  const model=await api('/api/v1/assistant/admin');
+  accountProviders={profiles:model.provider_profiles||[],presets:model.provider_presets||[]};
+  return accountProviders;
+ }catch(error){
+  accountProvidersError=error.message;
+  throw error;
+ }
 }
 function endOfSelectedDay(value){
  const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value??''));
@@ -192,7 +253,7 @@ function tokenPanel(tokens, users=[]){
  ${journalTable(['Название','Владелец','Создан','Действует до','Последнее использование','Состояние','Действия'],tokens.map(t=>{
   const owner=users.find(u=>u.id===t.user_id)||currentUser;
   const active=!t.revoked_at&&t.expires_at>Date.now()/1000;
-  return [esc(t.name),esc([owner.position,owner.last_name,owner.first_name].filter(Boolean).join(' ')),dateTime(t.created_at),dateOnly(t.expires_at),dateTime(t.last_used_at),t.revoked_at?'Отозван':active?'Действует':'Истёк',active?`<button type="button" class="secondary" data-account-task="token-revoke" data-token-id="${t.id}">Отозвать</button>`:'—'];
+  return [esc(t.name),esc(personName(owner)),dateTime(t.created_at),dateOnly(t.expires_at),dateTime(t.last_used_at),t.revoked_at?'Отозван':active?'Действует':'Истёк',active?`<button type="button" class="secondary" data-account-task="token-revoke" data-token-id="${t.id}">Отозвать</button>`:'—'];
  }))}`,'file');
 }
 function showToken(value){
@@ -212,15 +273,19 @@ function accountPage(){
  }
  const {model,tokens}=accountData;
  const user=currentUser;
- const keys=Object.keys(accountTabLabels).filter(key=>model||!['assistants','users'].includes(key));
+ const keys=Object.keys(accountTabLabels).filter(key=>model||!['assistants','users','providers'].includes(key));
  if(!keys.includes(accountTab))accountTab='profile';
- return title('Настройки','Личные данные, шаблоны, ассистенты, пользователи и токены API.')+`<div id="account-page">
+ return title('Настройки','Личные данные, шаблоны, пользователи, токены, ассистенты и провайдеры.')+`<div id="account-page">
  <p class="account-message" role="status"></p>${accountTabs(keys.map(key=>[key,accountTabLabels[key]]))}
- ${accountCard('profile','Личные данные',`<p class="hint">${roleNames[user.role]}</p><form class="account-form" data-account-action="profile">${accountNames(user)}<button type="submit" class="secondary">Сохранить сведения</button></form>`,'user')}
+ ${accountCard('profile','Личные данные',`<p class="hint">${roleNames[user.role]}</p><form class="account-form" data-account-action="profile">${accountNames(user)}
+ <div class="account-actions"><button type="submit" class="secondary">Сохранить сведения</button>
+ <button type="button" class="secondary" data-account-task="self-rotate">Сменить код входа</button>
+ <button type="button" class="secondary" data-account-task="logout">Выйти из системы</button></div></form>`,'user')}
  ${accountCard('templates','Шаблоны документов',`<p class="hint">Общие бланки DOCX для выбранной базы. Для настройки полей выберите рабочий раздел.</p><div id="templates-app"></div>`,'file')}
- ${model?adminPanels(model):''}
+ ${model?usersPanel(model):''}
  ${tokenPanel(tokens,model?.users)}
- ${accountCard('access','Вход и сеанс',`<div class="account-actions"><button type="button" class="secondary" data-account-task="self-rotate">Сменить код входа</button><button type="button" class="secondary" data-account-task="logout">Выйти из системы</button></div>`,'clock')}
+ ${model?assistantsPanel():''}
+ ${model?providerPanel():''}
  </div>`;
 }
 
@@ -345,6 +410,13 @@ function startAccount(){
     const result=await api('/api/admin/create',data);
     showCode(result.code);
     await updateAccount();
+   }else if(operation==='provider'){
+    const payload={name:String(data.name||'').trim(),protocol:String(data.protocol||'chat'),base_url:String(data.base_url||'').trim(),api_key:String(data.api_key||''),allow_anonymous:data.allow_anonymous==='on'};
+    await api('/api/v1/assistant/provider',payload);
+    await loadProviders();
+    accountProviderEdit=payload.name;
+    render();
+    $('#account-page .account-message').textContent='Подключение сохранено.';
    }
   });
  });
@@ -353,6 +425,20 @@ function startAccount(){
   if(!button||!button.closest('#account-page'))return;
   accountAction(async()=>{
    const task=button.dataset.accountTask;
+   if(task==='provider-edit'){
+    accountProviderEdit=button.dataset.providerName;
+    render();
+    return;
+   }
+   if(task==='provider-new'){
+    accountProviderEdit='new';
+    render();
+    return;
+   }
+   if(task==='providers-retry'){
+    try{await loadProviders();}finally{render();}
+    return;
+   }
    const id=Number($('[data-account-action="role"]')?.elements.id.value);
    if(task==='token-revoke'){
     if(!await confirmWorkspace('Отозвать токен? Запросы с ним перестанут работать.','Отозвать'))return;
@@ -377,10 +463,24 @@ function startAccount(){
    const tab=e.target.closest('[data-account-tab]');
    if(!tab||!tab.closest('#account-page'))return;
    accountTab=tab.dataset.accountTab;
-   render();
+   if(accountTab==='providers'&&!accountProviders&&!accountProvidersError){
+    accountAction(async()=>{try{await loadProviders();}finally{render();}});
+   }else{
+    render();
+   }
   });
   content.addEventListener('change',e=>{
    const select=e.target;
+   if(select.name==='preset'&&select.closest('[data-account-action="provider"]')){
+    const preset=accountProviders?.presets.find(p=>p.name===select.value);
+    if(!preset)return;
+    const form=select.form;
+    form.elements.name.value=preset.name;
+    form.elements.base_url.value=preset.base_url;
+    form.elements.protocol.value=preset.protocol;
+    form.elements.protocol.dispatchEvent(new Event('change',{bubbles:true}));
+    return;
+   }
    if(select.name!=='id'||!select.closest('[data-account-action="role"]'))return;
    const form=select.form;
    const target=accountData?.model?.users.find(u=>u.id===Number(select.value));

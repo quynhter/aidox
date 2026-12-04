@@ -32,7 +32,7 @@ ASSET_NAMES = {'index.html', 'design.js', 'design.css', 'design-LICENSE.txt', 'l
                'resources.js', 'ojr-ui.js', 'dialogs.js', 'app.js', 'knowledge.js',
                'knowledge-markdown.js', 'templates.js', 'manual.js', 'ui.js', 'style.css',
                'open-sans-regular.ttf', 'open-sans-semibold.ttf', 'open-sans-bold.ttf',
-               'open-sans-LICENSE.txt', 'write-previews.js', 'remarks.js', 'notifications.js', 'tasks.js',
+               'open-sans-LICENSE.txt', 'write-previews.js', 'bindings.js', 'remarks.js', 'notifications.js', 'tasks.js',
                'package-sets.js'}
 SECURITY_HEADERS = {
     'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',

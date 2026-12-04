@@ -184,7 +184,13 @@ def sign_act(c,pid,data,*,linked_signers=None):
     state=data.get('state')
     if state not in ('draft','signed'): raise ValueError('Неизвестный статус акта')
     basis=required_text(data.get('basis'),'Основание статуса')
-    desc=required_text(act_work_description(c,act['id']) or data.get('work_description') or (old['work_description'] if old else None),'Наименование работ и место')
+    description=(act_work_description(c,act['id']) or data.get('work_description')
+                 or (old['work_description'] if old else None))
+    # Наименование работ нужно для подписанной записи ОЖР. Возврат в
+    # «В подготовке» (например, при создании следующей версии) не должен
+    # блокироваться пустым описанием: оно может быть заполнено позже.
+    desc=(required_text(description,'Наименование работ и место') if state=='signed'
+          else (description.strip() if isinstance(description,str) else ''))
     date=calendar_date(data.get('signed_date') or None)
     if old and old['state']=='signed' and state=='draft':
         c.execute("UPDATE act_execution_status SET state='draft' WHERE act_id=?",(act['id'],))

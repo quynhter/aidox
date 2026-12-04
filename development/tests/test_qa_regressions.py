@@ -128,6 +128,15 @@ assert(ctx.compareTableValues('31.12.2025','01.01.2026','date')<0);
 assert(ctx.compareTableValues('Кабель 2','Кабель 10','text')<0);
 """)
 
+    def test_binding_table_uses_shared_table_controls(self):
+        tables=(ASSETS/'tables.js').read_text()
+        bindings=(ASSETS/'bindings.js').read_text()
+        self.assertIn("hasAttribute('data-table-standalone')",tables)
+        self.assertIn("setAttribute('data-table-standalone'",bindings)
+        self.assertIn('data-table-control="search"',tables)
+        self.assertIn('table-filter-disclosure',tables)
+        self.assertIn('data-table-footer',tables)
+
     def test_write_timeout_reports_unknown_outcome_without_retry(self):
         source=(ASSETS/'app.js').read_text();source=source[source.index('async function api('):source.index('function notice(')]
         self.run_js(source,"""

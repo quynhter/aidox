@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from itd import package_sets, remarks, summary, tasks
 from itd.accounts import Accounts
-from itd.acts import register_form
+from itd.acts import add_act, register_form
 from itd.db import add_object, add_project, connect, initialize
 from itd.http_api import create_app
 from itd.server_state import WorkspaceState
@@ -83,6 +83,26 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(before, dump(self.db))
         self.assertEqual(data['limitations'], ['Сроки документов в модели не ведутся: карточка акта хранит '
                                               'дату подписания, а не плановый срок сдачи.'])
+
+    def test_empty_set_with_signed_document_is_ready(self):
+        with connect(self.db) as c:
+            register_form(c, code='АОСР', name='Акт', fields=[])
+            package_sets.create_set(c, {'project_id': self.project_id, 'name': 'Комплект'})
+            act_id = add_act(c, project_id=self.project_id, act_type='АОСР')
+            scan_id = c.execute(
+                'INSERT INTO attachments (sha256, storage_path, original_name, byte_size, doc_type, title) '
+                "VALUES (?, 'archive/scan.pdf', 'scan.pdf', 1, 'other', 'Скан')", ('a' * 64,)).lastrowid
+            c.execute(
+                'INSERT INTO document_versions (act_id, ordinal, card_json, signers_json, signed_attachment_id) '
+                "VALUES (?, 1, '{}', '[]', ?)", (act_id, scan_id))
+            c.execute(
+                'INSERT INTO act_execution_status '
+                "(act_id, state, work_description, basis, signers_json, signed_date) "
+                "VALUES (?, 'signed', 'Работы', 'Основание', '{}', '2026-01-10')", (act_id,))
+        with connect(self.db) as c:
+            data = summary.overview(c, self.object_id, self.editor_user['id'])
+            self.assertEqual((data['sets']['total'], data['sets']['not_ready'],
+                              data['sets']['missing']), (1, 0, 0))
 
     def test_missing_set_counts_as_not_ready_and_no_remarks(self):
         with connect(self.db) as c:

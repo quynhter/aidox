@@ -25,7 +25,7 @@ function setup({role='editor',tasks=null}={}){
  w.currentUser={role,workspace_id:'ws-1'};
  w.projectId=2;w.workspaceView='tasks';
  w.state={object:{id:1,name:'Объект'},projects:[{id:2,code:'РД-01',name:'Электроснабжение'}]};
- w.eval(asset('tasks.js')+'\nwindow.tasksPage=tasksPage;window.taskCardHtml=taskCardHtml;window.taskTargetPayload=taskTargetPayload;window.taskTargetOptions=taskTargetOptions;window.mountTasks=mountTasks;window.resetTasksFilter=resetTasksFilter;'
+ w.eval(asset('bindings.js')+asset('tasks.js')+'\nwindow.tasksPage=tasksPage;window.taskCardHtml=taskCardHtml;window.mountTasks=mountTasks;window.resetTasksFilter=resetTasksFilter;'
   +'window.__setTasksData=value=>{tasksData=value;};window.__tasksData=()=>tasksData;window.__setScope=value=>{tasksScope=value;};window.__scope=()=>tasksScope;window.__setOverdue=value=>{tasksOverdue=value;};window.__overdue=()=>tasksOverdue;');
  w.__setTasksData(tasks);
  return {dom,w,d};
@@ -132,7 +132,7 @@ test('native bridge loads the registry once and passes data, rights, scope and a
 
 test('card exposes transitions, edit and comment forms by rights',()=>{
  const {dom,w}=setup({});
- const editorCard=w.taskCardHtml(cardData,[{id:2,name:'Пётр Иванов',role:'editor'}],targets);
+ const editorCard=w.taskCardHtml(cardData,[{id:2,name:'Пётр Иванов',role:'editor'}]);
  assert.match(editorCard,/<section data-astryx-section data-variant="transparent" data-padding="2"/);
  assert.match(editorCard,/<h3>Сведения<\/h3>/);
  assert.match(editorCard,/data-astryx-toolbar data-label="Действия перехода"/);
@@ -146,24 +146,20 @@ test('card exposes transitions, edit and comment forms by rights',()=>{
  assert.match(editorCard,/id="task-transition-reason"/);
  assert.match(editorCard,/Проверить &lt;b&gt;узел&lt;\/b&gt;/);
  assert.match(editorCard,/Создана задача/);
- const viewerCard=w.taskCardHtml({...cardData,capabilities:{write:false,edit:false,comment:false,actions:[]}},[],targets);
+ const viewerCard=w.taskCardHtml({...cardData,capabilities:{write:false,edit:false,comment:false,actions:[]}},[]);
  assert.doesNotMatch(viewerCard,/<form/);
  assert.doesNotMatch(viewerCard,/data-task-transition/);
  assert.match(viewerCard,/Пётр Иванов/);
  dom.window.close();
 });
 
-test('actions are native buttons and targets map exactly',()=>{
+test('actions are native buttons and the editor keeps the binding host',()=>{
  const {dom,w}=setup({});
- const html=w.taskCardHtml(cardData,[],targets);
+ const html=w.taskCardHtml(cardData,[]);
  assert.doesNotMatch(html,/onclick=|onchange=|href="javascript:/);
  for(const match of html.matchAll(/<button ([^>]*)>/g))assert.match(match[1],/type="(submit|button)"/);
- const payload=value=>JSON.parse(JSON.stringify(w.taskTargetPayload(value)));
- assert.deepEqual(payload(''),{act_id:null,target_release_id:null,attachment_id:null,remark_id:null});
- assert.deepEqual(payload('act:4'),{act_id:4,target_release_id:null,attachment_id:null,remark_id:null});
- assert.deepEqual(payload('remark:6'),{act_id:null,target_release_id:null,attachment_id:null,remark_id:6});
- assert.match(w.taskTargetOptions(targets,'remark:6'),/<optgroup label="Документы">/);
- assert.match(w.taskTargetOptions(targets,'remark:6'),/value="remark:6" selected/);
+ assert.match(html,/data-binding-host/);
+ assert.doesNotMatch(html,/name="target"/);
  dom.window.close();
 });
 

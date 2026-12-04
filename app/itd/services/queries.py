@@ -73,7 +73,7 @@ def csv_text(headers, rows):
 
 
 def remark_csv(rows):
-    headers = ('Номер', 'Дата', 'Объект', 'Раздел', 'Документ', 'Описание', 'Ответственный',
+    headers = ('Номер', 'Дата', 'Объект', 'Раздел', 'Связанные записи', 'Описание', 'Ответственный',
                'Срок устранения', 'Просрочено', 'Статус', 'Дата закрытия', 'Автор')
     return csv_text(headers, [(
         item['number'], item['remark_date'], item['object_name'], item['project_label'],
@@ -101,7 +101,7 @@ def task_filters(query, actor):
 
 def task_csv(rows):
     headers = ('№', 'Задача', 'Объект', 'Раздел', 'Исполнитель', 'Срок', 'Приоритет',
-               'Состояние', 'Просрочено', 'Создал', 'Связанная запись')
+               'Состояние', 'Просрочено', 'Создал', 'Связанные записи')
     return csv_text(headers, [(
         item['id'], item['title'], item['object_name'], item['project_label'], item['assignee_name'],
         item['due_date'], item['priority'], item['status'], 'Да' if item['overdue'] else 'Нет',
@@ -237,9 +237,19 @@ def query_web(ctx, actor, route, query, *, revision=None):
             if route == '/api/task':
                 from ..tasks import detail
                 return detail(c, required_id(query, 'id', 'задача'))
-            if route == '/api/task-targets':
-                from ..tasks import targets
-                return targets(c, required_id(query, 'object_id', 'объект'))
+            if route == '/api/binding-options':
+                from ..bindings import KIND_LABELS, options
+                kind = query.get('kind', [''])[0]
+                if kind not in KIND_LABELS:
+                    raise ValueError('Неизвестный вид привязки')
+                raw = query.get('package_set_id', [''])[0]
+                package_set_id = int(raw) if raw not in ('', None) else None
+                return {'kind': kind, 'kind_label': KIND_LABELS[kind],
+                        'rows': options(c, kind, required_id(query, 'project_id', 'раздел'),
+                                        package_set_id)}
+            if route == '/api/binding-package-sets':
+                from ..bindings import package_sets
+                return {'sets': package_sets(c, required_id(query, 'project_id', 'раздел'))}
             if route == '/api/task-csv':
                 from ..tasks import list_rows
                 from ..read_audit import record
