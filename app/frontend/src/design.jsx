@@ -193,5 +193,21 @@ function observe(){observer.observe(document.body,{childList:true});for(const di
 const adapters=createAdapters({mount,primitive,isReactOwned,flush:()=>flushSync(renderIslands)});
 const enhanceTable=createTableAdapter(mount);
 window.ITDDesign={renderSectionTabs:(host,props)=>mount(host,<SectionTabs {...props}/>),renderAssistantSettings:(host,props)=>mount(host,<AssistantSettings config={props}/>),renderWorkflowRecords:(host,props)=>mount(host,<WorkflowRecords key={props.workspaceId+":"+props.projectId+":"+props.role+":"+props.kind} {...props}/>),renderJournalRecords:(host,props)=>mount(host,<JournalRecords key={props.workspaceId+":"+props.projectId+":"+props.role+":"+props.section} {...props}/>),renderNav,enhanceSelect,enhanceTable,renderRegistry:(host,props)=>mount(host,<Registry {...props}/>),renderSourceFiles:(host,props)=>mount(host,<SourceFiles {...props}/>),renderProjectRecords:(host,props)=>mount(host,<ProjectRecords {...props}/>),renderWorkRecords:(host,props)=>mount(host,<WorkRecords key={props.workspaceId+":"+props.projectId+":"+props.role} {...props}/>),renderRemarks:(host,props)=>mount(host,<Remarks key={props.workspaceId+":"+props.projectId+":"+props.role} {...props}/>),renderTasks:(host,props)=>mount(host,<Tasks key={props.workspaceId+":"+props.projectId+":"+props.role} {...props}/>),renderPackageSets:(host,props)=>mount(host,<PackageSets key={props.workspaceId+":"+props.projectId+":"+props.role} {...props}/>),refresh:schedule,openDialog:adapters.openDialog,closeDialog:adapters.closeDialog,setLoading:adapters.setLoading};
+// Shift+click и Escape — жесты управления интерфейсом, а не работа с текстом.
+// Браузер оставлял синюю подсветку строки после Shift-клика и контур фокуса на
+// кнопке-источнике после закрытия окна по Escape. Снимаем оба остаточных
+// выделения, сохраняя обычное выделение текста и выделение в полях ввода.
+const textEntrySelector='input,textarea,select,[contenteditable="true"],[contenteditable=""]';
+function isTextEntry(target){return Boolean(target?.closest?.(textEntrySelector));}
+function clearDocumentSelection(){const selection=window.getSelection();if(selection&&!selection.isCollapsed)selection.removeAllRanges();}
+document.addEventListener('mousedown',event=>{
+ if(!event.shiftKey||isTextEntry(event.target))return;
+ clearDocumentSelection();event.preventDefault();
+},true);
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'){document.documentElement.dataset.focusQuiet='';if(!isTextEntry(event.target))clearDocumentSelection();return;}
+ if(!['Shift','Control','Alt','Meta','CapsLock'].includes(event.key))delete document.documentElement.dataset.focusQuiet;
+},true);
+document.addEventListener('pointerdown',()=>{delete document.documentElement.dataset.focusQuiet;},true);
 document.addEventListener('itd:appearance',renderIslands);
 observe();schedule();

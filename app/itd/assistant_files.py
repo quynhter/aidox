@@ -12,8 +12,13 @@ from .readers import read_document
 
 MAX_BYTES = 4 * 1024 * 1024
 MAX_TEXT = 80000
+MAX_IMAGE_PAGES = 8
+MAX_IMAGE_BASE64 = 3_200_000
 TEXT_FORMATS = {'.txt', '.md', '.csv', '.tsv', '.json'}
 OFFICE_FORMATS = {'.docx', '.xlsx'}
+IMAGE_FORMATS = {'.png', '.jpg', '.jpeg', '.webp'}
+IMAGE_MIME = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+              '.webp': 'image/webp'}
 
 
 class AttachmentError(ValueError):
@@ -23,7 +28,45 @@ class AttachmentError(ValueError):
 def attachment_text(data, suffix):
     if suffix in TEXT_FORMATS:
         return data.decode('utf-8-sig')
+    if suffix in IMAGE_FORMATS:
+        return ''
     return parts_text(attachment_parts(data, suffix))
+
+
+def pdf_images(data, *, max_pages=MAX_IMAGE_PAGES, budget=MAX_IMAGE_BASE64):
+    """Page images for a vision model; the text layer may be absent in a scan."""
+    try:
+        import pymupdf
+    except ImportError as error:
+        raise AttachmentError('Для чтения сканов PDF установите pymupdf.') from error
+    result, total = [], 0
+    with pymupdf.open(stream=data, filetype='pdf') as document:
+        for index, page in enumerate(document):
+            if index >= max_pages:
+                break
+            pix = page.get_pixmap(dpi=130, colorspace=pymupdf.csRGB, alpha=False)
+            try:
+                raw = pix.tobytes('jpeg', jpg_quality=82)
+            except TypeError:
+                raw = pix.tobytes('jpeg')
+            encoded = base64.b64encode(raw).decode('ascii')
+            if total + len(encoded) > budget:
+                break
+            result.append({'mime': 'image/jpeg', 'data': encoded, 'page': index + 1})
+            total += len(encoded)
+    return result
+
+
+def attachment_images(data, suffix):
+    if suffix in IMAGE_FORMATS:
+        return [{'mime': IMAGE_MIME[suffix], 'data': base64.b64encode(data).decode('ascii')}]
+    if suffix == '.pdf':
+        try:
+            return pdf_images(data)
+        except Exception:
+            # A text PDF still works when the renderer cannot produce page images.
+            return []
+    return []
 
 
 def attachment_parts(data, suffix):
@@ -62,7 +105,7 @@ def read_attachments(files, *, keep_source=False):
                 or '/' in name or '\\' in name or any(ord(char) < 32 for char in name)):
             raise AttachmentError('Некорректное имя файла.')
         suffix = Path(name).suffix.lower()
-        if suffix not in TEXT_FORMATS | OFFICE_FORMATS | {'.pdf'}:
+        if suffix not in TEXT_FORMATS | OFFICE_FORMATS | IMAGE_FORMATS | {'.pdf'}:
             raise AttachmentError('Формат файла не поддерживается.')
         try:
             data = base64.b64decode(item['data'], validate=True)
@@ -73,16 +116,19 @@ def read_attachments(files, *, keep_source=False):
             raise AttachmentError('Общий размер вложений превышает 4 МиБ.')
         try:
             content = attachment_text(data, suffix)
+            images = attachment_images(data, suffix) if keep_source else []
         except AttachmentError:
             raise
         except Exception:
             raise AttachmentError('Не удалось прочитать документ. Для текстовых файлов используйте UTF-8.') from None
-        if not content.strip():
+        if not content.strip() and not images:
             raise AttachmentError('В документе нет текста для чтения.')
         characters += len(content)
         if characters > MAX_TEXT:
             raise AttachmentError('Текст вложений превышает 80 000 символов. Прикрепите фрагмент.')
         file = {'name': name, 'text': content}
+        if images:
+            file['images'] = images
         if keep_source:
             file.update(id=uuid4().hex, sha256=hashlib.sha256(data).hexdigest(),
                         content=base64.b64encode(data).decode('ascii'))

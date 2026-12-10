@@ -1,5 +1,6 @@
 """Единый каталог шаблонов: схема, поля и общее оформление DOCX."""
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -214,6 +215,26 @@ class TemplateCatalogTests(unittest.TestCase):
             {'filename': 'priority.docx', 'title': 'Акт', 'status': 'active', 'priority': 100, 'valid_from': None},
         ]
         self.assertEqual(template_library.preferred(items)[0]['filename'], 'priority.docx')
+
+    def test_xlsx_fields_sit_on_fill_lines(self):
+        """Метка поля стоит на линии заполнения, а не на ячейке-подсказке."""
+        from openpyxl import load_workbook
+        marker = re.compile(r'^\s*\{\{\s*[A-Za-z_][A-Za-z_0-9.]*\s*\}\}\s*$')
+        for item in template_library.templates():
+            if not item['filename'].endswith('.xlsx'):
+                continue
+            sheet = load_workbook(TEMPLATES / item['filename']).active
+            for row in sheet.iter_rows():
+                for cell in row:
+                    if not (isinstance(cell.value, str) and marker.match(cell.value)):
+                        continue
+                    with self.subTest(filename=item['filename'], cell=cell.coordinate):
+                        merged = next((rng for rng in sheet.merged_cells.ranges
+                                       if rng.min_row <= cell.row <= rng.max_row
+                                       and rng.min_col <= cell.column <= rng.max_col), None)
+                        self.assertTrue(cell.border.bottom.style or
+                                        (merged is not None and merged.max_col > merged.min_col),
+                                        f'{cell.coordinate}: поле не на линии заполнения')
 
     def test_xlsx_template_replaces_cells(self):
         from openpyxl import Workbook, load_workbook

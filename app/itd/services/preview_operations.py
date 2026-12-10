@@ -101,6 +101,19 @@ def remove(c, pid, name, data, action):
 
 def run_row(c, ctx, actor, pid, name, data, warnings):
     op = data.pop('operation')
+    if name == 'resource-files':
+        from .resource_files import bind
+        if op != 'bind':
+            raise ValueError('Неизвестная операция с файлом оборудования')
+        return bind(c, ctx, pid, data)
+    if name == 'installation-facts' and data.get('file') is not None:
+        if data.get('attachment_id') is not None:
+            raise ValueError('Укажите файл или attachment_id, но не оба')
+        from .resource_files import bind
+        binding = bind(c, ctx, pid, {'resource_id': data['resource_id'], 'file': data.pop('file'),
+                                     'doc_type': 'quality',
+                                     'title': 'Документ факта монтажа'})
+        data['attachment_id'] = binding['attachment_id']
 
     def request(route, values, wrapper=None):
         def dispatch():

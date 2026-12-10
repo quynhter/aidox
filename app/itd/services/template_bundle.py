@@ -62,7 +62,12 @@ def _extract_native(native, directory):
 
 
 def _install_template(connection, directory, item, data):
+    from ..template_library import covered_by_catalog
     key = item['form_set'], item['original_name']
+    if covered_by_catalog(item['form_set'], item['original_name'], directory):
+        # Шаблон уже покрывается каталогом templates.json: отдельная
+        # регистрация TPL_* не нужна, выбор формы идёт через каталог.
+        return False
     installed = connection.execute('''SELECT b.*, t.deleted, t.revision AS current_revision
         FROM bundled_document_templates b JOIN document_templates t USING(code)
         WHERE b.form_set=? AND b.original_name=?''', key).fetchone()

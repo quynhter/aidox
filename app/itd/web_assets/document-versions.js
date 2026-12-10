@@ -39,6 +39,8 @@ function renderDocumentVersion(){
  const formattedDate=!!savedDate&&!/^\d{4}-\d{2}-\d{2}$/.test(date);
  const scalars=documentScalarFields(fields,a.act_type);
  const automaticTables=contentLocked&&version.snapshot?fields.filter(field=>field.kind==='table'&&!editableVersionTable(field)&&!['hidden','not_applicable'].includes(field.state)):[];
+ const documentPreview=version.release_id?(typeof previewRelease==='function'&&previewRelease(version.release_id)):version.attachment_id?(typeof previewAttachment==='function'&&previewAttachment(version.attachment_id)):version.id===last.id&&typeof canPreviewFile==='function'&&canPreviewFile('Документ.docx');
+ const signedPreview=Boolean(version.signed_attachment_id&&typeof previewAttachment==='function'&&previewAttachment(version.signed_attachment_id));
  $('#editor-content').innerHTML=`<section class="workspace-stack document-version-nav">
   <h3>Версии</h3>
   <nav class="version-nav" aria-label="Версии документа">${model.versions.map(v=>`<button class="secondary" type="button" data-document-version="${v.id}" aria-current="${v.id===version.id}" aria-label="Версия ${v.ordinal}">${v.ordinal}</button>`).join('')}<button class="secondary" type="button" data-version-add aria-label="Создать следующую версию">+</button></nav>
@@ -65,10 +67,10 @@ function renderDocumentVersion(){
   <section class="preview-section" id="signed-document-section" hidden>
    <h3>Подписанный документ</h3>
    ${!locked?uploadZone('signed-document-file','Выбрать подписанный документ',{accept:'.pdf,.docx,.doc,.png,.jpg,.jpeg'}):''}
-   <p id="signed-document-name" class="hint"></p>${version.signed_attachment_id?'<button type="button" class="secondary" data-download-signed>Скачать подписанный документ</button>':''}
+   <p id="signed-document-name" class="hint"></p><div class="ux-action-row">${signedPreview?'<button type="button" class="secondary" data-preview-signed aria-label="Открыть подписанный документ">Открыть</button>':''}${version.signed_attachment_id?'<button type="button" class="secondary" data-download-signed>Скачать подписанный документ</button>':''}</div>
   </section>
   ${locked?'<p class="hint">Сохранена карточка этой версии. Для изменений создайте следующую версию кнопкой «+».</p>':''}
-  <div class="ux-form-actions">${!locked?'<button type="submit">Сохранить</button>':''}${version.attachment_id||version.release_id||version.id===last.id?`<button type="button" class="secondary" data-download-document>${icon('download')}Скачать документ</button>`:''}<button type="button" class="secondary danger" data-delete-document-version ${model.versions.length===1?'disabled title="Нельзя удалить единственную версию"':''}>Удалить версию</button><button type="button" class="secondary" data-action="cancel-entry">Отмена</button></div>
+  <div class="ux-form-actions">${!locked?'<button type="submit">Сохранить</button>':''}${version.attachment_id||version.release_id||version.id===last.id?`${documentPreview?'<button type="button" class="secondary" data-preview-document aria-label="Открыть документ">Открыть</button>':''}<button type="button" class="secondary" data-download-document>${icon('download')}Скачать документ</button>`:''}<button type="button" class="secondary danger" data-delete-document-version ${model.versions.length===1?'disabled title="Нельзя удалить единственную версию"':''}>Удалить версию</button><button type="button" class="secondary" data-action="cancel-entry">Отмена</button></div>
  </form>`;
  model.signerContext={fields,formRoles,locked,contentLocked,custom:a.act_type.startsWith('TPL_')};
  model.draftSigners=signers;
@@ -270,6 +272,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  }
  if(b.hasAttribute('data-regenerate-document'))action(regenerateDocumentVersion);
  if(b.hasAttribute('data-delete-document-version'))action(deleteDocumentVersion);
+ if(b.hasAttribute('data-preview-signed'))action(openSignedDocumentPreview);
+ if(b.hasAttribute('data-preview-document'))action(openDocumentVersionPreview);
  if(b.hasAttribute('data-download-signed'))action(downloadSignedDocument);
  if(b.hasAttribute('data-download-document'))action(downloadDocumentVersion);
 });
@@ -314,6 +318,26 @@ function versionTableRow(field,row,locked){
   const key=column.source.split('.')[1],type=fieldInputType(column);
   return `<td>${functionTableCell(column,row[key],locked,key)}</td>`;
  }).join('')}${locked?'':'<td class="version-row-action"><button type="button" class="secondary" data-version-table-remove aria-label="Удалить строку">✕</button></td>'}</tr>`;
+}
+function releasePreviewName(id){
+ const release=pdata.releases.find(item=>item.id===Number(id));
+ return release?(release.title||'Документ')+((release.path||'').match(/\.[A-Za-z0-9]+$/)?.[0]||(release.kind==='xlsx'?'.xlsx':'.docx')):'Документ.docx';
+}
+async function openDocumentVersionPreview(){
+ const model=documentVersionState;
+ const version=model.versions.find(item=>item.id===model.selected);
+ if(formDirty)throw Error('Сохраните изменения перед просмотром.');
+ if(version.release_id)return openPreview({releaseId:version.release_id,name:releasePreviewName(version.release_id)});
+ if(version.attachment_id){
+  const original=pdata.attachments.find(file=>file.id===version.attachment_id);
+  return openPreview({attachmentId:version.attachment_id,name:original?.original_name||'',
+   title:original?.original_name||'Просмотр документа'});
+ }
+ const result=await api('/api/generate',{project_id:projectId,act_id:model.aid});
+ await loadProject(projectId);
+ render();
+ await openDocumentVersions(model.aid);
+ return openPreview({releaseId:result.release_id,name:releasePreviewName(result.release_id)});
 }
 async function downloadDocumentVersion(){
  const model=documentVersionState;
@@ -377,6 +401,8 @@ function updateSignedDocumentSection(){
  const input=$('#signed-document-file');
  if(input)input.setAttribute('aria-required',String(!section.hidden&&!v.signed_attachment_id));
  const original=pdata.attachments.find(a=>a.id===v.signed_attachment_id);
+ const preview=$('#signed-document-section [data-preview-signed]');
+ if(preview)preview.hidden=Boolean(model.pendingSignedFile);
  $('#signed-document-name').textContent=model.pendingSignedFile?.name||original?.original_name||(v.signed_attachment_id?'Подписанный оригинал сохранён':'Файл ещё не выбран');
 }
 document.addEventListener('change',e=>{
@@ -386,6 +412,13 @@ document.addEventListener('change',e=>{
  }
  if(e.target.closest('#document-version-form')&&e.target.name.startsWith('person_'))updateSignedDocumentSection();
 });
+async function openSignedDocumentPreview(){
+ const version=documentVersionState.versions.find(v=>v.id===documentVersionState.selected);
+ const original=pdata.attachments.find(a=>a.id===version.signed_attachment_id);
+ return openPreview({attachmentId:version.signed_attachment_id,
+  name:original?.original_name||'',
+  title:original?.original_name||'Подписанный документ'});
+}
 async function downloadSignedDocument(){
  const version=documentVersionState.versions.find(v=>v.id===documentVersionState.selected);
  const original=pdata.attachments.find(a=>a.id===version.signed_attachment_id);

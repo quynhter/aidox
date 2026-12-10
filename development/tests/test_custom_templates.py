@@ -322,3 +322,42 @@ class TemplateWorkflowTests(unittest.TestCase):
                     export(c,pid,kind,default_templates(),output)
                     with ZipFile(output) as package:
                         self.assertIn(expected,package.read('word/document.xml').decode())
+
+    def test_journal_form_choice_prints_selected_catalog_form(self):
+        from itd.journal_export import export, journal_forms
+        from itd.paths import default_templates
+        from itd.workspace import save_entry
+        forms = journal_forms('ojr')
+        self.assertEqual([item['code'] for item in forms], ['1026_пр_1', 'РД-11-05-2007_1'])
+        self.assertTrue(forms[0]['recommended'])
+        self.assertFalse(forms[1]['recommended'])
+        self.assertEqual(forms[1]['status'], 'archived')
+        self.assertEqual({item['code'] for item in journal_forms('incoming')},
+                         {'СП_48.13330.2019_И', 'СП_543.1325800.2024_Г'})
+        self.assertEqual([item['code'] for item in journal_forms('cable')], ['И_1.13-07_18'])
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            db = root/'journal-choice.db'
+            initialize(db)
+            with connect(db) as c:
+                oid = add_object(c, 'Объект выбора формы')
+                pid = add_project(c, object_id=oid, section_code='ЭОМ', code='РД', name='Проект')
+                save_entry(c, pid, {'kind':'incoming','entry_date':'2026-11-10','title':'Партия',
+                                    'work_fields':{'incoming_result':'accepted'}})
+            with connect(db) as c:
+                c.execute('PRAGMA query_only=ON')
+                output = root/'incoming-543.docx'
+                export(c, pid, 'incoming', default_templates(), output, code='СП_543.1325800.2024_Г')
+                with ZipFile(output) as package:
+                    text = package.read('word/document.xml').decode()
+                self.assertIn('543.1325800.2024', text)
+                self.assertIn('Партия', text)
+                self.assertNotIn('>None<', text)
+                output = root/'ojr-rd.docx'
+                export(c, pid, 'ojr', default_templates(), output, code='РД-11-05-2007_1')
+                with ZipFile(output) as package:
+                    text = package.read('word/document.xml').decode()
+                self.assertIn('ОБЩИЙ ЖУРНАЛ РАБОТ', text)
+                self.assertIn('Объект выбора формы', text)
+                with self.assertRaises(ValueError):
+                    export(c, pid, 'incoming', default_templates(), root/'bad.docx', code='СП_48_И')

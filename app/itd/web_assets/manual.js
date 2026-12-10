@@ -59,8 +59,8 @@ function manualEditor(op,recordId=''){
  }
  if(['scheme-add','scheme-edit'].includes(op))body+=f('num','Номер','text',null,r.num,true)+f('name','Наименование','text',null,r.name,true)+f('ref_code','Референс','text',null,r.ref_code)+f('sheets_count','Количество листов','number',null,r.sheets_count)+f('note','Комментарий','textarea',null,r.note);
  if(['scheme-add','scheme-edit'].includes(op)){
-  body+=`<div class="field wide"><span>Файл схемы</span>${uploadZone('scheme-file','Добавить файл схемы')}<output data-scheme-selected></output></div>`;
-  for(const file of pdata.scheme_files||[])if(file.scheme_id===r.id)body+=`<button type="button" class="secondary" data-original="${file.id}">${esc(file.original_name)}</button>`;
+  const schemeFiles=(pdata.scheme_files||[]).filter(file=>file.scheme_id===r.id);
+  body+=`<section class="preview-section workspace-stack scheme-document wide"><h3>Файлы схемы</h3><div class="field wide"><span>Добавить файл</span>${uploadZone('scheme-file','Добавить файл схемы')}<output data-scheme-selected></output></div>${schemeFiles.length?`<ul class="file-action-list">${schemeFiles.map(file=>`<li><span>${esc(file.original_name)}</span><span class="file-actions">${typeof previewAttachmentButton==='function'?previewAttachmentButton(file.id):''}<button type="button" class="secondary" data-original="${file.id}">Скачать</button></span></li>`).join('')}</ul>`:'<p class="hint">Файл ещё не добавлен.</p>'}</section>`;
  }
  if(op==='unit-add')body+=f('name','Полное наименование части объекта','text',null,null,true)+f('code','Короткое обозначение')+f('genplan_num','Номер по генплану');
  if(op==='designer-add')body+=f('name','Наименование разработчика','text',null,null,true);
@@ -108,7 +108,8 @@ function manualEditor(op,recordId=''){
  if(op==='attachment-edit')body+=f('title','Название','text',null,r.title,true)+f('doc_num','Номер','text',null,r.doc_num)+f('doc_date','Дата','date',null,r.doc_date)+f('sheets_count','Проверенное количество листов','number',null,r.sheets_count)+f('note','Примечание','textarea',null,r.note);
  const hint=op==='assign'?'Укажите роль представителя по распорядительному документу.':
   ['requirement-add','requirement-set'].includes(op)?'Готовый файл можно связать с этим пунктом позже.':'Пустые количества и даты сохраняются неизвестными. Изменения применяются только к выбранной записи; устаревшие данные отклоняются.';
- return card(manualOperations[op],`<form id="manual-form" data-operation="${op}"><div class="grid">${body}</div><p class="hint">${hint}</p><button type="submit">Сохранить</button> <button type="button" class="secondary" data-action="cancel-entry">Отменить ввод</button></form>`,'clipboard');
+ // Заголовок окна уже называет операцию; повторять его карточкой внутри не нужно.
+ return `<section class="card"><form id="manual-form" data-operation="${op}"><div class="grid">${body}</div><p class="hint">${hint}</p><button type="submit">Сохранить</button> <button type="button" class="secondary" data-action="cancel-entry">Отменить ввод</button></form></section>`;
 }
 function openManual(op,recordId=''){if(dirty){toast('Сначала сохраните сведения карточки');return;}openEditor('manual');editorWindow.setTitle(manualOperations[op]);$('#editor-content').innerHTML=manualEditor(op,recordId);decorateSelects();}
 async function submitManual(form){

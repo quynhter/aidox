@@ -71,6 +71,35 @@ test('section headings keep native markup and section padding is reset everywher
  assert.match(css,/\.astryx-table-header-cell button[^{]*\{[^}]*justify-content:center/);
  assert.match(css,/\.workspace-nav \.astryx-side-nav-item \.astryx-icon\[data-size="?sm"?\][^{]*\{[^}]*width:19px/);
  assert.match(css,/\.workspace-nav>div>div:has\(>\.astryx-side-nav-item\[aria-label\]\)\{align-items:center\}/,'collapsed rail centers top-level items');
+ assert.match(css,/\.workspace-nav div:has\(>button\.astryx-side-nav-item\)\{padding-block:2px\}/,'every sidebar row keeps the same 4px rhythm through wrapper half-steps');
+ assert.match(css,/\.astryx-side-nav-section>div:has\(\.astryx-side-nav-item\)\{gap:0\}/,'section item gap yields to the shared wrapper rhythm');
+ assert.match(css,/\.workspace-nav div:has\(>button\.astryx-side-nav-item\)>div\[role=group\]>div\{padding-block-start:2px\}/,'collapsible children keep the same half-step from their trigger');
+ assert.match(css,/@media\(min-width:768px\)\{\.workspace-nav div:has\(>button\.nav-mobile-only\)\{display:none\}\}/,'desktop hides the mobile-only wrapper without an empty padding strip');
+ assert.match(css,/\.astryx-table-cell\{text-align:center!important\}/,'every Astryx table cell is centered');
+ assert.match(css,/\.table-scroll:not\(\[data-document-table\]\) td\{text-align:center\}/,'native application table values are centered');
+ assert.match(css,/\.table-scroll \.record-name,\.table-scroll \.cell-open,\.table-scroll \.link-button\{[^}]*text-align:center/,'table link cells are centered');
+ assert.match(css,/html\[data-focus-quiet\] :is\(:focus,:focus-visible,:focus-within\)\{outline:none!important\}/,'Escape removes the returning focus ring');
+ assert.equal(errors.length,0,errors.map(error=>error.detail?.stack||error.message).join('\n'));
+ dom.window.close();
+});
+
+test('shift-click and Escape leave no residual text selection or focus ring',async()=>{
+ const {dom,w,d,errors}=setup('<div id="content"><div class="astryx-table-cell">Строка реестра</div><textarea></textarea></div>');
+ await until(()=>d.querySelector('.astryx-table-cell'));
+ const cell=d.querySelector('.astryx-table-cell'),field=d.querySelector('textarea');
+ const shiftCell=new w.MouseEvent('mousedown',{bubbles:true,cancelable:true,shiftKey:true});
+ cell.dispatchEvent(shiftCell);
+ assert.equal(shiftCell.defaultPrevented,true,'Shift-click in the table must not start a text selection');
+ const shiftField=new w.MouseEvent('mousedown',{bubbles:true,cancelable:true,shiftKey:true});
+ field.dispatchEvent(shiftField);
+ assert.equal(shiftField.defaultPrevented,false,'Text selection inside inputs stays available');
+ const plain=new w.MouseEvent('mousedown',{bubbles:true,cancelable:true});
+ cell.dispatchEvent(plain);
+ assert.equal(plain.defaultPrevented,false,'A plain click keeps its default action');
+ d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+ assert.equal(d.documentElement.dataset.focusQuiet,'','Escape suppresses the returning focus ring');
+ d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Tab',bubbles:true}));
+ assert.equal(d.documentElement.dataset.focusQuiet,undefined,'Tab restores keyboard focus rings');
  assert.equal(errors.length,0,errors.map(error=>error.detail?.stack||error.message).join('\n'));
  dom.window.close();
 });

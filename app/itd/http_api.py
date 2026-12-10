@@ -7,6 +7,7 @@ import logging
 import mimetypes
 from pathlib import Path
 import sqlite3
+import time
 from urllib.parse import parse_qs, quote
 
 from fastapi import FastAPI, Request
@@ -16,6 +17,7 @@ from starlette.exceptions import HTTPException
 
 from .accounts import SessionExpired
 from .http_origin import request_origin
+from .logging_setup import request_scope
 from .paths import default_templates, itd_root, previous_itd_roots
 from .services.context import Actor, ServiceContext, WorkspaceActionInput, accounts_namespace, actor_name
 from .services.operations import execute_web
@@ -30,13 +32,13 @@ ASSET_NAMES = {'index.html', 'design.js', 'design.css', 'design-LICENSE.txt', 'l
                'favicon.svg', 'deletion.js', 'tables.js', 'account.js', 'configuration.js',
                'document-versions.js', 'field-functions.js', 'act-fields.js', 'journals.js',
                'resources.js', 'ojr-ui.js', 'dialogs.js', 'app.js', 'knowledge.js',
-               'knowledge-markdown.js', 'templates.js', 'manual.js', 'ui.js', 'style.css',
+               'knowledge-markdown.js', 'templates.js', 'manual.js', 'preview.js', 'preview.css', 'jszip.min.js', 'docx-preview.min.js', 'xlsx-viewer.js', 'xlsx-viewer-glue.js', 'xlsx-viewer.css', 'papaparse.min.js', 'ui.js', 'style.css',
                'open-sans-regular.ttf', 'open-sans-semibold.ttf', 'open-sans-bold.ttf',
                'open-sans-LICENSE.txt', 'write-previews.js', 'bindings.js', 'remarks.js', 'notifications.js', 'tasks.js',
                'package-sets.js'}
 SECURITY_HEADERS = {
     'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
-    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 }
 
 
@@ -61,20 +63,27 @@ def failure(request, error):
     from .errors import ConflictError, NotFoundError
     from .services.previews import PreviewConflict
     if isinstance(error, PreviewConflict):
-        return error_response(request, str(error), 400, 'preview_conflict')
-    if isinstance(error, PermissionError):
-        return error_response(request, str(error), 403,
-                              'session_expired' if isinstance(error, SessionExpired) else 'forbidden',
-                              session_expired=isinstance(error, SessionExpired))
-    if isinstance(error, ConflictError):
-        return error_response(request, str(error), 409, 'conflict')
-    if isinstance(error, NotFoundError):
-        return error_response(request, str(error), 404, 'not_found')
-    if isinstance(error, (ValueError, KeyError, TypeError, sqlite3.Error, OSError, binascii.Error)):
+        status, code = 400, 'preview_conflict'
+        details = {}
+    elif isinstance(error, PermissionError):
+        expired = isinstance(error, SessionExpired)
+        status, code = 403, 'session_expired' if expired else 'forbidden'
+        details = {'session_expired': expired}
+    elif isinstance(error, ConflictError):
+        status, code, details = 409, 'conflict', {}
+    elif isinstance(error, NotFoundError):
+        status, code, details = 404, 'not_found', {}
+    elif isinstance(error, (ValueError, KeyError, TypeError, sqlite3.Error, OSError, binascii.Error)):
+        status, code = 400, 'invalid_input'
         details = {key: getattr(error, key) for key in ('fields', 'journal_dates') if hasattr(error, key)}
-        return error_response(request, str(error), 400, 'invalid_input', **details)
-    LOG.error('Необработанная ошибка HTTP API')
-    return error_response(request, 'Операция не завершена. Проверьте данные и доступность файлов.', 500, 'internal_error')
+    else:
+        # Текст исключения может содержать данные документов; в журнал идёт только его тип.
+        LOG.error('Необработанная ошибка HTTP API: %s', type(error).__name__)
+        return error_response(request, 'Операция не завершена. Проверьте данные и доступность файлов.',
+                              500, 'internal_error')
+    LOG.warning('Запрос %s %s отклонён: %s (%s, %d)', request.method, request.url.path,
+                type(error).__name__, code, status)
+    return error_response(request, str(error), status, code, **details)
 
 
 def request_credentials(request):
@@ -198,7 +207,7 @@ def create_app(state):
                               error.status_code, 'not_found' if error.status_code == 404 else 'http_error')
 
     def endpoint(route, post=False):
-        async def handle(request: Request):
+        async def process(request: Request):
             try:
                 check_site(request)
                 data = None
@@ -220,11 +229,27 @@ def create_app(state):
                                                 parse_qs(request.url.query, keep_blank_values=True),
                                                 data, token, bearer)
                 if isinstance(result, FileResult):
-                    return Response(result.content, media_type=result.mime,
-                                    headers={**SECURITY_HEADERS, 'Content-Disposition': "attachment; filename*=UTF-8''" + quote(result.filename)})
+                    headers = {**SECURITY_HEADERS,
+                               'Content-Disposition': ("inline" if result.inline else "attachment")
+                               + "; filename*=UTF-8''" + quote(result.filename)}
+                    if result.inline:
+                        headers['Content-Security-Policy'] = SECURITY_HEADERS[
+                            'Content-Security-Policy'].replace(
+                                "frame-ancestors 'none'", "frame-ancestors 'self'")
+                    return Response(result.content, media_type=result.mime, headers=headers)
                 return JSONResponse(result, headers=SECURITY_HEADERS)
             except Exception as error:
                 return failure(request, error)
+
+        async def handle(request: Request):
+            # ID запроса связывает все записи журнала, включая выполненные в пуле потоков.
+            with request_scope() as request_id:
+                started = time.perf_counter()
+                response = await process(request)
+                LOG.debug('Запрос %s %s — %d за %.0f мс', request.method, request.url.path,
+                          response.status_code, (time.perf_counter() - started) * 1000)
+                response.headers['X-Request-Id'] = request_id
+                return response
         return handle
 
     reads = set(WEB_READS) | {'/api/account', '/api/admin', '/api/account/tokens', '/api/admin/tokens',

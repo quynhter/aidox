@@ -51,13 +51,16 @@ function incomingBlock(entry={}){
  <label class="field"><span>Результат</span><select name="result">${Object.entries(incomingResultNames).map(([value,label])=>option(value,label,w.incoming_result||'pending')).join('')}</select></label>
  ${input('details','Примечание',entry.details,'text',true)}
  <label class="field wide"><span>Тип документа</span><select name="document_type"><option value="">Выберите тип…</option>${Object.entries(pdata.journals.incoming_document_types||{}).map(([value,label])=>option(value,label,w.incoming_document_type)).join('')}</select></label></div>
- ${uploadZone('incoming-file-'+key,'Выбрать файл')}
- <p class="hint" aria-live="polite" data-incoming-filename data-original-name="${esc(file?.original_name||'')}">${esc(file?.original_name||'')}</p>
- <details class="ux-disclosure" data-document-review ${canReview?'':'hidden'}>
+ <section class="workspace-stack incoming-document" aria-label="Документ входного контроля">
+  <h3>Документ входного контроля</h3>
+  ${uploadZone('incoming-file-'+key,'Выбрать файл')}
+  <p class="hint document-file-row" aria-live="polite" data-incoming-filename data-original-name="${esc(file?.original_name||'')}"><span>${esc(file?.original_name||'')}</span><span data-incoming-preview ${file&&typeof canPreviewFile==='function'&&canPreviewFile(file.original_name)?'':'hidden'}>${file&&typeof previewAttachmentButton==='function'?previewAttachmentButton(file.id):''}</span></p>
+  <details class="ux-disclosure" data-document-review ${canReview?'':'hidden'}>
  <summary>Сверка документа</summary>
  ${review?`<p class="hint" data-document-review-history>Последняя сверка: ${esc(documentReviewNames[review.status])}. ${esc(displayTableDate(review.checked_date))}. ${esc(review.checked_by)}</p>`:''}
  <div class="grid"><label class="field wide"><span>Результат новой сверки</span><select name="review_status"><option value="">Оставить без новой сверки</option>${Object.entries(documentReviewNames).map(([value,label])=>option(value,label)).join('')}</select></label>
  ${input('review_by','Кто сверил')}${input('review_note','Что сверили','', 'text',true)}</div></details>
+ </section>
  ${entry.id?'':'<button type="button" class="secondary" data-incoming-remove>Убрать ресурс</button>'}</fieldset>`;
 }
 function incomingEntryEditor(entry){
@@ -135,7 +138,9 @@ document.addEventListener('change',event=>{
  const name=block.querySelector('[data-incoming-filename]');
  const type=block.querySelector('[name="document_type"]');
  const sameResource=block.querySelector('[name="resource_id"]').value===block.dataset.originalResource;
- name.textContent=file?.name||(sameResource?name.dataset.originalName:'');
+ const preview=block.querySelector('[data-incoming-preview]');
+ if(preview)preview.hidden=Boolean(file)||!sameResource||!preview.innerHTML.trim();
+ name.querySelector('span').textContent=file?.name||(sameResource?name.dataset.originalName:'');
  type.required=Boolean(file);
  const review=block.querySelector('[data-document-review]');
  review.hidden=file?!type.value||type.value==='other':!sameResource||block.dataset.originalQuality!=='true';

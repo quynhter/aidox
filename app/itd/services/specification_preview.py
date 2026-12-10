@@ -104,19 +104,19 @@ def prepare(data, actor, attachments):
     file, content = resolve_file(packet['attachment'], actor, attachments)
     checksum = hashlib.sha256(content).hexdigest()
     suffix = Path(file['name']).suffix.lower()
-    try:
-        text, groups = tables(content, suffix)
-    except AttachmentError:
-        raise
-    except Exception as error:
-        raise AttachmentError('Не удалось прочитать документ. Для текстовых файлов используйте UTF-8.') from error
-    if not text.strip():
-        raise AttachmentError('В документе нет текста для чтения.')
-    if len(text) > MAX_TEXT:
-        raise AttachmentError('Текст вложения превышает 80 000 символов. Прикрепите фрагмент.')
     rows = packet.get('rows')
     warnings = []
     if rows is None:
+        try:
+            text, groups = tables(content, suffix)
+        except AttachmentError:
+            raise
+        except Exception as error:
+            raise AttachmentError('Не удалось прочитать документ. Для текстовых файлов используйте UTF-8.') from error
+        if not text.strip():
+            raise AttachmentError('В документе нет текста для чтения.')
+        if len(text) > MAX_TEXT:
+            raise AttachmentError('Текст вложения превышает 80 000 символов. Прикрепите фрагмент.')
         if suffix == '.json':
             from pydantic import TypeAdapter
             from ..tools.preview_schemas import SpecificationLine
@@ -129,6 +129,7 @@ def prepare(data, actor, attachments):
             from itertools import islice
             rows = list(islice(mapped_rows(groups), 501))
     else:
+        # OCR/vision rows are accepted for a scan whose text layer is empty.
         warnings.append('Сверьте распознанные строки, ссылки и категории с оригиналом.')
     if not rows or len(rows) > 500:
         raise AttachmentError('Нужно от 1 до 500 строк спецификации. Укажите строки или приложите фрагмент.')

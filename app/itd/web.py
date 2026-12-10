@@ -36,6 +36,7 @@ from .server_state import WorkspaceState, prepare_database
 ASSETS = Path(__file__).parent / 'web_assets'
 DB_LOG = logging.getLogger('itd.db')
 AI_LOG = logging.getLogger('itd.ai')
+WEB_LOG = logging.getLogger('itd.web')
 VIEWER_EXPORTS = {'/api/download', '/api/original', '/api/package', '/api/configuration'}
 MAX_BODY = 48 * 1024 * 1024
 
@@ -64,9 +65,10 @@ class Handler(BaseHTTPRequestHandler):
         # URL и токен сессии не попадают в журнал HTTP.
         pass
 
-    def send_bytes(self, body, mime='application/json; charset=utf-8', status=200, filename=None):
+    def send_bytes(self, body, mime='application/json; charset=utf-8', status=200, filename=None,
+                   inline=False):
         if getattr(self, '_defer_response', False):
-            self._response = (body, mime, status, filename)
+            self._response = (body, mime, status, filename, inline)
             return
         self.send_response(status)
         self.send_header('Content-Type', mime)
@@ -74,10 +76,17 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'no-referrer')
-        self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        csp = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; "
+               "connect-src 'self'; frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; "
+               "form-action 'self'")
+        if inline:
+            csp = csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+        self.send_header('Content-Security-Policy', csp)
         if filename:
             from urllib.parse import quote
-            self.send_header('Content-Disposition', "attachment; filename*=UTF-8''" + quote(filename))
+            self.send_header('Content-Disposition',
+                             ("inline" if inline else "attachment")
+                             + "; filename*=UTF-8''" + quote(filename))
         self.end_headers()
         self.wfile.write(body)
 
@@ -144,7 +153,7 @@ class Handler(BaseHTTPRequestHandler):
     def get_route(self):
         try:
             url = urlsplit(self.path)
-            if url.path in ('/', '/design.js', '/design.css', '/design-LICENSE.txt', '/logo.svg', '/favicon.svg', '/deletion.js', '/tables.js', '/account.js', '/configuration.js', '/document-versions.js', '/field-functions.js', '/act-fields.js', '/journals.js', '/resources.js', '/ojr-ui.js', '/dialogs.js', '/app.js', '/remarks.js', '/notifications.js', '/tasks.js', '/package-sets.js', '/knowledge.js', '/knowledge-markdown.js', '/templates.js', '/manual.js', '/ui.js', '/style.css', '/open-sans-regular.ttf', '/open-sans-semibold.ttf', '/open-sans-bold.ttf', '/open-sans-LICENSE.txt'):
+            if url.path in ('/', '/design.js', '/design.css', '/design-LICENSE.txt', '/logo.svg', '/favicon.svg', '/deletion.js', '/tables.js', '/account.js', '/configuration.js', '/document-versions.js', '/field-functions.js', '/act-fields.js', '/journals.js', '/resources.js', '/ojr-ui.js', '/dialogs.js', '/app.js', '/remarks.js', '/notifications.js', '/tasks.js', '/package-sets.js', '/knowledge.js', '/knowledge-markdown.js', '/templates.js', '/manual.js', '/preview.js', '/preview.css', '/jszip.min.js', '/docx-preview.min.js', '/xlsx-viewer.js', '/xlsx-viewer-glue.js', '/xlsx-viewer.css', '/papaparse.min.js', '/ui.js', '/style.css', '/open-sans-regular.ttf', '/open-sans-semibold.ttf', '/open-sans-bold.ttf', '/open-sans-LICENSE.txt'):
                 self.check_host()
                 path = ASSETS / ('index.html' if url.path == '/' else url.path[1:])
                 self.send_bytes(path.read_bytes(), mimetypes.guess_type(path)[0] + '; charset=utf-8')
@@ -178,7 +187,8 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == '/api/knowledge':
                 AI_LOG.info('Локальная база знаний, пользователь %s', user['id'])
             if isinstance(result, FileResult):
-                self.send_bytes(result.content, result.mime, filename=result.filename)
+                self.send_bytes(result.content, result.mime, filename=result.filename,
+                                inline=result.inline)
             else:
                 self.send_json(result)
         except PermissionError as error:
@@ -284,19 +294,23 @@ def create_server(database, port=None, host='127.0.0.1'):
         return WorkspaceServer((host, 0), database)
 
 
-def serve(database, port=None, open_browser=True, host='127.0.0.1', public_url=None):
+def serve(database, port=None, open_browser=True, host='127.0.0.1', public_url=None,
+          log_level=None):
     configured_origin = public_origin(public_url)
     # Сначала занимаем порт: не создаём и не обновляем БД при конфликте.
     server = create_server(database, port, host)
     server.public_origin = configured_origin
     try:
-        from .logging_setup import configure
-        configure(ROOT / 'logs')
+        from .logging_setup import configure, uvicorn_logging
+        configure(ROOT / 'logs', level=log_level)
+        uvicorn_logging()
         archive = os.environ.get('ITD_TEMPLATE_BUNDLE')
         directory = os.environ.get('ITD_TEMPLATE_DIR')
         server.templates = Path(directory).resolve() if directory else default_templates()
         server.template_bundle = Path(archive) if archive else default_templates() / 'itd-forms.zip'
         backup, code = server.prepare()
+        # Ссылка входа содержит код первого входа, поэтому в журнал она не попадает.
+        WEB_LOG.info('Сервер ИТД слушает %s', server.origin)
         url = (configured_origin or server.origin) + '/' + ('#' + code if code else '')
         print(f'Локальная форма ИТД: {url}', flush=True)
         if host == '0.0.0.0':
@@ -310,7 +324,8 @@ def serve(database, port=None, open_browser=True, host='127.0.0.1', public_url=N
         import uvicorn
         from .http_api import create_app
         application = create_app(server)
-        config = uvicorn.Config(application, access_log=False, log_level='warning',
+        # log_config=None: обработчики uvicorn подключены через uvicorn_logging().
+        config = uvicorn.Config(application, access_log=False, log_config=None, log_level='warning',
                                 host=server.server_address[0], port=server.server_port)
         uvicorn.Server(config).run(sockets=[server.socket])
     except KeyboardInterrupt:
@@ -330,9 +345,16 @@ def main():
     parser.add_argument('--public-origin', default=os.environ.get('ITD_PUBLIC_ORIGIN'),
                         help='Внешний http(s)://адрес[:порт] для Docker/прокси; также ITD_PUBLIC_ORIGIN')
     parser.add_argument('--no-browser', action='store_true')
+    parser.add_argument('--log-level', default=None, choices=('debug', 'info', 'warning'),
+                        help='Уровень журналов в консоли и файлах; по умолчанию INFO (также ITD_LOG_LEVEL)')
     args = parser.parse_args()
     try:
-        serve(args.db, args.port, not args.no_browser, host=args.host, public_url=args.public_origin)
+        level = None
+        if args.log_level:
+            from .logging_setup import LEVEL_NAMES
+            level = LEVEL_NAMES[args.log_level.upper()]
+        serve(args.db, args.port, not args.no_browser, host=args.host,
+              public_url=args.public_origin, log_level=level)
     except (ValueError, OSError, sqlite3.Error) as error:
         parser.exit(1, f'Ошибка: {error}\n')
 

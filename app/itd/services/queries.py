@@ -15,6 +15,7 @@ class FileResult:
     content: bytes
     mime: str
     filename: str
+    inline: bool = False
 
 
 def download(connection, project_id, release_id):
@@ -127,6 +128,9 @@ def query_web(ctx, actor, route, query, *, revision=None):
             if route == '/api/status':
                 c.execute('SELECT id FROM objects LIMIT 1').fetchone()
                 return {'database': 'ready', 'agent': {'mode': 'external_chat', 'activity': 'unknown'}}
+            if route == '/api/preview/status':
+                from ..preview import capabilities
+                return {'preview': capabilities()}
             if route == '/api/bootstrap':
                 return bootstrap(c)
             if route == '/api/configuration':
@@ -142,11 +146,15 @@ def query_web(ctx, actor, route, query, *, revision=None):
                 if revision is not None and query.get('revision', [None])[0] == revision:
                     return {'unchanged': True, '_revision': revision}
                 return {**project_data(c, pid), '_revision': revision}
+            if route == '/api/journal-forms':
+                from ..journal_export import journal_forms
+                return {'forms': journal_forms(query['kind'][0])}
             if route == '/api/journal-docx':
                 from ..journal_export import export
+                code = query.get('template', [None])[0]
                 with tempfile.TemporaryDirectory(prefix='itd-journal-') as folder:
                     output = Path(folder)/'journal.docx'
-                    filename = export(c,int(query['project_id'][0]),query['kind'][0],ctx.templates,output)
+                    filename = export(c,int(query['project_id'][0]),query['kind'][0],ctx.templates,output,code=code)
                     return FileResult(output.read_bytes(), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',filename)
             if route == '/api/download':
                 return download(c, int(query['project_id'][0]), int(query['release_id'][0]))
@@ -172,6 +180,22 @@ def query_web(ctx, actor, route, query, *, revision=None):
                 except ValueError as error:
                     result['template_error'] = str(error)
                 return result
+            if route == '/api/preview':
+                from ..preview import preview_attachment, preview_remark_file, preview_release
+                raw = bool(query.get('raw'))
+                if query.get('remark_attachment_id'):
+                    return preview_remark_file(
+                        c, ctx, required_id(query, 'remark_attachment_id', 'вложение'),
+                        raw=raw)
+                pid = required_id(query, 'project_id', 'раздел')
+                if query.get('attachment_id'):
+                    return preview_attachment(c, ctx, pid,
+                                              required_id(query, 'attachment_id', 'документ'),
+                                              raw=raw)
+                if query.get('release_id'):
+                    return preview_release(c, pid, required_id(query, 'release_id', 'выпуск'),
+                                           raw=raw)
+                raise ValueError('Не указан документ для просмотра')
             if route == '/api/original':
                 from ..archive import archived_path, digest
                 pid, aid = int(query['project_id'][0]), int(query['attachment_id'][0])

@@ -42,6 +42,30 @@ def profiles(saved_path=None):
     return result
 
 
+def _chat_content(message):
+    images = message.get('images') or []
+    if not images:
+        return message.get('content', '')
+    parts = ([{'type': 'text', 'text': message['content']}] if message.get('content') else [])
+    parts += [{'type': 'image_url',
+               'image_url': {'url': 'data:' + image['mime'] + ';base64,' + image['data']}}
+              for image in images]
+    return parts
+
+
+def _anthropic_images(parts, message):
+    parts += [{'type': 'image', 'source': {'type': 'base64', 'media_type': image['mime'],
+                                           'data': image['data']}}
+              for image in message.get('images') or []]
+    return parts
+
+
+def _gemini_images(parts, message):
+    parts += [{'inlineData': {'mimeType': image['mime'], 'data': image['data']}}
+              for image in message.get('images') or []]
+    return parts
+
+
 def request(profile, model, system, history, tools):
     protocol = profile['protocol']
     definitions = [{'name':t.name,'description':t.description,'parameters':t.schema()} for t in tools]
@@ -52,7 +76,7 @@ def request(profile, model, system, history, tools):
             headers['Authorization'] = 'Bearer '+key
         messages = [{'role':'system','content':system}]
         for message in history:
-            value = {'role':message['role'],'content':message.get('content','')}
+            value = {'role':message['role'],'content':_chat_content(message)}
             if message.get('calls'):
                 value['tool_calls'] = [{'id':c['id'],'type':'function','function':{'name':c['name'],'arguments':json.dumps(c['arguments'],ensure_ascii=False)}} for c in message['calls']]
                 if message['calls'][0].get('reasoning_content'):
@@ -73,6 +97,7 @@ def request(profile, model, system, history, tools):
             else:
                 role = message['role']
                 parts = ([{'type':'text','text':message['content']}] if message.get('content') else [])
+                _anthropic_images(parts, message)
                 parts += [{'type':'tool_use','id':c['id'],'name':c['name'],'input':c['arguments']} for c in message.get('calls',[])]
             if messages and messages[-1]['role']==role:
                 messages[-1]['content'].extend(parts)
@@ -93,6 +118,7 @@ def request(profile, model, system, history, tools):
             parts = [{'functionResponse':response}]
         else:
             parts = ([{'text':message['content']}] if message.get('content') else [])
+            _gemini_images(parts, message)
             parts += [c.get('raw') or {'functionCall':{'name':c['name'],'args':c['arguments']}} for c in message.get('calls',[])]
         if contents and contents[-1]['role']==role:
             contents[-1]['parts'].extend(parts)

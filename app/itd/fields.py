@@ -13,7 +13,7 @@ PATH_KEY = re.compile(r"(?:[^\W\d]|_)\w*\Z")
 FIELD_TEXT_TOKEN = re.compile(r'{{\s*([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)\s*}}')
 MONTHS = ("января", "февраля", "марта", "апреля", "мая", "июня",
           "июля", "августа", "сентября", "октября", "ноября", "декабря")
-FORMATS = {None, "date_ru", "day_2digits", "month_genitive_ru", "year_4digits"}
+FORMATS = {None, "date_ru", "day_2digits", "month_genitive_ru", "year_4digits", "year_2digits"}
 PRESENTATIONS = {
     "fio": "{signatory.fio}",
     "fio_short": "{signatory.fio_short}",
@@ -243,7 +243,7 @@ def formatted(value, field):
         return {
             None: value, "date_ru": parsed.strftime("%d.%m.%Y"),
             "day_2digits": f"{parsed.day:02}", "month_genitive_ru": MONTHS[parsed.month - 1],
-            "year_4digits": f"{parsed.year:04}",
+            "year_4digits": f"{parsed.year:04}", "year_2digits": f"{parsed.year % 100:02}",
         }[fmt]
     return value
 

@@ -1,4 +1,4 @@
-"""Private, expiring proposals. Only the authenticated web service can replay them."""
+"""Private, expiring proposals. Web replays by hash; assistant/MCP replay only their own."""
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -41,7 +41,7 @@ COLUMN_LABELS = {**FIELD_LABELS, 'name': 'Наименование', 'title': '�
 
 class Confirmation(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
-    project_id: int = Field(gt=0)
+    project_id: int = Field(ge=0)
     preview_id: str = Field(pattern=r'^[0-9a-f]{32}$')
     preview_hash: str = Field(pattern=r'^[0-9a-f]{64}$')
 
@@ -181,8 +181,14 @@ def resolve_batch_files(rows, actor, attachments, *, incoming):
 def run(c, ctx, actor, payload, *, dry_run):
     name = payload['tool'].removeprefix('preview-')
     pid = payload['project_id']
-    checks, warnings = [], []
+    checks, warnings, results = [], [], []
     with scope(ctx, actor), protect_transaction(c):
+        if name == 'object-bootstrap':
+            from .bootstrap import apply as bootstrap
+            with savepoint(c, 'bootstrap'):
+                detail = bootstrap(c, ctx, actor, payload['bootstrap'])
+            return [{'row': 0, 'status': 'ok',
+                     'message': 'Объект, разделы и участники проверены.'}], [], [detail]
         if name == 'specification':
             report = specification_preview.save(c, ctx, pid, payload['specification'])
             by_key = set(report['pending'])
@@ -193,12 +199,12 @@ def run(c, ctx, actor, payload, *, dry_run):
                     warnings.append({'row': row['row'], 'message': 'Строка не добавится. Уточните: ' + ', '.join(row['missing']) + '.'})
             if report['duplicates']:
                 warnings.append({'message': f"Уже зарегистрировано строк: {len(report['duplicates'])}."})
-            return [{'status': 'ok', 'message': 'Файл и позиции проверены.'}], warnings
+            return [{'status': 'ok', 'message': 'Файл и позиции проверены.'}], warnings, [report]
         for index, row in enumerate(payload['rows'], 1):
             notes = []
             try:
                 with savepoint(c, 'preview_row'):
-                    run_row(c, ctx, actor, pid, name, json.loads(encode(row)), notes)
+                    result = run_row(c, ctx, actor, pid, name, json.loads(encode(row)), notes)
             except (ValueError, sqlite3.IntegrityError) as error:
                 if not dry_run:
                     raise
@@ -206,21 +212,24 @@ def run(c, ctx, actor, payload, *, dry_run):
                 checks.append({'row': index, 'status': 'error', 'message': message})
             else:
                 checks.append({'row': index, 'status': 'ok', 'message': 'Проверено.'})
+                results.append({'row': index, 'result': result})
                 warnings.extend({'row': index, **note} for note in notes)
-    return checks, warnings
+    return checks, warnings, results
 
 
 def prepare(ctx, actor, name, label, data, *, versions, attachments=None):
     require(actor, 'editor')
     if actor.source not in ('assistant', 'mcp'):
         raise PermissionError('Предпросмотр доступен через ассистент или MCP.')
-    pid = data.project_id
+    pid = getattr(data, 'project_id', 0)
     identity = uuid4().hex
     payload = {'tool': name, 'project_id': pid, 'preview_id': identity,
                'db_identity': database_identity(ctx.database), 'namespace': ctx.accounts_namespace,
                'owner': str(actor.user_id), 'source': actor.source, 'versions': versions}
     preview_warnings = []
-    if name == 'preview-specification':
+    if name == 'preview-object-bootstrap':
+        payload['bootstrap'] = data.model_dump(mode='json', exclude_unset=True)
+    elif name == 'preview-specification':
         spec, rows, preview_warnings = specification_preview.prepare(data, actor, attachments)
         payload.update(specification=spec, specification_rows=rows)
     else:
@@ -232,14 +241,26 @@ def prepare(ctx, actor, name, label, data, *, versions, attachments=None):
     with shadow(ctx) as (c, staged):
         if not c.execute('SELECT 1 FROM schema_migrations WHERE version=25').fetchone():
             raise ValueError('Сначала обновите схему выбранной БД до миграции 025.')
-        section = c.execute('SELECT name, section_code FROM projects WHERE id=?', (pid,)).fetchone()
-        if not section:
-            raise ValueError('Раздел РД не найден.')
+        if name == 'preview-object-bootstrap':
+            section_label = 'Объект, разделы и участники'
+        else:
+            section = c.execute('SELECT name, section_code FROM projects WHERE id=?', (pid,)).fetchone()
+            if not section:
+                raise ValueError('Раздел РД не найден.')
+            section_label = f"{section['section_code']} «{section['name']}»"
         before = snapshot(c)
-        checks, warnings = run(c, staged, actor, payload, dry_run=True)
+        if name == 'preview-object-bootstrap':
+            try:
+                checks, warnings, _ = run(c, staged, actor, payload, dry_run=True)
+            except (ValueError, sqlite3.IntegrityError) as error:
+                checks = [{'row': 0, 'status': 'error',
+                           'message': str(error) if isinstance(error, ValueError)
+                           else 'Нарушена целостность или уникальность записи.'}]
+                warnings = []
+        else:
+            checks, warnings, _ = run(c, staged, actor, payload, dry_run=True)
         delta = changes(before, snapshot(c))
     payload.update(state_hash=state_hash(before), checked_warnings=warnings, expires_at=int(time.time()) + TTL)
-    section_label = f"{section['section_code']} «{section['name']}»"
     applicable = bool(delta) and all(check['status'] == 'ok' for check in checks)
     view = {'dry_run': True, 'preview_id': identity, 'project_id': pid, 'tool': name,
             'section': section_label, 'title': label, 'source': actor.source, 'applicable': applicable, 'checks': checks,
@@ -325,8 +346,8 @@ def record_applied(c, actor, payload):
     c.execute('''INSERT INTO audit_events
         (operation,entity,entity_id,actor_id,actor_role,source,result,preview_id,
          knowledge_version,skills_version,index_status)
-        VALUES ('write-preview-apply','projects',?,?,?,'web','success',?,?,?,?)''',
-        (payload['project_id'], str(actor.user_id), actor.role, payload['preview_id'],
+        VALUES ('write-preview-apply','projects',?,?,?,?,'success',?,?,?,?)''',
+        (payload['project_id'], str(actor.user_id), actor.role, actor.source, payload['preview_id'],
          meta['knowledge_version'], meta['skills_version'], meta['index_status']))
 
 
@@ -366,14 +387,45 @@ def get(ctx, actor, project_id, identity=None):
 
 
 def apply(ctx, actor, data):
+    """Web confirmation path: the session owner reviews and applies the proposal."""
+    return _apply(ctx, actor, data, agent=False)
+
+
+def apply_owned(ctx, actor, data):
+    """Assistant/MCP path: apply a proposal owned by the same authenticated user.
+
+    The confirmation hash stays server-side. Ownership, namespace, project, TTL,
+    database identity and the state hash are rechecked exactly as for the web path.
+    """
+    require(actor, 'editor')
+    if actor.source not in ('assistant', 'mcp'):
+        raise PermissionError('Применение предложения доступно ассистенту или MCP.')
+    project_id = data.get('project_id')
+    identity = data.get('preview_id')
+    if type(project_id) is not int or project_id < 0 or not isinstance(identity, str):
+        raise ValueError('Некорректное подтверждение предпросмотра.')
+    stored = find_proposal(ctx, actor, project_id, identity, include_payload=True)
+    if stored is None:
+        raise PreviewConflict('Предпросмотр недоступен для этого раздела и пользователя.')
+    return _apply(ctx, actor, {'project_id': project_id, 'preview_id': identity,
+                               'preview_hash': stored['hash']}, agent=True)
+
+
+def _apply(ctx, actor, data, *, agent):
     from ..tools import versions
 
     identity = None
     project_id = 0
     payload = {}
+    details = []
     with scope(ctx, actor):
         try:
-            web_only(actor)
+            if agent:
+                require(actor, 'editor')
+                if actor.source not in ('assistant', 'mcp'):
+                    raise PermissionError('Применение предложения доступно ассистенту или MCP.')
+            else:
+                web_only(actor)
             try:
                 confirmation = Confirmation.model_validate(data)
             except ValueError as error:
@@ -401,7 +453,7 @@ def apply(ctx, actor, data):
                     if (payload['db_identity'] != database_identity(ctx.database)
                             or state_hash(before) != payload['state_hash']):
                         raise PreviewConflict('Данные изменились после предпросмотра. Подготовьте новый.')
-                    _, warnings = run(c, ctx, actor, payload, dry_run=False)
+                    _, warnings, details = run(c, ctx, actor, payload, dry_run=False)
                     if changes(before, snapshot(c)) != view['changes'] or warnings != payload['checked_warnings']:
                         raise PreviewConflict('Результат изменился после предпросмотра. Подготовьте новый.')
                     record_applied(c, actor, payload)
@@ -421,4 +473,6 @@ def apply(ctx, actor, data):
                    source=actor.source, user_id=actor.user_id, result='denied' if isinstance(error, PermissionError)
                    else 'rejected' if isinstance(error, ValueError) else 'error', versions=meta, preview_id=identity)
             raise
-    return {'applied': True, 'preview_id': identity, 'project_id': project_id, 'changes': len(view['changes'])}
+    result = details[0] if len(details) == 1 else details
+    return {'applied': True, 'preview_id': identity, 'project_id': project_id,
+            'changes': len(view['changes']), 'result': result}

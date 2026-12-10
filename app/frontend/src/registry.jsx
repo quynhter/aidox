@@ -36,7 +36,7 @@ export function Registry({projectId,role,workspaceId='',getToken,api:providedApi
   exportRows:items=>saveFile({blob:new Blob([registryCsv(items)],{type:'text/csv;charset=utf-8'}),filename:'Реестр ИТД.csv'}),syncChoices:(items,checked)=>items.forEach(item=>{item._checked=checked;}),
  }),[project,projectId,workspaceId,role,onOpen,onDelete,allowDelete,tableHeaders,busy,isDirty,saveFile,api]);
  return <Section padding={4} aria-label="Реестр ИТД" data-registry-api="v1">
-  {role!=='viewer'&&<div className="toolbar"><Button label="Скачать в ZIP" isDisabled={loading||busy||!project} onClick={exportZip}/></div>}
+  {role!=='viewer'&&<div className="toolbar"><Button label="Скачать комплект архивом" isDisabled={loading||busy||!project} onClick={exportZip}/></div>}
   {error&&<Banner title="Не удалось выполнить операцию" description={error} status="error"/>}
   {loading?<Skeleton aria-label="Загрузка реестра" height={160}/>:project?<BrowseTable key={snapshot.key} snapshot={snapshot}/>:<Button variant="secondary" label="Повторить загрузку" onClick={()=>{setLoading(true);setError('');const current=generation.current,signal=abort.current.signal;api.json('/project?project_id='+encodeURIComponent(projectId),undefined,{signal}).then(value=>{if(current===generation.current&&!signal.aborted){setProject(value);onChanged?.(value);}}).catch(err=>{if(current===generation.current&&!signal.aborted)setError(err.message);}).finally(()=>{if(current===generation.current&&!signal.aborted)setLoading(false);});}}/>}
  </Section>;

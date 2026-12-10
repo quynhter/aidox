@@ -217,10 +217,12 @@ test('island renders counters, escapes text and opens a card through the open se
   assert.equal(overdue.getAttribute('aria-pressed'),'false');
   overdue.click();await tick();
   assert.deepEqual(calls.at(-1),['overdue']);
-  const csv=[...d.querySelectorAll('button')].find(button=>button.textContent.trim()==='Экспорт CSV');
-  assert.ok(csv,'CSV export stays available for every role');
-  csv.click();await tick();
-  assert.deepEqual(calls.at(-1),['export']);
+  // Единственный «Экспорт CSV» остаётся в общем меню таблицы; кнопка в ряду
+  // «Все/Мои» убрана как дублирующая.
+  const tableMenu=d.querySelector('[aria-label="Действия с таблицей"]');
+  assert.ok(tableMenu,'CSV export stays available for every role');
+  tableMenu.click();
+  await until(()=>[...d.querySelectorAll('[role="menuitem"]')].some(item=>item.textContent.trim()==='Экспорт CSV'));
   assert.equal(errors.length,0,errors.map(error=>error.detail?.stack||error.message).join('\n'));
   dom.window.close();
  }
@@ -230,7 +232,8 @@ test('island hides creation for viewers, shows the overdue note and the empty st
  const viewer=await island({role:'viewer',data:{tasks:[task],counters},filterOverdue:true});
  const labels=[...viewer.d.querySelectorAll('button')].map(button=>button.textContent.trim());
  assert.ok(!labels.includes('Добавить задачу'));
- assert.ok(labels.includes('Экспорт CSV'));
+ assert.ok(!labels.includes('Экспорт CSV'),'the duplicate toolbar export button is gone');
+ assert.ok(viewer.d.querySelector('[aria-label="Действия с таблицей"]'),'viewers keep the table actions menu that offers CSV export');
  assert.equal(viewer.d.querySelector('[data-task-overdue]').getAttribute('aria-pressed'),'true');
  const note=viewer.d.querySelector('.filter-note');
  assert.ok(note);assert.equal(note.getAttribute('role'),'status');assert.match(note.textContent,/Показаны только просроченные задачи/);

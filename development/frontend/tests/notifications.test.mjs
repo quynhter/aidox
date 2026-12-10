@@ -48,3 +48,9 @@ test('notifications page describes remark and task events',()=>{
  assert.match(html,/замечания или задачи/);
  dom.window.close();
 });
+
+test('notification badge centers a single-line count in a 20px circle',()=>{
+ const css=readFileSync(new URL('../../../app/itd/web_assets/design.css',import.meta.url),'utf8');
+ assert.match(css,/#notifications-count\{[^}]*display:inline-flex[^}]*align-items:center[^}]*justify-content:center/,'badge uses flex centering');
+ assert.match(css,/#notifications-count\{[^}]*min-width:20px[^}]*height:20px[^}]*line-height:1/,'badge is a 20px circle with a single-line count');
+});

@@ -35,6 +35,16 @@ class DocumentVersionTests(WorkspaceFixture,unittest.TestCase):
         v=versions.ensure(c,self.pid,self.aid)[-1]
         return dict(act_id=self.aid,id=v['id'],revision=v['revision'],card=v['card'],work_description='Монтаж на этаже 2',signers=[dict(role='customer_control',person_id=self.person,signed=False)])
 
+    def test_version_card_shows_draft_gaps_as_dashes_without_rewriting_snapshot(self):
+        with connect(self.path) as c:
+            current=versions.ensure(c,self.pid,self.aid)[-1]
+            c.execute('UPDATE document_versions SET snapshot_json=? WHERE id=?',
+                      (json.dumps({'general_contractor':'[УТОЧНИТЬ]'}),current['id']))
+            card=versions.display_versions(c,self.pid,self.aid)[-1]
+            self.assertEqual(card['snapshot']['general_contractor'],'—')
+            stored=json.loads(c.execute('SELECT snapshot_json FROM document_versions WHERE id=?',(current['id'],)).fetchone()[0])
+            self.assertEqual(stored['general_contractor'],'[УТОЧНИТЬ]')
+
     def test_empty_role_allows_object_people_and_saves_version(self):
         from itd.participants import add_organization
         from itd.act_participants import organization_candidates
@@ -182,8 +192,8 @@ class DocumentVersionTests(WorkspaceFixture,unittest.TestCase):
                 exported=export_configuration(c,self.oid,scope)
                 self.assertEqual(prepare_import(c,self.oid,scope,exported)['changes'],[])
             exported=export_configuration(c,self.oid,'rd')
-            self.assertEqual(set(exported['data']),{'projects'})
-            exported['data']['projects'][0]['name']='Изменённый раздел'
+            self.assertEqual(set(exported),{'projects'})
+            exported['projects'][0]['name']='Изменённый раздел'
             preview=prepare_import(c,self.oid,'rd',exported)
             self.assertEqual(len(preview['changes']),1)
             self.assertEqual(snapshot(c,self.oid),before)
@@ -196,29 +206,58 @@ class DocumentVersionTests(WorkspaceFixture,unittest.TestCase):
         with connect(self.path) as c:
             original=snapshot(c,self.oid)
             exported=export_configuration(c,self.oid,'object')
-            self.assertIn('permit_num',exported['data']['object'])
-            self.assertIn('expertise_date',exported['data']['object'])
+            self.assertIn('permit_num',exported['object'])
+            self.assertIn('expertise_date',exported['object'])
             legacy=export_configuration(c,self.oid,'permits')
-            legacy['data']['object'].update(permit_num='РС-123',expertise_date='2026-11-01')
+            legacy['object'].update(permit_num='РС-123',expertise_date='2026-11-01')
             preview=prepare_import(c,self.oid,'object',legacy)
             self.assertEqual(preview['state']['object']['permit_num'],'РС-123')
             self.assertEqual(preview['state']['object']['name'],original['object']['name'])
             self.assertEqual(snapshot(c,self.oid),original)
             # Прежний экспорт объекта без разрешений оставляет их без изменений.
             old_object=export_configuration(c,self.oid,'object')
-            for key in legacy['data']['object']:old_object['data']['object'].pop(key)
+            for key in legacy['object']:old_object['object'].pop(key)
             self.assertEqual(prepare_import(c,self.oid,'object',old_object)['changes'],[])
-            legacy['data']['object']['name']='Недопустимое поле старой вкладки'
-            with self.assertRaises(ValueError):prepare_import(c,self.oid,'object',legacy)
+            # Частичная заготовка меняет только переданные поля объекта.
+            partial=prepare_import(c,self.oid,'object',{'object':{'city':'Тверь'}})
+            self.assertEqual(partial['state']['object']['city'],'Тверь')
+            self.assertEqual(partial['state']['object']['name'],original['object']['name'])
+            self.assertEqual({change['field'] for change in partial['changes']},{'object.city'})
+            # Неизвестные поля по-прежнему отклоняются.
+            with self.assertRaises(ValueError):prepare_import(c,self.oid,'object',{'object':{'unknown_field':'x'}})
+            # Файлы старого образца с обёрткой itd-configuration принимаются;
+            # object_id внутри обёртки больше не ограничивает импорт.
+            wrapped={'format':'itd-configuration','version':1,'scope':'object','object_id':999,'data':{'object':{'city':'Псков'}}}
+            self.assertEqual(prepare_import(c,self.oid,'object',wrapped)['state']['object']['city'],'Псков')
 
     def test_import_rejects_foreign_scope_object_and_unexpected_fields(self):
         with connect(self.path) as c:
             exported=export_configuration(c,self.oid,'rd')
             with self.assertRaises(ValueError):prepare_import(c,self.oid,'object',exported)
+            with self.assertRaises(ValueError):prepare_import(c,self.oid,'participants',exported)
             exported['object_id']=999
             with self.assertRaises(ValueError):prepare_import(c,self.oid,'rd',exported)
-            exported['object_id']=self.oid;exported['data']['projects'][0]['agent_context']='{}'
+            del exported['object_id'];exported['projects'][0]['agent_context']='{}'
             with self.assertRaises(ValueError):prepare_import(c,self.oid,'rd',exported)
+            # Участники и разделы другого объекта не переносим: они ищутся по своим ID.
+            participants=export_configuration(c,self.oid,'participants')
+            participants['participants'][0]['id']=10**6
+            with self.assertRaises(ValueError):prepare_import(c,self.oid,'participants',participants)
+
+    def test_object_configuration_imports_into_another_object_as_template(self):
+        from itd.db import add_object
+        with connect(self.path) as c:
+            source=snapshot(c,self.oid)['object']
+            exported=export_configuration(c,self.oid,'object')
+            other_id=add_object(c,'Другой объект')
+            preview=prepare_import(c,other_id,'object',exported)
+            self.assertEqual(preview['state']['object']['id'],other_id)
+            self.assertEqual(preview['state']['object']['city'],source['city'])
+            saved=save_workspace(c,preview['state'])
+            self.assertEqual(saved['object']['city'],source['city'])
+            self.assertEqual(saved['object']['name'],source['name'])
+            # Объект-источник шаблоном не изменяется.
+            self.assertEqual(snapshot(c,self.oid)['object'],source)
 
     def test_generated_file_and_card_versions_remain_independent(self):
         from docx import Document

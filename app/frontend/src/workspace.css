@@ -10,6 +10,10 @@
 body{margin:0;display:block;color:var(--ink);background:var(--paper)}
 #shell-root{height:100dvh;min-height:0}#shell-root>div{height:100%}#design-provider-root>[data-astryx-theme]{display:contents}
 .header-actions{display:flex;align-items:center;gap:8px;min-width:0}
+/* Счётчик уведомлений — круг 20×20 с цифрой по центру. Astryx задаёт бейджу
+   высоту 17,5 px и строку 17,5 px, поэтому кружок выходил овальным, а цифра
+   смещалась вверх. */
+#notifications-count{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:auto;min-width:20px;height:20px;min-height:20px;padding:0 6px;line-height:1;font-variant-numeric:tabular-nums}
 .header-actions [data-account-open] svg{width:19px;height:19px;flex:none}
 .workspace-nav{height:100%;background:var(--surface)}
 .nav-glyph{display:inline-flex;align-items:center;flex:none}.nav-glyph svg{width:19px;height:19px}
@@ -20,6 +24,19 @@ body{margin:0;display:block;color:var(--ink);background:var(--paper)}
    полосу, и их квадрат шире неё: значок уезжает к правому краю и выделение
    обрезается. Пункты разделов рейл центрирует сам; повторяем это для одиночных. */
 .workspace-nav>div>div:has(>.astryx-side-nav-item[aria-label]){align-items:center}
+/* Единый вертикальный ритм сайдбара: 4 px между строками, 8 px от заголовка
+   раздела до первого пункта, 12 px между разделами. Дефолт Astryx был разнобоен:
+   3 px внутри раздела, 0 px у вложенных пунктов сворачивающихся элементов и их
+   flyouts в свёрнутом рейле — они слипались, а одиночные пункты вне разделов
+   («Обзор», «Задачи») не получали отступов вовсе. Половинный шаг padding на
+   обёртке каждого пункта даёт одинаковые 4 px в любом контейнере; группе
+   сворачивающегося пункта — отдельный половинный шаг от триггера. */
+.workspace-nav div:has(>button.astryx-side-nav-item){padding-block:2px}
+.astryx-side-nav-section>div:has(.astryx-side-nav-item){gap:0}
+.workspace-nav div:has(>button.astryx-side-nav-item)>div[role="group"]>div{padding-block-start:2px}
+/* На десктопе кнопка «Выйти из системы» скрыта классом .nav-mobile-only;
+   без этого правила её обёртка оставляла бы пустую полосу padding. */
+@media(min-width:768px){.workspace-nav div:has(>button.nav-mobile-only){display:none}}
 .workspace-content{min-width:0;padding:var(--workspace-padding);max-width:1560px;width:100%;margin-inline:auto}
 .context{margin:0 0 14px;padding:0 0 14px;width:100%;max-width:none;gap:16px;display:flex;align-items:end}
 .context>div{flex:1;min-width:0;max-width:none}.context-label{display:block;margin-bottom:6px}
@@ -60,7 +77,7 @@ main.no-sidebar{grid-template-columns:minmax(0,1fr)}.main-content{min-width:0;wi
 .tabs [data-astryx-theme],.panel-nav [data-astryx-theme],.journal-sections [data-astryx-theme]{background:transparent}
 .tabs>div,.panel-nav>div,.journal-sections>div{min-width:0}
 .table-scroll{overflow:auto;max-width:100%;border:1px solid var(--line);border-radius:var(--radius-container);background:var(--surface)}
-.table-scroll .record-name,.table-scroll .cell-open,.table-scroll .link-button{background:none;color:var(--ink);font-weight:500;text-align:left;padding:0;border:0;font:inherit;min-height:24px}
+.table-scroll .record-name,.table-scroll .cell-open,.table-scroll .link-button{background:none;color:var(--ink);font-weight:500;text-align:center;padding:0;border:0;font:inherit;min-height:24px}
 .table-scroll .record-name:hover,.table-scroll .cell-open:hover,.table-scroll .link-button:hover{text-decoration:underline}
 .table-scroll .date-group td{background:var(--subtle);font-size:12px;font-weight:600}.table-scroll td.empty{padding:40px 20px;text-align:center;white-space:normal;color:var(--muted)}
 .table-pagination>div{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:16px}.page-count{font-size:12px;color:var(--muted);white-space:nowrap}.table-total{font-size:12px;color:var(--muted)}.table-scroll:has(+.table-pagination)~.table-total{display:none}
@@ -79,6 +96,10 @@ main.no-sidebar{grid-template-columns:minmax(0,1fr)}.main-content{min-width:0;wi
 #workspace-status{display:block;text-align:left;width:100%;max-width:none;margin:0;padding:12px 0 0;border-top:1px solid var(--line);background:none;z-index:40}#workspace-status .connection-tools{margin:0;width:100%;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:8px}.agent-status{border:0;background:none;color:var(--muted)}.agent-popover{background:var(--color-background-popover);color:var(--ink);border-color:var(--line)}
 #toast{background:var(--ink);color:var(--paper);border-radius:var(--radius-container);padding:12px 20px;box-shadow:var(--shadow-med);z-index:100}
 :focus-visible{outline-offset:3px}#content h1:focus:not(:focus-visible){outline:none}#content{padding-bottom:12px}
+/* Escape закрывает окно или список и возвращает фокус на кнопку-источник.
+   Контур фокуса нужен клавиатурной навигации, но не как остаточная подсветка
+   только что закрытого объекта. */
+html[data-focus-quiet] :is(:focus,:focus-visible,:focus-within){outline:none!important}
 
 @media(max-width:1100px){.header-actions{gap:4px}}
 @media(max-width:760px){.context{align-items:end;gap:12px}.context .smart-input{font-size:13px}main,main.no-sidebar{display:block}.title-row h1{font-size:22px}.grid,.grid.three{grid-template-columns:1fr;gap:16px}.object-cards{grid-template-columns:1fr}.quick-actions{gap:8px}.section-toolbar{flex-wrap:wrap}.section-toolbar>.field{flex-basis:100%;max-width:none}.summary-grid{gap:8px}.summary-grid>div{padding:14px 10px}.table-pagination>div{gap:12px}.workspace-dialog,.workspace-dialog--wide{width:calc(100vw - 16px);max-height:94dvh}.workspace-dialog .dialog-bar{padding:16px;gap:8px}.dialog-content{padding:16px}.workspace-dialog>.dialog-footer{padding:16px}.dialog-tools{gap:4px}.document-actions,.journal-tasks{grid-template-columns:1fr}#sidebar{margin-bottom:20px}.table-pagination nav{max-width:100%;flex-wrap:wrap}}
@@ -109,6 +130,14 @@ button.account-avatar{width:36px;height:36px;min-height:36px;border-radius:50%;p
 th,.astryx-table-header-cell{text-align:center!important}
 .astryx-table-header-cell>div{text-align:center}
 .astryx-table-header-cell button,.table-scroll th button{justify-content:center;text-align:center}
+/* Единое выравнивание содержимого всех ячеек Astryx-таблиц: текст, числа,
+   даты и кнопки действий стоят по центру независимо от типа столбца. */
+.astryx-table-cell{text-align:center!important}
+/* Значения нативных таблиц приложения (журналы, версии) центрируются так же,
+   как ячейки Astryx-таблиц; заголовки th центрируются правилом выше. Таблицы
+   исходного документа ([data-document-table]: карточки ручного ведения,
+   сетка шаблонов) и рендеринг самих документов своё оформление сохраняют. */
+.table-scroll:not([data-document-table]) td{text-align:center}
 /* Колонка выбора: Astryx задаёт фиксированную ширину и центрирует содержимое
    собственным flex-контейнером, но ячейка и чекбокс оставались у левого края. */
 .astryx-table-header-cell[data-column-key="__xds_selection"],
@@ -134,7 +163,7 @@ th,.astryx-table-header-cell{text-align:center!important}
 .astryx-table-search{flex:1;min-width:220px;max-width:none}
 .astryx-data-grid{border:1px solid var(--line);border-radius:var(--radius-container) var(--radius-container) 0 0;min-width:0;overflow:hidden;background:var(--surface)}
 .astryx-data-grid .astryx-table-scroll-wrapper{max-height:55vh;overflow:auto;position:relative;margin:0;width:100%;max-width:100%;box-sizing:border-box}
-.astryx-data-grid .astryx-cell-action{max-width:100%;justify-content:flex-start}
+.astryx-data-grid .astryx-cell-action{max-width:100%;justify-content:center}
 .astryx-data-grid .astryx-cell-action>span{min-width:0}
 .astryx-data-footer{padding:12px;border:1px solid var(--line);border-top:0;border-radius:0 0 var(--radius-container) var(--radius-container);background:var(--surface)}
 .astryx-page-line,.astryx-table-selection{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
@@ -150,7 +179,7 @@ body[data-role="viewer"] .astryx-data-toolbar button,body[data-role="viewer"] .a
 
 /* Shared settings, login, feedback and disclosure spacing. */
 .profile-source{display:none}.account-control .account-avatar>span{display:contents}
-.itd-dialog{color:var(--ink);background:var(--color-background-popover)}
+.itd-dialog{color:var(--ink);background:var(--color-background-popover);box-shadow:0 12px 24px var(--color-shadow)}
 .dialog-bridge-source{display:contents!important}
 body[data-auth="pending"]>.itd-dialog{visibility:visible}
 .itd-dialog [data-native-content]{min-width:0}
@@ -230,8 +259,12 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
 
 .account-section{padding:0}
 .account-section h3,.dialog-content>h3{padding-bottom:var(--workspace-caption-space)}
-.dialog-content .preview-section{display:flex;flex-direction:column;gap:var(--workspace-gap);padding:var(--workspace-padding);margin:0}
+/* Окно уже даёт внешний отступ. Секции внутри него — только группировка:
+   иначе вложенные карточки сужают поля и дают двойной padding. */
+.dialog-content .preview-section{display:flex;flex-direction:column;gap:var(--workspace-gap);padding:0;border:0;background:transparent;margin:0}
+.dialog-content .preview-section>legend{padding-inline:0}
 .dialog-content .preview-section>:not([hidden]){margin-block:0}
+.dialog-content .preview-section>.preview-section{padding:0;border:0;background:transparent}
 .dialog-content .resource-card-block{display:flex;flex-direction:column;gap:var(--workspace-gap);padding-block:var(--workspace-gap)}
 .dialog-content .resource-card-block>:not([hidden]){margin-block:0}
 @media(max-width:760px){
@@ -448,6 +481,57 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
 .package-set-card .astryx-progress-bar{width:100%}
 .package-link-summary li{justify-content:flex-start}.package-link-summary small{color:var(--muted)}
 .package-link-field{flex:1 1 220px;min-width:0}
+
+/* Просмотр документа: имя файла, «Открыть» и «Скачать» стоят рядом. */
+.ux-action-row,.document-file-row,.file-line,.file-actions{display:flex;align-items:center;gap:var(--workspace-gap);flex-wrap:wrap;min-width:0}
+.ux-action-row:empty,.file-actions:empty{display:none}
+.document-file-row>span:first-child{min-width:0;overflow-wrap:anywhere}
+.file-action-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--workspace-gap)}
+.file-action-list>li{display:flex;align-items:center;justify-content:space-between;gap:var(--workspace-gap);flex-wrap:wrap;min-width:0;padding-block:var(--workspace-gap);border-top:1px solid var(--line)}
+.file-action-list>li:first-child{border-top:0;padding-top:0}
+.file-action-list>li>span:first-child{min-width:0;overflow-wrap:anywhere}
+#document-preview-content{display:flex;flex-direction:column;gap:var(--workspace-gap);min-height:240px}
+.document-preview-frame{display:block;width:100%;height:min(72vh,820px);min-height:320px;border:1px solid var(--line);border-radius:var(--radius-container);background:var(--surface)}
+.document-preview-image-viewport{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--surface);cursor:grab;touch-action:none;outline-offset:-2px}
+.document-preview-image-viewport.dragging{cursor:grabbing}
+.document-preview-image{position:absolute;left:0;top:0;display:block;max-width:none;max-height:none;margin:0;border:0;border-radius:0;transform-origin:0 0;user-select:none;will-change:transform}
+.document-preview-image-tools{display:flex;align-items:center;justify-content:center;gap:6px;flex:none;padding:8px 12px;border-top:1px solid var(--line);background:var(--surface)}
+.document-preview-image-tools button{min-width:36px;min-height:36px;padding:6px 10px}
+.document-preview-zoom{min-width:54px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+/* Полноэкранный просмотр: заголовок остаётся, остальное пространство занимает документ. */
+.itd-dialog--full{width:100vw!important;max-width:100vw!important;height:100dvh!important;max-height:100dvh!important;border:0!important;border-radius:0!important;margin:0!important;box-shadow:none!important}
+.itd-dialog--full .dialog-scroll-content{height:100%;max-height:100dvh;overflow:hidden}
+.itd-dialog--full .dialog-bar{flex:none}
+.itd-dialog--full #document-preview-content{flex:1;min-height:0;padding:0;gap:0;overflow:hidden}
+.itd-dialog--full .document-preview-frame{height:100%;min-height:0;border:0;border-radius:0}
+.itd-dialog--full .document-preview-image-viewport{min-height:0}
+.document-preview-html{width:100%;max-width:1100px;height:100%;box-sizing:border-box;margin:0 auto;padding:24px 32px;overflow:auto;color:var(--ink);font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.document-preview-docx{flex:1;min-height:0;overflow:auto;padding:24px;background:var(--subtle);display:flex;flex-direction:column;align-items:center;gap:16px}
+.document-preview-docx .docx-wrapper{background:transparent!important;padding:0!important;display:flex;flex-direction:column;align-items:center;gap:16px}
+.document-preview-docx .docx-wrapper>section.docx{box-shadow:0 2px 10px rgba(0,0,0,.22);margin:0!important;flex:none;background:#fff}
+.document-preview-xlsx{flex:1;min-height:0;overflow:auto;padding:12px;background:#fff;color:#111}
+.xlsx-viewer-container tbody tr:hover{background:transparent!important}
+.xlsx-viewer-container tbody tr:hover>td{background-color:#e8f1fb!important}
+.document-preview-xlsx .xlsx-viewer-container{min-width:100%}
+.document-preview-csv{flex:1;min-height:0;overflow:auto;background:var(--surface);color:var(--ink);padding:16px}
+.document-preview-csv>.hint{margin:0 0 12px}
+.document-preview-csv .astryx-data-view{margin-top:0;min-width:0}
+@media(max-width:600px){.document-preview-csv{padding:12px}}
+.document-preview-html table{border-collapse:collapse;max-width:100%;margin:12px 0;font-size:13px}
+.document-preview-html th,.document-preview-html td{padding:6px 8px;border:1px solid var(--line);vertical-align:top;text-align:left}
+.document-preview-html h1,.document-preview-html h2,.document-preview-html h3{margin:18px 0 8px;line-height:1.3}
+.document-preview-html h1{font-size:22px}.document-preview-html h2{font-size:18px}.document-preview-html h3{font-size:15px}
+.document-preview-html p{margin:8px 0}
+.docx-page{box-sizing:border-box;margin:0 auto;background:#fff;color:#111;font-family:"Times New Roman",Times,serif;font-size:11pt;line-height:1.35;white-space:pre-wrap;overflow-wrap:break-word;box-shadow:0 1px 4px rgba(0,0,0,.22)}
+.docx-page table{border-collapse:collapse;table-layout:fixed;font-size:inherit}
+.docx-page td,.docx-page th{border:0;padding:0;vertical-align:top}
+.docx-page p{margin:0}
+.docx-page .docx-page-break{display:block;height:0;border-top:1px dashed #aaa;margin:18px 0}
+.docx-page img{max-width:100%;height:auto}
+.docx-page .docx-list-marker{display:inline-block;min-width:1.2em}
+.document-preview-html pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
+@media(max-width:600px){.document-preview-html{padding:16px}}
+@media(max-width:740px){.document-preview-frame{height:70vh;min-height:280px}}
 
 @media(max-width:600px){
  .write-preview-field-head{display:none}

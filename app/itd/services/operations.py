@@ -13,6 +13,10 @@ from .permissions import cli_policy, require, web_policy, action_policy
 
 LOG = logging.getLogger('itd.db')
 
+# Частые фоновые опросы интерфейса пишутся на уровне DEBUG: иначе журнал
+# заполняется десятками одинаковых строк в минуту на каждый открытый экран.
+QUIET_ROUTES = frozenset({'/api/status', '/api/project'})
+
 
 def audit_subject(args, result):
     tables = {'object-add': 'objects', 'project-add': 'projects', 'resource-add': 'resources',
@@ -32,6 +36,7 @@ def audit_subject(args, result):
 
 @contextmanager
 def operation(ctx, actor, name, policy):
+    success_log = LOG.debug if name in QUIET_ROUTES else LOG.info
     try:
         require(actor, policy.role)
     except PermissionError:
@@ -46,8 +51,8 @@ def operation(ctx, actor, name, policy):
                         name, actor.source, actor.user_id, type(error).__name__)
             raise
         else:
-            LOG.info('Операция %s источник %s актор %s результат success',
-                     name, actor.source, actor.user_id)
+            success_log('Операция %s источник %s актор %s результат success',
+                        name, actor.source, actor.user_id)
 
 
 def _workspace_action(ctx, actor, connection, project_id, action, data):

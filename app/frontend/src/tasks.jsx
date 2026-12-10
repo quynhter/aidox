@@ -29,7 +29,6 @@ export function Tasks({data,role='viewer',workspaceId='',projectId='',scope='all
    {taskScopes.map(([value,label])=><Button key={value} data-task-scope={value} label={label} aria-pressed={scope===value} variant={scope===value?'primary':'secondary'} onClick={()=>onScope?.(value)}/>)}
    <Button data-task-overdue="" label="Просроченные" aria-pressed={filterOverdue} variant={filterOverdue?'primary':'secondary'} onClick={()=>onOverdue?.()}/>
    {canWrite&&<Button data-task-new="" label="Добавить задачу" onClick={()=>onNew?.()}/>}
-   <Button data-task-export="" label="Экспорт CSV" variant="secondary" onClick={()=>onExport?.()}/>
   </div>
   <div className="summary-grid remark-counters">{counters.map(counter=><div key={counter.key} data-task-counter={counter.key}><strong>{counter.value}</strong><span>{counter.label}</span></div>)}</div>
   <Section padding={4}>

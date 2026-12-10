@@ -65,7 +65,7 @@ test('registry export uses v1 client, prevents repeats, keeps the filename and s
  w.ITDDesign.renderRegistry(d.getElementById('registry-app'),{projectId:7,role:'editor',api,saveFile:file=>saved.push(file)});
  await until(()=>d.querySelector('[data-registry-api] tbody tr'));
  const zip=d.querySelector('[data-registry-api] .toolbar button');
- assert.equal(zip.textContent.trim(),'Скачать в ZIP');
+ assert.equal(zip.textContent.trim(),'Скачать комплект архивом');
  zip.click();zip.click();await until(()=>resolveDownload);
  assert.equal(calls.filter(c=>c.path==='/package?project_id=7&layout=project').length,1);
  resolveDownload({blob:new w.Blob(['zip']),filename:'Комплект.zip'});

@@ -331,6 +331,7 @@ class FactValues(Input):
     start_date: Note | None = None
     end_date: Note | None = None
     attachment_id: Id | None = None
+    file: Attachment | None = None
 
 
 class FactNew(FactValues):
@@ -600,6 +601,93 @@ class ProjectEdit(Input):
     changes: ProjectFields
 
 
+class ResourceFileBind(Input):
+    resource_id: Id
+    file: Attachment
+    doc_type: Literal['passport', 'certificate', 'quality', 'order', 'rd', 'scheme',
+                      'other', 'contract'] = 'passport'
+    title: Text | None = None
+
+
+class BootstrapSection(Input):
+    key: Key
+    section_code: Text
+    code: Text
+    name: Text
+    city: Note | None = None
+    smr_start: Note | None = None
+    smr_end: Note | None = None
+    pnr_start: Note | None = None
+    pnr_end: Note | None = None
+
+
+class BootstrapOrganization(Input):
+    key: Key
+    full_name: Text
+    short_name: Note | None = None
+    inn: Note | None = None
+    ogrn: Note | None = None
+    address: Note | None = None
+    phone: Note | None = None
+    sro_info: Note | None = None
+    roles: Annotated[list[Role], Field(max_length=50)] = Field(default_factory=list)
+
+
+class BootstrapSignatory(Input):
+    key: Key
+    org_key: Key | None = None
+    org_id: Id | None = None
+    fio: Text
+    position: Text
+    nrs_id: Note | None = None
+    order_doc: Note | None = None
+    order_attachment_id: Id | None = None
+    roles: Annotated[list[Role], Field(max_length=50)] = Field(default_factory=list)
+
+
+class BootstrapAssignment(Input):
+    entity: Literal['organization', 'signatory']
+    key: Key
+    role: Role
+    scope: Literal['object', 'project']
+    section_key: Key | None = None
+
+
+class Bootstrap(Input):
+    object_id: Id | None = None
+    object_name: Text | None = None
+    sections: Annotated[list[BootstrapSection], Field(max_length=100)] = Field(default_factory=list)
+    organizations: Annotated[list[BootstrapOrganization], Field(max_length=100)] = Field(default_factory=list)
+    signatories: Annotated[list[BootstrapSignatory], Field(max_length=100)] = Field(default_factory=list)
+    assignments: Annotated[list[BootstrapAssignment], Field(max_length=200)] = Field(default_factory=list)
+
+    @model_validator(mode='after')
+    def consistent(self):
+        if (self.object_id is None) == (self.object_name is None):
+            raise ValueError('Укажите object_id или object_name, но не оба')
+        section_keys = [item.key for item in self.sections]
+        org_keys = [item.key for item in self.organizations]
+        signer_keys = [item.key for item in self.signatories]
+        for values, label in ((section_keys, 'разделов'), (org_keys, 'организаций'),
+                              (signer_keys, 'подписантов')):
+            if len(values) != len(set(values)):
+                raise ValueError(f'Ключи {label} должны быть уникальны')
+        for signer in self.signatories:
+            if (signer.org_key is None) == (signer.org_id is None):
+                raise ValueError('У подписанта укажите org_key или org_id, но не оба')
+            if signer.org_key is not None and signer.org_key not in org_keys:
+                raise ValueError('Подписант ссылается на организацию вне предложения')
+        for item in self.assignments:
+            keys = org_keys if item.entity == 'organization' else signer_keys
+            if item.key not in keys:
+                raise ValueError('Назначение ссылается на строку вне предложения')
+            if item.scope == 'project' and item.section_key not in section_keys:
+                raise ValueError('Назначение на раздел требует section_key нового раздела')
+            if item.scope == 'object' and item.section_key is not None:
+                raise ValueError('Назначение на объект не принимает section_key')
+        return self
+
+
 class FormConnect(Input):
     code: Text
 
@@ -708,6 +796,8 @@ DEFINITIONS = (
     table('object-units', 'Корпуса и части объекта', add=ObjectUnit, remove=Remove),
     table('project-designer', 'Разработчик раздела', add=Designer),
     table('project-details', 'Реквизиты и связи раздела', edit=ProjectEdit),
+    table('resource-files', 'Файлы оборудования', bind=ResourceFileBind),
+    Definition('preview-object-bootstrap', 'Объект, разделы и участники', Bootstrap),
     table('document-forms', 'Подключение форм документов из каталога', add=FormConnect),
     table('document-templates', 'Загруженные шаблоны DOCX', add=TemplateNew, edit=TemplateEdit, remove=TemplateRemove),
 )

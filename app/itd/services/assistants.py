@@ -83,7 +83,7 @@ def decoded(row):
 
 def message_view(row, *, for_model=False):
     message = decoded(row)
-    fields = ('name', 'text', 'id', 'sha256') if for_model else ('name', 'text')
+    fields = ('name', 'text', 'id', 'sha256', 'images') if for_model else ('name', 'text')
     message['attachments'] = [{k: file[k] for k in fields if k in file}
                               for file in message['attachments']]
     return message

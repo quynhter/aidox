@@ -33,10 +33,10 @@ def mutate(c, route, data, ctx):
             return {'binding_sources':catalog(c,pid,aid),'versions':versions.display_versions(c,pid,aid),'candidates':versions.candidates(c,pid),
                     'required_roles':versions.required_roles(c,aid),'organization_candidates':organization_candidates(c,pid),
                     'table_headers':headers}
-        if route=='/api/versions/ensure': return {'versions':versions.ensure(c,pid,aid)}
-        if route=='/api/versions/create': return {'versions':versions.create(c,pid,aid,data.get('expected'))}
-        if route=='/api/versions/save': return {'versions':versions.save(c,pid,data)}
-        if route=='/api/versions/delete': return {'versions':versions.delete(c,pid,data)}
+        if route=='/api/versions/ensure': return {'versions':versions.shown(versions.ensure(c,pid,aid))}
+        if route=='/api/versions/create': return {'versions':versions.shown(versions.create(c,pid,aid,data.get('expected')))}
+        if route=='/api/versions/save': return {'versions':versions.shown(versions.save(c,pid,data))}
+        if route=='/api/versions/delete': return {'versions':versions.shown(versions.delete(c,pid,data))}
         if route=='/api/versions/regenerate':
             return versions.regenerate(c,pid,data,ctx.templates)
         raise ValueError('Неизвестное действие с версиями')

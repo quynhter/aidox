@@ -25,7 +25,7 @@ export function Remarks({data,role='viewer',workspaceId='',projectId='',filterOv
   exportRows:items=>saveFile({blob:new Blob([remarkCsv(items)],{type:'text/csv;charset=utf-8'}),filename:'Замечания.csv'}),syncChoices:()=>{}};
  return <div className="workspace-stack" data-remarks-api="v1">
   {filterOverdue&&<p className="filter-note" role="status">Показаны только просроченные замечания. <Button label="Сбросить" variant="ghost" onClick={()=>onResetFilter?.()}/></p>}
-  <div className="toolbar">{canWrite&&<Button label="Добавить замечание" onClick={()=>onNew?.()}/>}<Button label="Экспорт CSV" variant="secondary" onClick={()=>onExport?.()}/></div>
+  {canWrite&&<div className="toolbar"><Button label="Добавить замечание" onClick={()=>onNew?.()}/></div>}
   <div className="summary-grid remark-counters">{counters.map(counter=><div key={counter.key} data-remark-counter={counter.key}><strong>{counter.value}</strong><span>{counter.label}</span></div>)}</div>
   <Section padding={4}>
    <Heading level={2} hasCapsize={false}>Реестр замечаний</Heading>

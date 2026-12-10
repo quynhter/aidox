@@ -186,10 +186,12 @@ test('island renders counters, escapes text and opens a card through the open se
   assert.deepEqual(calls,[['open',7]],'both the number and the action open the same card once');
   assert.equal(d.querySelectorAll('.astryx-data-grid .astryx-badge').length,1,'Badge marks only the overdue exception');
   assert.equal(d.querySelector('.filter-note'),null);
-  const csv=[...d.querySelectorAll('button')].find(button=>button.textContent.trim()==='Экспорт CSV');
-  assert.ok(csv,'CSV export stays available for every role');
-  csv.click();await tick();
-  assert.deepEqual(calls.at(-1),['export']);
+  // Единственный «Экспорт CSV» остаётся в общем меню таблицы; кнопка в панели
+  // убрана как дублирующая.
+  const tableMenu=d.querySelector('[aria-label="Действия с таблицей"]');
+  assert.ok(tableMenu,'CSV export stays available for every role');
+  tableMenu.click();
+  await until(()=>[...d.querySelectorAll('[role="menuitem"]')].some(item=>item.textContent.trim()==='Экспорт CSV'));
   assert.equal(errors.length,0,errors.map(error=>error.detail?.stack||error.message).join('\n'));
   dom.window.close();
  }
@@ -199,7 +201,8 @@ test('island hides creation for viewers, shows the overdue note and the empty st
  const viewer=await island({role:'viewer',data:{remarks:[row],counters,statuses:[]},filterOverdue:true});
  const labels=[...viewer.d.querySelectorAll('button')].map(button=>button.textContent.trim());
  assert.ok(!labels.includes('Добавить замечание'));
- assert.ok(labels.includes('Экспорт CSV'));
+ assert.ok(!labels.includes('Экспорт CSV'),'the duplicate toolbar export button is gone');
+ assert.ok(viewer.d.querySelector('[aria-label="Действия с таблицей"]'),'viewers keep the table actions menu that offers CSV export');
  const note=viewer.d.querySelector('.filter-note');
  assert.ok(note);assert.equal(note.getAttribute('role'),'status');assert.match(note.textContent,/Показаны только просроченные замечания/);
  [...note.querySelectorAll('button')].find(button=>button.textContent.trim()==='Сбросить').click();await tick();

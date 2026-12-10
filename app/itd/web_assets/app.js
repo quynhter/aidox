@@ -278,9 +278,33 @@ function mountFacts(){
 }
 function createIncoming(){openEditor('incoming');}
 function openIncomingItem(item,project){const entry=project.workspace_entries.find(entry=>entry.id===item.id);if(entry)openEditor(entry.kind,{...entry});}
+const journalNames={ojr:'Общий журнал работ',incoming:'Журнал входного контроля',cable:'Журнал прокладки кабелей'};
+let journalFormsWindow=null;
+function journalFormsDialog(){
+ if(!journalFormsWindow)journalFormsWindow=createWorkspaceDialog('journal-forms-dialog',{
+  onClose:()=>{$('#journal-forms-content').innerHTML='';$('#journal-forms-footer').innerHTML='';}
+ });
+ return journalFormsWindow;
+}
 function exportJournal(kind){
- const names={ojr:'Общий журнал работ',incoming:'Журнал входного контроля',cable:'Журнал прокладки кабелей'};
- return downloadManual('/api/v1/journal-docx?project_id='+projectId+'&kind='+kind,names[kind]+'.docx');
+ return action(async()=>{
+  const {forms}=await api('/api/v1/journal-forms?kind='+encodeURIComponent(kind));
+  if(!forms.length){toast('Для этого журнала нет форм в каталоге шаблонов.');return;}
+  openJournalForms(kind,forms);
+ });
+}
+function openJournalForms(kind,forms){
+ const name=journalNames[kind]||'Журнал';
+ $('#journal-forms-content').innerHTML=`<p class="hint">Выберите форму, в которой нужно напечатать документ «${esc(name)}». Формы берутся из каталога шаблонов разных комплектов; рекомендуемая отмечена.</p><div class="choices" role="radiogroup" aria-label="Формы журнала">${forms.map(form=>`<label class="choice"><input type="radio" name="journal-form-choice" value="${esc(form.code)}"${form.recommended?' checked':''}><span>${esc(form.form_set)}${form.status==='archived'?' (архивная форма)':form.recommended?' (рекомендуемая)':''}</span></label>`).join('')}</div>`;
+ $('#journal-forms-footer').innerHTML=`<div class="ux-form-actions"><button type="button" class="secondary" data-dialog-close>Отмена</button><button type="button" id="journal-forms-print">Печать документа</button></div>`;
+ $('#journal-forms-print').addEventListener('click',()=>{
+  const choice=$('#journal-forms-content input[name="journal-form-choice"]:checked');
+  if(!choice)return;
+  const form=forms.find(item=>item.code===choice.value);
+  journalFormsDialog().close(true);
+  action(()=>downloadManual('/api/v1/journal-docx?project_id='+encodeURIComponent(projectId)+'&kind='+encodeURIComponent(kind)+'&template='+encodeURIComponent(choice.value),(form?form.title:name)+'.docx'));
+ });
+ journalFormsDialog().open({title:'Печать документа — '+name});
 }
 function mountIncoming(){
  const host=$('#incoming-app');if(!host)return;
@@ -379,7 +403,7 @@ function authorityFile(path,rep){
  const pendingFile=authorityUploads.get(rep);
  const existing=pdata?.attachments?.find(a=>a.id===rep.order_attachment_id);
  const name=pendingFile?.name||existing?.original_name;
- const picker=name?`<div class="toolbar"><span>${esc(name)}</span><button type="button" data-pick-file="${id}">Изменить</button><button type="button" data-authority-download="${path}">Скачать</button><input hidden type="file" id="${id}" aria-label="Изменить файл документа"></div>`:uploadZone(id,'Добавить файл');
+ const picker=name?`<div class="toolbar"><span>${esc(name)}</span><button type="button" data-pick-file="${id}">Изменить</button>${existing&&typeof previewAttachmentButton==='function'?previewAttachmentButton(existing.id):''}<button type="button" data-authority-download="${path}">Скачать</button><input hidden type="file" id="${id}" aria-label="Изменить файл документа"></div>`:uploadZone(id,'Добавить файл');
  return `<div class="field" data-authority="${path}"><span>Файл документа</span>${picker}</div>`;
 }
 document.addEventListener('change',event=>{
@@ -404,8 +428,10 @@ async function uploadAuthorityFiles(){
 }
 function repPanel(p,j,r){p+=`.representatives.${j}`;return `<details class="rep" open><summary>${esc(r.fio||[r.last_name,r.first_name,r.middle_name].filter(Boolean).join(' ')||'Новый представитель')}</summary>${!r.id?`<button class="ghost danger" data-remove-rep="${j}">Убрать несохранённого представителя</button>`:''}<div class="grid">${field(p+'.position','Должность <span class="required">*</span>')}${field(p+'.email','E-mail','email')}${field(p+'.last_name','Фамилия')}${field(p+'.first_name','Имя')}${field(p+'.middle_name','Отчество')}${field(p+'.nrs_id','Номер в НРС')}${select(p+'.status','Статус',{'Действует':'Действует','Отозван':'Отозван'})}</div><h3 class="rep astryx-heading">Распорядительный документ</h3>${authorityFile(p,r)}<div class="grid">${select(p+'.authority_type','Тип документа',{'Приказ':'Приказ','Распоряжение':'Распоряжение','Доверенность':'Доверенность','Указания':'Указания','Постановления и решения':'Постановления и решения'})}${field(p+'.authority_num','Номер')}${field(p+'.authority_date','Дата','date')}</div></details>`;}
 function projectsPanel(){return `<section data-astryx-section><div class="card-title">${icon('file')}<h3>Разделы рабочей документации</h3></div>${state.projects.map((p,i)=>`<div class="rep project-row"><div class="split"><h3>${esc(p.name||'Новый раздел')}</h3>${!p.id?`<button class="ghost danger" data-remove-project="${i}">Убрать</button>`:''}${p.id?`<button class="ghost" data-project="${p.id}">${p.id===projectId?icon('check')+'Выбран':'Выбрать'}</button>`:''}</div><div class="grid">${field(`projects.${i}.section_code`,'Обозначение раздела','text',false,p.id?'readonly':'')}${field(`projects.${i}.code`,'Шифр РД')}${field(`projects.${i}.name`,'Полное название раздела','text',true)}${field(`projects.${i}.city`,'Город')}${field(`projects.${i}.gip`,'Главный инженер проекта (ГИП)')}${field(`projects.${i}.inv_num`,'Инвентарный номер проекта')}${field(`projects.${i}.smr_start`,'Начало СМР раздела','date')}${field(`projects.${i}.smr_end`,'Окончание СМР раздела','date')}${field(`projects.${i}.pnr_start`,'Начало ПНР раздела','date')}${field(`projects.${i}.pnr_end`,'Окончание ПНР раздела','date')}${select(`projects.${i}.form_set`,'Комплект форм',Object.fromEntries(templateSets.map(v=>[v,v])))}</div></div>`).join('')+`<button class="secondary add-project" data-action="add-project">${icon('plus')}Добавить раздел</button>`}</section>`;}
-function projectSelector(){return `<label class="field"><span>Рабочий раздел</span><select id="project-select"><option value="">Выберите раздел…</option>${state.projects.filter(p=>p.id).map(p=>option(p.id,p.code+' «'+p.name+'»',projectId)).join('')}</select></label>`;}
-function rdPage(){return title('Рабочая документация','Разделы и файлы рабочей документации.','Источники')+projectsPanel()+(projectId&&currentUser?.role!=='viewer'?'<div class="toolbar"><button type="button" class="secondary" data-open-write-previews>Предпросмотры изменений</button></div>':'')+`<section data-astryx-section><div class="card-title">${icon('upload')}<h3>Файлы рабочей документации</h3></div><p class="hint">В ZIP эти файлы попадут в папку «Рабочая документация». Сначала сохраните карточку и выберите раздел.</p>${uploadZone('file-input','Добавить файлы РД',{multiple:true})}<ul class="file-list">${pending.map((f,i)=>`<li><span>${esc(f.name)} <small>ожидает сохранения</small></span><button class="ghost" data-remove-file="${i}">Убрать</button></li>`).join('')}${(pdata?.attachments||[]).filter(a=>a.doc_type==='rd').map(a=>`<li><span><button class="record-name" data-original="${a.id}">${esc(a.original_name)}</button><br><small>${a.doc_date?esc(displayTableDate(a.doc_date)):'Дата документа не указана'}</small></span><span class="pill" tabindex="0" title="Оригинал сохранён в локальном архиве и связан с разделом. Это не означает проверку документа или включение в ZIP выпусков.">Оригинал сохранён</span></li>`).join('')}</ul></section>`+(pdata?'<div id="source-files-app"></div>':'');}
+// Разделы перечисляются по обозначению; тот же порядок задаёт автоматический выбор.
+function orderedSections(projects){return (projects||[]).filter(p=>p.id).slice().sort((a,b)=>String(a.section_code||'').localeCompare(String(b.section_code||''),'ru',{numeric:true,sensitivity:'base'})||a.id-b.id);}
+function projectSelector(){return `<label class="field"><span>Рабочий раздел</span><select id="project-select"><option value="">Выберите раздел…</option>${orderedSections(state.projects).map(p=>option(p.id,p.code+' «'+p.name+'»',projectId)).join('')}</select></label>`;}
+function rdPage(){return title('Рабочая документация','Разделы и файлы рабочей документации.','Источники')+projectsPanel()+(projectId&&currentUser?.role!=='viewer'?'<div class="toolbar"><button type="button" class="secondary" data-open-write-previews>Предпросмотры изменений</button></div>':'')+`<section data-astryx-section><div class="card-title">${icon('upload')}<h3>Файлы рабочей документации</h3></div><p class="hint">В ZIP эти файлы попадут в папку «Рабочая документация». Сначала сохраните карточку и выберите раздел.</p>${uploadZone('file-input','Добавить файлы РД',{multiple:true})}<ul class="file-list">${pending.map((f,i)=>`<li><span>${esc(f.name)} <small>ожидает сохранения</small></span><button class="ghost" data-remove-file="${i}">Убрать</button></li>`).join('')}${(pdata?.attachments||[]).filter(a=>a.doc_type==='rd').map(a=>`<li><span><div class="file-line">${typeof previewAttachmentButton==='function'?previewAttachmentButton(a.id):''}<button class="record-name" data-original="${a.id}">${esc(a.original_name)}</button></div><small>${a.doc_date?esc(displayTableDate(a.doc_date)):'Дата документа не указана'}</small></span><span class="pill" tabindex="0" title="Оригинал сохранён в локальном архиве и связан с разделом. Это не означает проверку документа или включение в ZIP выпусков.">Оригинал сохранён</span></li>`).join('')}</ul></section>`+(pdata?'<div id="source-files-app"></div>':'');}
 function projectGuard(){return `<section data-astryx-section><div class="card-title">${icon('plus')}<h3>${state.object.id?'Выберите рабочий раздел':'Сначала выберите объект'}</h3></div><p>${!state.object.id?'Выберите объект на вкладке «Обзор».':state.projects.some(p=>p.id)?'Выберите рабочий раздел на вкладке «Обзор».':'Добавьте раздел РД, чтобы сохранять работы и документы.'}</p>${state.object.id&&!state.projects.some(p=>p.id)?'<button data-view="rd">Добавить раздел РД</button>':'<button data-view="overview">Открыть обзор</button>'}</section>`;}
 function resourcesPage(){
  const descriptions={list:'Спецификация ресурсов раздела.',incoming:'Входной контроль ресурсов.',facts:'Факт монтажа по ресурсам раздела.'};
@@ -483,7 +509,7 @@ function sourceTypeOptions(value='contract'){return Object.entries(sourceTypeNam
 function openSourceFileCard(id){
  const file=pdata.source_files?.find(a=>a.id===id)||pdata.attachments.find(a=>a.id===id);if(!file)return;
  openEditor('manual');editorWindow.setTitle('Исходный файл');
- $('#editor-content').innerHTML=`<h3>${esc(file.original_name||file.title)}</h3><p>${esc(sourceTypeNames[sourceType(file)]||'Другой файл')}</p><div class="toolbar"><button type="button" data-original="${file.id}">Скачать файл</button><button type="button" class="secondary danger" data-file-delete="${file.id}">Удалить</button></div>`;
+ $('#editor-content').innerHTML=`<h3>${esc(file.original_name||file.title)}</h3><p>${esc(sourceTypeNames[sourceType(file)]||'Другой файл')}</p><div class="toolbar">${typeof previewAttachmentButton==='function'?previewAttachmentButton(file.id):''}<button type="button" data-original="${file.id}">Скачать файл</button><button type="button" class="secondary danger" data-file-delete="${file.id}">Удалить</button></div>`;
 }
 let filePlan=null;
 async function previewFiles(purpose,attachmentId=null){
@@ -551,11 +577,12 @@ async function loadProject(pid,activate=false){
  }catch(error){const select=$('#project-select');if(select){select.value=projectId||'';select.dispatchEvent(new Event('smart-sync'));}throw error;}
  finally{restoreTables();}
 }
-async function loadObject(id){
+async function loadObject(id,{activate=false}={}){
  try{
   const next=await api('/api/workspace'+(id?'?object_id='+id:''));
-  const current=next.projects.find(p=>p.id===meta.active_project_id);
-  await loadProject(current?.id||null);
+  const active=next.projects.find(p=>p.id===meta.active_project_id);
+  const current=active||orderedSections(next.projects)[0];
+  await loadProject(current?.id||null,activate&&!active);
   state=next;authorityUploads.clear();orgIndex=0;pending=[];dirty=false;formDirty=false;
   $('#object-select').value=state.object.id||'';render();
  }catch(error){$('#object-select').value=state.object.id||'';$('#object-select').dispatchEvent(new Event('smart-sync'));throw error;}
@@ -584,7 +611,7 @@ async function exportHandoff(name){if(dirty)throw Error('Сначала сохр
 function downloadJson(value,name){const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function downloadRelease(id){const r=await fetch('/api/download?project_id='+projectId+'&release_id='+id,{headers:{'X-ITD-Token':token}});if(!r.ok)throw Error((await r.json()).error);const blob=await r.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;const rel=pdata.releases.find(x=>x.id===id);const ext=(rel?.path||'').match(/\.[A-Za-z0-9]+$/)?.[0]||'.docx';a.download=((rel?.title||'Документ').replace(/[\\/:*?"<>|]/g,'').trim()||'Документ')+ext;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 document.addEventListener('input',e=>{const el=e.target;if(el.closest('#act-form')&&el.name==='date_signed')updateActAutomaticValues();if(el.closest('#entry-form, #incoming-day-form, #act-form, #fact-form, #manual-form, #review-form'))formDirty=true;if(el.dataset.path){put(el.dataset.path,el.type==='checkbox'?Number(el.checked):el.dataset.path.endsWith('order_attachment_id')?(el.value?Number(el.value):null):el.value||null);}if(el.id==='object-search'){const tiles=[...document.querySelectorAll('[data-object-search]')];tiles.forEach(tile=>tile.hidden=!tile.dataset.objectSearch.includes(el.value.toLowerCase()));$('#object-empty').hidden=tiles.length===0||tiles.some(tile=>!tile.hidden);}});
-document.addEventListener('change',e=>{const el=e.target;if(el.closest('#entry-form, #incoming-day-form, #act-form, #fact-form, #manual-form, #review-form'))formDirty=true;if(el.dataset.array){let old=get(el.dataset.array)||[];put(el.dataset.array,el.checked?[...old,el.value]:old.filter(v=>v!==el.value));render();}if(el.dataset.control&&el.checked){put('object.control_self',el.dataset.control==='self'?1:0);put('object.control_external',el.dataset.control==='external'?1:0);render();}if(['object.developer_functions','object.control_self','object.control_external','object.author_supervision'].includes(el.dataset.path)){render();}if(el.id==='object-select')action(async()=>{if((dirty||formDirty)&&!await confirmWorkspace('Есть несохранённые изменения. Перейти к другому объекту?')){el.value=state.object.id||'';return;}await loadObject(el.value);navigate(state.object.id?'overview':'object');});if(el.id==='project-select')action(async()=>{if(formDirty){el.value=projectId||'';throw Error('Сначала сохраните запись или отмените ввод в форме ниже.');}if(pending.length&&projectId&&Number(el.value)!==projectId)throw Error('Сначала сохраните ожидающие файлы в выбранном разделе или уберите их из списка.');await loadProject(el.value,true);render();});if(el.id==='file-input')addFiles(el.files);if(el.id==='act-type')renderActFields(el.value);if(el.matches('#act-form [name=resource_ids]'))el.dataset.manualChoice='1';if(el.closest('#act-form')&&['entry_ids','fact_ids'].includes(el.name))syncLinkedActResources();});
+document.addEventListener('change',e=>{const el=e.target;if(el.closest('#entry-form, #incoming-day-form, #act-form, #fact-form, #manual-form, #review-form'))formDirty=true;if(el.dataset.array){let old=get(el.dataset.array)||[];put(el.dataset.array,el.checked?[...old,el.value]:old.filter(v=>v!==el.value));render();}if(el.dataset.control&&el.checked){put('object.control_self',el.dataset.control==='self'?1:0);put('object.control_external',el.dataset.control==='external'?1:0);render();}if(['object.developer_functions','object.control_self','object.control_external','object.author_supervision'].includes(el.dataset.path)){render();}if(el.id==='object-select')action(async()=>{if((dirty||formDirty)&&!await confirmWorkspace('Есть несохранённые изменения. Перейти к другому объекту?')){el.value=state.object.id||'';return;}await loadObject(el.value,{activate:true});navigate(state.object.id?'overview':'object');});if(el.id==='project-select')action(async()=>{if(formDirty){el.value=projectId||'';throw Error('Сначала сохраните запись или отмените ввод в форме ниже.');}if(pending.length&&projectId&&Number(el.value)!==projectId)throw Error('Сначала сохраните ожидающие файлы в выбранном разделе или уберите их из списка.');await loadProject(el.value,true);render();});if(el.id==='file-input')addFiles(el.files);if(el.id==='act-type')renderActFields(el.value);if(el.matches('#act-form [name=resource_ids]'))el.dataset.manualChoice='1';if(el.closest('#act-form')&&['entry_ids','fact_ids'].includes(el.name))syncLinkedActResources();});
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.closest('#account-page,#prompt-dialog,#login-dialog'))return;
  if(b.hasAttribute('data-open-knowledge')||b.hasAttribute('data-dialog-close')||b.closest('#knowledge-dialog,#write-preview-dialog')||b.hasAttribute('data-open-write-previews'))return;
  if(b.id==='account-open')return;
@@ -610,7 +637,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  }
  if(b.dataset.view){navigate(b.dataset.view);return;}
  if(b.dataset.editor){openEditor(b.dataset.editor);return;}
- if(b.dataset.openObject){action(async()=>{if((dirty||formDirty)&&!await confirmWorkspace('Оставить несохранённые изменения?'))return;await loadObject(b.dataset.openObject);navigate('overview');});return;}
+ if(b.dataset.openObject){action(async()=>{if((dirty||formDirty)&&!await confirmWorkspace('Оставить несохранённые изменения?'))return;await loadObject(b.dataset.openObject,{activate:true});navigate('overview');});return;}
  const a=b.dataset.action;
  if(a==='objects'){navigate('objects');return;}
  if(a==='close-editor'){closeEditor();return;}
@@ -631,7 +658,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const form=e.target;co
 
 window.addEventListener('beforeunload',e=>{if(dirty||formDirty){e.preventDefault();e.returnValue='';}});
 async function startWorkspace(){window.ITDDesign?.setLoading(true);checkDatabaseStatus();setInterval(checkDatabaseStatus,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDatabaseStatus();});
-try{await refreshMeta();const active=meta.projects.find(p=>p.id===meta.active_project_id);await loadObject(active?.object_id||null);const params=new URLSearchParams(location.search),view=params.get('view');navigate(['objects','overview','object','participants','rd','permits','documents','registry','schemes','templates','work','incoming','journal','cable','facts','check','delivery','resources','ojr','remarks','notifications','tasks','package-sets','account'].includes(view)?view:state.object.id?'overview':(meta.objects.length||currentUser?.role==='viewer')?'objects':'object');const remark=Number(params.get('remark'));if(remark>0&&typeof openRemark==='function')action(()=>openRemark(remark));}catch(e){if(e.fields)showWorkspaceErrors(e.fields);notice(e.message);$('#content').textContent='Не удалось открыть базу. Проверьте подключение к серверу.';}finally{window.ITDDesign?.setLoading(false);if(typeof startNotifications==='function')startNotifications();}}
+try{await Promise.all([refreshMeta(),typeof loadPreviewCapabilities==='function'?loadPreviewCapabilities():null]);const active=meta.projects.find(p=>p.id===meta.active_project_id);await loadObject(active?.object_id||null);const params=new URLSearchParams(location.search),view=params.get('view');navigate(['objects','overview','object','participants','rd','permits','documents','registry','schemes','templates','work','incoming','journal','cable','facts','check','delivery','resources','ojr','remarks','notifications','tasks','package-sets','account'].includes(view)?view:state.object.id?'overview':(meta.objects.length||currentUser?.role==='viewer')?'objects':'object');const remark=Number(params.get('remark'));if(remark>0&&typeof openRemark==='function')action(()=>openRemark(remark));}catch(e){if(e.fields)showWorkspaceErrors(e.fields);notice(e.message);$('#content').textContent='Не удалось открыть базу. Проверьте подключение к серверу.';}finally{window.ITDDesign?.setLoading(false);if(typeof startNotifications==='function')startNotifications();}}
 startAccount();
 
 

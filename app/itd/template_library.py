@@ -124,6 +124,45 @@ def by_code(code: str) -> dict | None:
     return next((item for item in load()['templates'] if item.get('code') == code), None)
 
 
+_BUNDLE_MILESTONE = {
+    'МИНСТРОЙ_344_АОГРО': '344_пр_1',
+    'МИНСТРОЙ_344_АРООКС': '344_пр_2',
+    'МИНСТРОЙ_344_АОСР': '344_пр_3',
+    'МИНСТРОЙ_344_АООК': '344_пр_4',
+    'МИНСТРОЙ_344_АОУСИТО': '344_пр_5',
+}
+
+
+def bundle_catalog_code(form_set: str, original_name: str) -> str | None:
+    """Шифр каталога для штатного имени файла из архива поставки; иначе None.
+
+    Правило имён книги «Формы ИД»: старые имена МИНСТРОЙ_344_*, И_1_13_07_*
+    и СП_77_А_* соответствуют шифрам 344_пр_*, И_1.13-07_* и
+    СП_77.13330.2016_А.* каталога templates.json.
+    """
+    stem = original_name.removesuffix('.docx').removesuffix('.xlsx')
+    if stem in _BUNDLE_MILESTONE:
+        return _BUNDLE_MILESTONE[stem]
+    if stem.startswith('И_1_13_07_'):
+        return 'И_1.13-07_' + stem.rsplit('_', 1)[-1].lstrip('0')
+    if stem.startswith('СП_77_А_'):
+        return 'СП_77.13330.2016_А.' + stem.rsplit('_', 1)[-1]
+    return None
+
+
+def covered_by_catalog(form_set: str, original_name: str, directory) -> bool:
+    """True, если штатный шаблон уже покрывается записью каталога с файлом."""
+    code = bundle_catalog_code(form_set, original_name)
+    if code is None:
+        return False
+    entry = by_code(code)
+    if entry is None:
+        return False
+    if entry['group'].replace('/', '_') != form_set.replace('/', '_'):
+        return False
+    return Path(directory, entry['filename']).is_file()
+
+
 def fields(filename: str) -> dict:
     entry = get(filename)
     return deepcopy(entry['fields']) if entry else {}

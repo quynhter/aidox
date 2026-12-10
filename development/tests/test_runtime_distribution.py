@@ -96,12 +96,13 @@ class RuntimeDistributionTests(unittest.TestCase):
                     self.assertEqual(json.load(response)['database'], 'ready')
                 self.assertTrue(database.is_file())
                 self.assertTrue(database.with_name('itd.db.accounts.sqlite3').is_file())
-                self.assertEqual(len(list(templates.glob('TPL_*.docx'))), 35)
+                # Пользовательские шаблоны архива покрытия каталогом templates.json:
+                # отдельный порядок TPL_* не создаётся, форма подключается при создании документа.
+                self.assertEqual(len(list(templates.glob('TPL_*.docx'))), 0)
                 self.assertEqual((templates / 'ОЖР.docx').read_bytes(), (ROOT / 'app/templates/ОЖР.docx').read_bytes())
                 with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as db:
-                    installed = db.execute('SELECT form_set, count(*) FROM document_templates GROUP BY form_set').fetchall()
-                self.assertEqual(dict(installed), {'И 1.13-07': 25, 'Приказ Минстроя №344_пр': 5,
-                                                   'СП 77.13330.2016': 5})
+                    installed = db.execute('SELECT count(*) FROM document_templates').fetchone()[0]
+                self.assertEqual(installed, 0)
                 self.assertFalse((root / 'development').exists())
                 self.assertFalse((Path(temporary) / 'db').exists())
             finally:

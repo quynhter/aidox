@@ -1,11 +1,15 @@
 import contextlib
 import errno
 import io
+import os
 from pathlib import Path
 import socket
 import tempfile
 import unittest
 from unittest.mock import patch
+
+# Юнит-тесты запускают serve() напрямую; консольный журнал им не нужен.
+os.environ.setdefault('ITD_LOG_CONSOLE', '0')
 
 from itd.web import WorkspaceServer, create_server, serve
 

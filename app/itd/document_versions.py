@@ -26,12 +26,36 @@ def released_linked_people(c, pid, version):
     return linked, pending or bool((version['snapshot'] or {}).get('_representative_links_pending'))
 
 
+def display_placeholder(value):
+    """Показывает пропуск черновика тире в карточке версии.
+
+    В снимке остаётся служебный маркер: по нему видно, что поле не было
+    заполнено при выпуске. Подмена выполняется только при чтении для показа,
+    поэтому сохранённый снимок и выпущенные документы не переписываются.
+    """
+    if isinstance(value, str):
+        return value.replace('[УТОЧНИТЬ]', '—')
+    if isinstance(value, list):
+        return [display_placeholder(item) for item in value]
+    if isinstance(value, dict):
+        return {key: display_placeholder(item) for key, item in value.items()}
+    return value
+
+
+def shown(items):
+    """Версии в виде для карточки: маркеры пропусков заменяются тире."""
+    for version in items:
+        if version['snapshot'] is not None:
+            version['snapshot'] = display_placeholder(version['snapshot'])
+    return items
+
+
 def display_versions(c, pid, aid):
     result = versions(c, pid, aid)
     if result and result[-1]['release_id']:
         version = result[-1]
         version['signers'] = with_linked_signers(version['signers'], released_linked_people(c, pid, version)[0])
-    return result
+    return shown(result)
 
 
 def required_roles(c, aid):
@@ -106,7 +130,8 @@ def card(c,aid):
 
 
 def decode(row):
-    return {**dict(row),'card':json.loads(row['card_json']),'signers':json.loads(row['signers_json']),'snapshot':json.loads(row['snapshot_json']) if row['snapshot_json'] else None}
+    return {**dict(row),'card':json.loads(row['card_json']),'signers':json.loads(row['signers_json']),
+            'snapshot':json.loads(row['snapshot_json']) if row['snapshot_json'] else None}
 
 
 def versions(c,pid,aid):
@@ -439,7 +464,7 @@ def regenerate(c, pid, data, templates_dir):
     from .storage import publish_stored
     published = publish_stored(c,rid,selected['card'].get('filename_title') or form['name'],
                                selected=selected['id']==items[-1]['id'])
-    return {'versions': versions(c, pid, act['id']), 'release_id': rid, 'output': published['output']}
+    return {'versions': shown(versions(c, pid, act['id'])), 'release_id': rid, 'output': published['output']}
 
 
 

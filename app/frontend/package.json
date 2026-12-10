@@ -15,8 +15,11 @@
     "@astryxdesign/theme-stone": "0.7.15",
     "@astryxdesign/theme-y2k": "0.7.15",
     "@stylexjs/stylex": "0.19.2",
+    "docx-preview": "^0.4.1",
+    "papaparse": "^5.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "xlsx-viewer": "^1.1.5"
   },
   "devDependencies": {
     "@astryxdesign/cli": "0.7.15",

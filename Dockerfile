@@ -13,9 +13,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     ITD_TEMPLATE_BUNDLE=/srv/itd/itd-forms.zip \
     ITD_PUBLIC_ORIGIN=http://127.0.0.1:8765
 WORKDIR /srv/itd
-# LibreOffice supplies DOCX previews; fonts cover Cyrillic document templates.
+# LibreOffice supplies DOCX/XLSX previews; fonts cover Cyrillic document templates.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libreoffice-writer fonts-dejavu-core fonts-liberation \
+    && apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc fonts-dejavu-core fonts-liberation \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 itd \
     && useradd --uid 10001 --gid itd --create-home itd
