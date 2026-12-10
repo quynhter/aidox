@@ -158,10 +158,10 @@ function GroupedNav({view,go,assistant}){
  React.useEffect(()=>{setOpen(current=>{const next={...current};if(DOC_VIEWS.includes(view))next.docs=true;if(JOURNAL_ACTIVE.includes(view))next.journals=true;return next.docs===current.docs&&next.journals===current.journals?current:next;});},[view]);
  const collapsed=(key)=>({isCollapsed:!open[key],onCollapsedChange:isCollapsed=>setOpen(current=>({...current,[key]:!isCollapsed}))});
  return <SideNav className="workspace-nav" aria-label="Рабочее пространство" footer={<WorkspaceStatus/>} collapsible resizable={{defaultWidth:244,minWidth:160,maxWidth:340,autoSaveId:"itd.workspace.nav"}}>
-  <SideNavItem label="Обзор" icon={navIcon('home')} isSelected={view==='overview'} onClick={()=>go('overview')}/>
+  <SideNavItem label="Обзор" icon={navIcon('overview')} isSelected={view==='overview'} onClick={()=>go('overview')}/>
   <SideNavItem label="Задачи" icon={navIcon('check')} isSelected={view==='tasks'} onClick={()=>go('tasks')}/>
   <SideNavSection title="Объект">
-   <SideNavItem label="Объект" icon={navIcon('building')} isSelected={view==='object'} onClick={()=>go('object')}/>
+   <SideNavItem label="Объект" icon={navIcon('organisation')} isSelected={view==='object'} onClick={()=>go('object')}/>
    <SideNavItem label="Разделы РД" icon={navIcon('file')} isSelected={view==='rd'} onClick={()=>go('rd')}/>
    <SideNavItem label="Участники" icon={navIcon('user')} isSelected={view==='participants'} onClick={()=>go('participants')}/>
   </SideNavSection>
