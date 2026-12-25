@@ -204,10 +204,12 @@ def cli_policy(args):
 
 WEB_READS = {
     '/api/status': 'viewer', '/api/bootstrap': 'viewer', '/api/workspace': 'viewer',
+    '/api/change-epoch': 'viewer',
     '/api/project': 'viewer', '/api/context': 'viewer', '/api/knowledge': 'viewer',
     '/api/configuration': 'editor', '/api/download': 'editor', '/api/original': 'editor',
     '/api/preview': 'editor', '/api/preview/status': 'viewer',
     '/api/package': 'editor',
+    '/api/quality-package': 'editor',
     '/api/journal-docx': 'viewer', '/api/journal-forms': 'viewer',
     '/api/remarks': 'viewer', '/api/remark': 'viewer', '/api/remark-csv': 'viewer',
     '/api/remark-statuses': 'viewer', '/api/remark-file': 'viewer', '/api/notifications': 'viewer',
@@ -217,6 +219,7 @@ WEB_READS = {
     '/api/package-sets': 'viewer', '/api/package-set': 'viewer',
     '/api/package-set-targets': 'viewer', '/api/package-set/csv': 'viewer',
     '/api/overview': 'viewer',
+    '/api/statistics': 'viewer',
 }
 
 ACCOUNT_POLICIES = {
@@ -232,6 +235,7 @@ ACCOUNT_POLICIES = {
 WEB_POSTS = {
     '/api/configuration/preview', '/api/save', '/api/activate', '/api/upload',
     '/api/incoming-day', '/api/entry', '/api/action', '/api/review', '/api/fact',
+    '/api/quality-unlink', '/api/quality-ocr',
     '/api/work-fact', '/api/fact-status', '/api/quality', '/api/act', '/api/generate',
     '/api/registry/export', '/api/statement', '/api/ojr-title', '/api/files/plan',
     '/api/templates/inspect', '/api/templates/save', '/api/templates/delete', '/api/templates/download', '/api/scheme-save', '/api/files/apply', '/api/files/recover', '/api/versions/list', '/api/versions/ensure',

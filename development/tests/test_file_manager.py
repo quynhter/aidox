@@ -19,7 +19,8 @@ class FileManagerTests(unittest.TestCase):
             obj=add_object(c,'Объект')
             self.pid=add_project(c,object_id=obj,section_code='СПС',code='РД',name='Раздел')
             self.other=add_project(c,object_id=obj,section_code='АОВ',code='РД2',name='Другой')
-        self.folder=self.root/'ИТД'/'Объект'/'СПС'/'Исходные файлы'
+        # Единое дерево storage: папка объекта по ID, раздел по обозначению.
+        self.folder=self.root/'storage'/str(obj)/'СПС'/'Исходные файлы'
 
     def add(self,name='Договор.pdf',kind='contract',content=b'contract',publish=True):
         source=self.root/name;source.write_bytes(content)
@@ -118,7 +119,7 @@ class FileManagerTests(unittest.TestCase):
     def test_check_imports_new_files_removes_missing_and_preserves_rd_type(self):
         aid,visible,archived=self.add();visible.unlink()
         added=self.folder/'Сертификат.pdf';added.write_bytes(b'new quality')
-        rd=self.folder.parent/'Рабочая документация';rd.mkdir();(rd/'Чертёж.pdf').write_bytes(b'new rd')
+        rd=self.folder.parent/'06_РД';rd.mkdir();(rd/'Чертёж.pdf').write_bytes(b'new rd')
         p=self.plan();self.assertEqual(len(p['plan']['actions']),3)
         self.apply(p,{str(added.relative_to(self.root)):'quality'})
         self.assertFalse(archived.exists());self.assertTrue(added.exists())
@@ -181,7 +182,7 @@ class FileManagerTests(unittest.TestCase):
         visible.rename(stage/'0-0')
         with connect(self.db) as c:before='\n'.join(c.iterdump())
         for pid in (self.pid, self.pid+999):
-            with self.assertRaisesRegex(ValueError, 'Сначала выполните восстановление' if pid==self.pid else 'Выберите раздел'):
+            with self.assertRaisesRegex(ValueError, 'Сначала выполните восстановление' if pid==self.pid else 'Раздел РД не найден'):
                 make_plan(self.db,pid)
             with connect(self.db) as c:self.assertEqual(before,'\n'.join(c.iterdump()))
             self.assertFalse(visible.exists());self.assertEqual((stage/'0-0').read_bytes(),archived.read_bytes())

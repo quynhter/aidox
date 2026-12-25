@@ -84,10 +84,9 @@ main.no-sidebar{grid-template-columns:minmax(0,1fr)}.main-content{min-width:0;wi
 .summary-grid{gap:16px}.summary-grid>div{text-align:left;background:var(--surface);border-color:var(--line);padding:20px;border-radius:var(--radius-container)}.summary-grid strong{font-size:28px;color:var(--ink)}
 
 .journey-link{color:var(--ink);background:none;font-size:14px}.journey-link:hover{background:var(--subtle)}
-.object-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px}.object-tile{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-container);padding:24px;min-height:210px;text-align:left}.object-tile:hover{background:var(--surface);border-color:var(--color-border-emphasized);transform:none;box-shadow:var(--shadow-low,none)}.tile-icon{background:var(--subtle);color:var(--ink)}.tile-link{color:var(--ink)}
 .callout,.act-auto-block{background:var(--subtle);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-container);padding:16px}
 .file-drop,.dropzone{background:var(--subtle);border:1px dashed var(--color-border-emphasized);border-radius:var(--radius-container);padding:28px 20px;text-align:center}.file-drop.drag{outline:2px solid var(--ink);outline-offset:2px}.file-drop .toolbar{justify-content:center;margin-top:16px}.drop-icon{color:var(--muted)}.file-drop .drop-icon .astryx-icon[data-size="lg"]{width:24px;height:24px;font-size:24px}
-.ux-disclosure,.rep{border-color:var(--line)}.ux-disclosure>summary{background:var(--surface);padding:16px;font-size:14px;border-radius:var(--radius-container);color:var(--ink)}.ux-disclosure[open]>summary{border-bottom:1px solid var(--line);border-radius:var(--radius-container) var(--radius-container) 0 0}.disclosure-body{padding:16px}
+.ux-disclosure,.rep{border-color:var(--line)}.ux-disclosure>summary{background:var(--surface);padding:16px;font-size:14px;border-radius:var(--radius-container);color:var(--ink)}.ux-disclosure[open]>summary{border-bottom:1px solid var(--line);border-radius:var(--radius-container) var(--radius-container) 0 0}
 .org-list button{background:var(--surface);border-color:var(--line);color:var(--ink);border-radius:var(--radius-element);text-align:left}.org-list button.selected{background:var(--subtle);border-color:var(--color-border-emphasized)}
 .workspace-dialog{padding:0;width:min(840px,calc(100vw - 40px));max-height:90dvh;border:1px solid var(--line);border-radius:var(--radius-container);background:var(--color-background-popover);color:var(--ink);box-shadow:var(--shadow-high)}.workspace-dialog::backdrop{background:var(--color-overlay)}.workspace-dialog--wide{width:min(1080px,calc(100vw - 40px))}
 .workspace-dialog .dialog-bar{padding:20px 24px;min-height:68px;background:var(--color-background-popover);color:var(--ink);border-bottom:1px solid var(--line);align-items:center;gap:16px}.dialog-title{font-size:18px;font-weight:600;line-height:1.5}.dialog-title:focus,.dialog-title:focus-visible{outline:none}.dialog-tools{display:flex;align-items:center;gap:8px}.dialog-content{padding:24px}.workspace-dialog>.dialog-footer{padding:16px 24px;background:var(--color-background-popover);border-color:var(--line)}
@@ -102,7 +101,7 @@ main.no-sidebar{grid-template-columns:minmax(0,1fr)}.main-content{min-width:0;wi
 html[data-focus-quiet] :is(:focus,:focus-visible,:focus-within){outline:none!important}
 
 @media(max-width:1100px){.header-actions{gap:4px}}
-@media(max-width:760px){.context{align-items:end;gap:12px}.context .smart-input{font-size:13px}main,main.no-sidebar{display:block}.title-row h1{font-size:22px}.grid,.grid.three{grid-template-columns:1fr;gap:16px}.object-cards{grid-template-columns:1fr}.quick-actions{gap:8px}.section-toolbar{flex-wrap:wrap}.section-toolbar>.field{flex-basis:100%;max-width:none}.summary-grid{gap:8px}.summary-grid>div{padding:14px 10px}.table-pagination>div{gap:12px}.workspace-dialog,.workspace-dialog--wide{width:calc(100vw - 16px);max-height:94dvh}.workspace-dialog .dialog-bar{padding:16px;gap:8px}.dialog-content{padding:16px}.workspace-dialog>.dialog-footer{padding:16px}.dialog-tools{gap:4px}.document-actions,.journal-tasks{grid-template-columns:1fr}#sidebar{margin-bottom:20px}.table-pagination nav{max-width:100%;flex-wrap:wrap}}
+@media(max-width:760px){.context{align-items:end;gap:12px}.context .smart-input{font-size:13px}main,main.no-sidebar{display:block}.title-row h1{font-size:22px}.grid,.grid.three{grid-template-columns:1fr;gap:16px}.quick-actions{gap:8px}.section-toolbar{flex-wrap:wrap}.section-toolbar>.field{flex-basis:100%;max-width:none}.summary-grid{gap:8px}.summary-grid>div{padding:14px 10px}.table-pagination>div{gap:12px}.workspace-dialog,.workspace-dialog--wide{width:calc(100vw - 16px);max-height:94dvh}.workspace-dialog .dialog-bar{padding:16px;gap:8px}.dialog-content{padding:16px}.workspace-dialog>.dialog-footer{padding:16px}.dialog-tools{gap:4px}.document-actions,.journal-tasks{grid-template-columns:1fr}#sidebar{margin-bottom:20px}.table-pagination nav{max-width:100%;flex-wrap:wrap}}
 @media(max-width:480px){.header-actions{gap:0}.header-actions button{font-size:12px}.dialog-tools button:not([data-dialog-close]){display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 [hidden]{display:none!important}
@@ -117,6 +116,12 @@ button.account-avatar{width:36px;height:36px;min-height:36px;border-radius:50%;p
 .select-island{min-width:0;width:100%;overflow:visible;padding:1px}
 .field:has(>.select-island){overflow:visible}
 .astryx-button,button[data-primitive^="button-"]{height:36px;min-height:36px;box-sizing:border-box;padding-block:0;line-height:20px;font-size:13px}
+/* Legacy-стиль требует min-height:44px для всех кнопок в формах аккаунта и окна входа.
+   Обычным кнопкам выше возвращает 36 px, но у триггера Astryx Selector нет ни своего
+   класса, ни data-primitive, и требование проходит насквозь: рамка выпадающего списка
+   растягивается до 60 px, а соседние поля остаются 36 px. Триггер получает естественную
+   высоту внутри острова, поэтому рамка снова держит общую высоту элемента 36 px. */
+.select-island button{height:auto;min-height:0}
 .data-table-controls>button,.data-table-controls input[data-filter="search"],.data-table-filters>button,.data-table-filters>.choice{height:36px;min-height:36px}
 .section-toolbar,.data-table-controls,.data-table-filters{align-items:flex-end}
 .data-table-footer{border:1px solid var(--line);border-top:0;border-radius:0 0 var(--radius-container) var(--radius-container);background:var(--surface)}
@@ -146,15 +151,21 @@ th,.astryx-table-header-cell{text-align:center!important}
 .astryx-table-body .astryx-table-cell:first-child:has(.astryx-checkbox-input)>div{width:100%;justify-content:center}
 .astryx-table-header-cell[data-column-key="__xds_selection"] .astryx-checkbox-input,
 .astryx-table-body .astryx-table-cell:first-child:has(.astryx-checkbox-input) .astryx-checkbox-input{margin-inline:auto}
+/* Сортировка оборачивает содержимое заголовка в триггер контекстного меню с
+   position:relative, и абсолютно позиционированная ручка изменения ширины
+   привязывается к этой обёртке (шириной с содержимым ячейки), а не к самой
+   ячейке: полоса и её линия смещаются внутрь столбца на величину
+   внутреннего отступа и оказываются не на границе столбцов, а за значком
+   сортировки. Компенсация отрицательным отступом, равным отступу ячейки
+   (spacing-3, плотность balanced), возвращает ручку к границе столбца;
+   контекстное меню заголовка не затрагивается. */
+.astryx-data-grid thead th>div>[data-resize-handle]{inset-inline-end:calc(-1*var(--spacing-3))!important}
 .table-scroll .table-sized th{background:var(--subtle);font-size:12px;font-weight:600}
 .table-scroll .table-sized .table-fill{padding:0}
 .table-scroll td.empty{height:100px}
 #content h1:focus{outline:none}
 @media(max-width:760px){.context{gap:8px}.header-actions{gap:4px}}
 
-.object-tile{display:flex;flex-direction:column;align-items:flex-start;gap:14px;white-space:normal;overflow:hidden}
-.object-tile>strong{display:block;max-width:100%;overflow-wrap:anywhere;font-size:16px;line-height:1.6}
-.object-tile .tile-link{margin-top:auto;display:inline-flex;align-items:center;gap:6px}
 /* Keep Astryx SideNavItem single-line ellipsis and full accessible labels. */
 
 /* Actual Astryx Table and its stateful plugins own browsing geometry. */
@@ -179,7 +190,9 @@ body[data-role="viewer"] .astryx-data-toolbar button,body[data-role="viewer"] .a
 
 /* Shared settings, login, feedback and disclosure spacing. */
 .profile-source{display:none}.account-control .account-avatar>span{display:contents}
-.itd-dialog{color:var(--ink);background:var(--color-background-popover);box-shadow:0 12px 24px var(--color-shadow)}
+/* Мост не даёт самому окну Astryx прокручиваться: тело окна прокручивается
+   внутри #editor-content, иначе получаются два ползунка подряд. */
+.itd-dialog{color:var(--ink);background:var(--color-background-popover);box-shadow:0 12px 24px var(--color-shadow);overflow:hidden}
 .dialog-bridge-source{display:contents!important}
 body[data-auth="pending"]>.itd-dialog{visibility:visible}
 .itd-dialog [data-native-content]{min-width:0}
@@ -187,15 +200,18 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
 #login-form>p,#login-form>button{margin:0}
 .account-section form>button{justify-self:start}
 .disclosure-adapter{min-width:0;border:1px solid var(--line);border-radius:var(--radius-container);padding:var(--workspace-padding);margin:0}
-.disclosure-adapter .disclosure-body{padding:12px 0 0}
-.disclosure-adapter [data-native-content]>.grid{padding-top:12px}
+/* React-панели (Исходные файлы, монтаж по ресурсу, группы проверки, состав
+   комплекта) повторяют окантовку и боковые отступы нативных сворачиваемых
+   окон: текст заголовка и содержимое не начинаются у самой границы и у края
+   подсветки фона. Вложенные строковые переключатели («Подробности», «История»)
+   остаются без рамки, как нативные .ux-row-source. */
+.collapsible-panel{min-width:0;border:1px solid var(--line);border-radius:var(--radius-container);background:var(--surface);padding:var(--workspace-padding);margin:0}
 .banner-slot{margin:0 0 12px;min-width:0}
 .banner-slot:empty{display:none}
 #editor-dialog>.banner-slot{margin:12px 20px 0}
 #actions .footer-right{align-items:center;margin:0}
 .clickable-card-host{min-width:0}.clickable-card-content{display:grid;gap:12px;overflow-wrap:anywhere}
 .clickable-card-content strong{font-size:15px;line-height:1.5;font-weight:600}
-.clickable-card-content .tile-link{font-size:13px;margin-top:4px}
 .loading-skeleton{display:grid;gap:16px;padding-block:16px}
 .loading-island{display:grid;gap:16px}
 .astryx-column-filters .astryx-power-search{margin-block:0}
@@ -215,7 +231,6 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
 .org-list{display:grid;gap:12px}
 .org-list>button{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:16px;margin:0;border:1px solid var(--line);border-radius:var(--radius-container);white-space:normal;line-height:1.5}
 .org-list>button>small,.org-list>button>p{margin:0}
-.dialog-scroll-content{max-height:90dvh;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 .nav-status{min-width:0;width:100%}
 #workspace-status .agent-help{width:100%}
 #workspace-status .agent-popover{position:static;width:100%;max-width:100%;margin:0;padding:0;border:0;background:none;box-sizing:border-box;box-shadow:none;overflow-wrap:anywhere}
@@ -246,7 +261,7 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
 .title-row h1,.title-row .subtitle{margin:0}
 .card>.hint,.card>.subtitle,.journal-purpose{padding-bottom:var(--workspace-caption-space)}
 .card>.card-title+.hint,.card>.card-title+.subtitle{margin:0}
-.grid,.grid.three,.org-list,.summary-grid,.document-actions,.object-cards{gap:var(--workspace-gap)}
+.grid,.grid.three,.org-list,.summary-grid,.document-actions{gap:var(--workspace-gap)}
 .toolbar,.section-toolbar,.tabs,.panel-nav,.journal-sections{margin:0}
 .table-filter-disclosure.disclosure-adapter{border:0;background:none;padding:0;margin:0}
 .table-filter-disclosure .data-table-filters,.resource-fact-picker .data-table-filters{padding:0;border:0;border-radius:0;background:none;gap:var(--workspace-gap)}
@@ -280,7 +295,6 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
 .dialog-content .workspace-stack>:is(h2,h3,h4,.hint,.subtitle),.dialog-content .preview-section>:is(h2,h3,h4,.hint,.subtitle){padding-bottom:var(--workspace-caption-space)}
 .dialog-content :is(form,.workspace-stack)>:is(h2,h3,h4){border:0;padding:0 0 var(--workspace-caption-space)}
 .disclosure-adapter.act-auto-block{padding:var(--workspace-padding);margin:0}
-.disclosure-adapter [data-native-content].workspace-stack{padding-top:var(--workspace-gap)}
 .dialog-content .version-nav{gap:var(--workspace-gap);padding:0}
 .dialog-content .version-signer{gap:var(--workspace-gap);padding:0}
 .dialog-content .signer-controls{gap:var(--workspace-gap)}
@@ -374,7 +388,7 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
 :is(.toolbar,.quick-actions,.table-actions,.ux-form-actions,.footer-right,.dialog-tools,.account-actions,.knowledge-tools,.knowledge-controls,.section-heading,.split,.data-table-panel,.data-table-filters,.data-table-chips,.table-selection,.journal-context,.journal-shortcuts,.astryx-data-toolbar,.astryx-filter-fields,.astryx-page-line){gap:var(--workspace-gap)}
 :is(.knowledge-controls,#knowledge-results,.delete-plan-section,.delete-plan-list,.delete-plan-list li){display:flex;flex-direction:column;gap:var(--workspace-gap);min-width:0}
 :is(.knowledge-controls,#knowledge-results,.delete-plan-section,.delete-plan-list,.delete-plan-list li)>:not([hidden]){margin-block:0}
-:is(.summary-grid>div,.object-tile,.callout,.act-auto-block,.file-drop,.dropzone,.disclosure-body,.astryx-column-picker,.astryx-data-footer,.data-table-footer .table-footer-line,.knowledge-result,.delete-plan-list li){padding:var(--workspace-padding);gap:var(--workspace-gap)}
+:is(.summary-grid>div,.callout,.act-auto-block,.file-drop,.dropzone,.astryx-column-picker,.astryx-data-footer,.data-table-footer .table-footer-line,.knowledge-result,.delete-plan-list li){padding:var(--workspace-padding);gap:var(--workspace-gap)}
 :is(.id-workspace,.id-workspace>.content-stack,.clickable-card-content,.loading-skeleton){gap:var(--workspace-gap)}
 .id-workspace .card{padding:var(--workspace-padding)}
 :is(.file-drop,.dropzone,.data-table-panel,.astryx-data-toolbar,.astryx-filter-fields){margin:0}
@@ -408,13 +422,17 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
 .astryx-card>:is(h2,h3,h4,.hint,.subtitle){padding-bottom:var(--workspace-caption-space)}
 .astryx-collapsible-content>div{display:flex;flex-direction:column;gap:var(--workspace-gap);min-width:0}
 .astryx-collapsible-content>div>:not([hidden]){margin-block:0}
+/* Содержимое начинается сразу за триггером: единственный шаг --workspace-gap
+   вместо наслоя верхних отступов Astryx и его обёрток. */
+body .astryx-collapsible-content{padding-block-start:0}
 .astryx-collapsible-content[data-open]>div{padding-top:var(--workspace-gap)}
 .astryx-collapsible-content>div>:is(h2,h3,h4,.hint,.subtitle){padding-bottom:var(--workspace-caption-space)}
 .knowledge-hit{display:flex;flex-direction:column;padding:var(--workspace-padding);gap:var(--workspace-gap)}
 .knowledge-hit>:not([hidden]){margin-block:0}
 /* Scroll only the body: header/footer dividers span the whole dialog, without
-   a permanently reserved scrollbar gutter along their right edge. */
-.dialog-scroll-content{display:flex;flex-direction:column;overflow:hidden;scrollbar-gutter:auto}
+   a permanently reserved scrollbar gutter along their right edge. The outer
+   Astryx window must not scroll as well (.itd-dialog), otherwise two thumbs. */
+.dialog-scroll-content{display:flex;flex-direction:column;max-height:90dvh;min-height:0;overflow:hidden;scrollbar-gutter:auto}
 .dialog-scroll-content>[data-native-content]{display:contents}
 .dialog-scroll-content .workspace-dialog>.dialog-bar,.dialog-scroll-content .workspace-dialog>.dialog-footer{flex:none}
 .dialog-scroll-content .workspace-dialog>.dialog-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
@@ -432,11 +450,15 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
 .assistant-tools{display:flex;flex-direction:column;gap:8px;}
 .assistant-tool-detail{display:flex;flex-direction:column;gap:4px;}
 .assistant-thread-actions{display:flex;flex-wrap:nowrap;gap:8px;align-items:center;}
+.assistant-rename{display:flex;flex-direction:column;align-items:stretch;gap:8px;}
 .assistant-panel pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;}
 .assistant-text{white-space:pre-wrap;overflow-wrap:anywhere;}
 .assistant-panel .astryx-chat-message-bubble{border-radius:var(--_button-radius, var(--radius-element));}
 .assistant-composer .astryx-chat-composer>div:has(.astryx-chat-composer-input){border-radius:var(--_button-radius, var(--radius-element));}
 .assistant-panel small{overflow-wrap:anywhere;}
+.assistant-previews{display:flex;flex-wrap:wrap;gap:8px;}
+.assistant-panel .assistant-status-error{color:var(--color-text-error);}
+.assistant-attachment>summary{cursor:pointer;color:var(--muted);font-size:13px;}
 @media(max-width:760px){.assistant-workspace:has(.assistant-panel)>.workspace-content{display:none}.assistant-panel{position:relative;max-width:none;width:100%;height:100%;border-inline-start:0;}}
 
 .astryx-column-filters{display:flex;flex-direction:column;align-items:stretch;gap:8px}
@@ -479,7 +501,6 @@ body[data-auth="pending"]>.itd-dialog{visibility:visible}
 .package-set-counters strong{font-size:16px;font-weight:600;color:var(--ink)}
 .package-set-card>.toolbar{margin:0}
 .package-set-card .astryx-progress-bar{width:100%}
-.package-link-summary li{justify-content:flex-start}.package-link-summary small{color:var(--muted)}
 .package-link-field{flex:1 1 220px;min-width:0}
 
 /* Просмотр документа: имя файла, «Открыть» и «Скачать» стоят рядом. */

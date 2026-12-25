@@ -19,7 +19,7 @@ EDITABLE = {
     "organizations": {"full_name", "short_name", "ogrn", "inn", "address", "phone", "sro_info", "postal_code", "email", "sro_ogrn", "sro_inn", "sro_certificate_num", "sro_certificate_date"},
     "signatories": {"org_id", "fio", "position", "last_name", "first_name", "middle_name", "order_doc", "order_attachment_id", "nrs_id", "status", "note", "email", "authority_type", "authority_num", "authority_date"},
     "acts": {"date_signed", "is_active", "fields", "sheets_count", "registry_note", "filename_title"},
-    "attachments": {"title", "doc_num", "doc_date", "sheets_count", "note"},
+    "attachments": {"title", "doc_num", "doc_date", "date_end", "quality_type", "sheets_count", "note"},
 }
 EDITABLE['objects'].add('display_name')
 EDITABLE['projects'].update(('unit_id','designer_org_id'))
@@ -57,8 +57,12 @@ def update_record(connection, *, entity, record_id, changes, expected=None):
         raise ValueError('Верните подписанный акт в подготовку перед изменением')
     normalized = dict(changes)
     for field, value in normalized.items():
-        if field in DATE_FIELDS or field in ("date_signed", "doc_date", "contract_date", "permit_date", "expertise_date", "work_start", "work_end", "authority_date", "sro_certificate_date"):
+        if field in DATE_FIELDS or field in ("date_signed", "doc_date", "date_end", "contract_date", "permit_date", "expertise_date", "work_start", "work_end", "authority_date", "sro_certificate_date"):
             normalized[field] = calendar_date(value)
+        elif field == "quality_type" and value is not None:
+            from .incoming import DOCUMENT_TYPES
+            if value not in DOCUMENT_TYPES:
+                raise ValueError("Неизвестный тип документа качества")
         elif field in ("qty_proj", "qty_fact", "unit_weight"):
             normalized[field] = quantity(value, field)
         elif field == "category" and value not in CATEGORIES:
@@ -93,6 +97,11 @@ def update_record(connection, *, entity, record_id, changes, expected=None):
         order = connection.execute("SELECT doc_type FROM attachments WHERE id=?", (normalized["order_attachment_id"],)).fetchone()
         if order is None or order["doc_type"] != "order":
             raise ValueError("Нужен файл типа order")
+    if entity == "attachments":
+        start = normalized.get("doc_date", row["doc_date"])
+        end = normalized.get("date_end", row["date_end"])
+        if start and end and end < start:
+            raise ValueError("Конечная дата документа раньше начальной")
     if entity == "objects":
         combined = {**before, **normalized}
         if combined["construction_type"] not in (None, "Строительство", "Реконструкция", "Капитальный ремонт", "Прочее"):

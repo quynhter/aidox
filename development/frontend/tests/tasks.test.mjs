@@ -177,7 +177,7 @@ test('registry columns keep date types, scope labels and guarded CSV without the
  assert.equal(displayTaskDate(null),'—');
  const values=taskRow({...task,title:'=SUM(A1:A2); задача'});
  assert.equal(values.due_date,'01.02.2026');assert.equal(values.overdue,'Да');
- assert.equal(values.object,'Объект · РД-01 «Электроснабжение»');
+ assert.equal(values.object,'Объект, РД-01 «Электроснабжение»');
  assert.equal(values.assignee,'Пётр Иванов');
  assert.deepEqual(taskCounters({counters}).map(counter=>[counter.key,counter.value,counter.label]),[
   ['active',3,'Активные'],['overdue',2,'Просрочены'],['review',1,'На проверке'],['done',4,'Выполнены']]);

@@ -28,6 +28,129 @@ const journalHelp={
 };
 const incomingResultNames={pending:'Проверка не завершена',accepted:'Входной контроль пройден',rejected:'Не принято'};
 const documentReviewNames={matches:'Соответствует',mismatch:'Выявлено несоответствие',uncertain:'Применимость не подтверждена'};
+function resourceQualityDocs(resourceId){
+ const rid=Number(resourceId||0);
+ if(!rid||!Array.isArray(pdata.resource_attachments))return [];
+ return pdata.resource_attachments.filter(row=>Number(row.resource_id)===rid)
+  .map(row=>pdata.attachments.find(file=>file.id===row.attachment_id))
+  .filter(file=>file&&sourceType(file)==='quality');
+}
+function incomingDocumentTableHtml(resourceId,blockKey){
+ const docs=resourceQualityDocs(resourceId);
+ if(!docs.length)return '<p class="hint">Документы качества ресурса не загружены.</p>';
+ const types=pdata.journals.incoming_document_types||{};
+ return journalTable(['Тип документа','Наименование','Номер документа','Начальная дата','Конечная дата','Действия'],
+  docs.map(file=>[
+   esc(types[file.quality_type]||'Не указан'),esc(file.title),esc(file.doc_num||'Не указан'),
+   file.doc_date?esc(displayTableDate(file.doc_date)):'Не указана',
+   file.date_end?esc(displayTableDate(file.date_end)):'Не указана',
+   `<button type="button" class="secondary" data-doc-edit="${file.id}">Изменить</button> <button type="button" data-original="${file.id}">Скачать</button> <button type="button" class="secondary danger" data-doc-unlink="${file.id}">Удалить</button>`
+  ])).replace('<table>',`<table data-table-standalone data-table-key="incoming-quality-${esc(blockKey)}">`);
+}
+function refreshIncomingTable(block){
+ const container=block.querySelector('[data-quality-documents]');
+ if(!container)return;
+ container.innerHTML=incomingDocumentTableHtml(block.querySelector('[name="resource_id"]').value,block.dataset.tableKey);
+ const table=container.querySelector('table');
+ if(table){
+  for(const header of table.tHead.rows[0].cells){
+   if(!header.hasAttribute('data-table-fill'))header.classList.add('table-'+tableColumnType(header.textContent));
+  }
+  enhanceDataTable(table);
+ }
+}
+async function runIncomingOcr(block,file){
+ const status=block.querySelector('[data-ocr-status]');
+ status.hidden=false;status.textContent='Распознавание реквизитов документа…';
+ try{
+  const content=await readUploadContent(file);
+  const result=await api('/api/quality-ocr',{project_id:projectId,file:{name:file.name,content}});
+  const set=(name,value)=>{const field=block.querySelector(`[name="${name}"]`);if(!field)return;
+   if(field.tagName==='SELECT'){field.value=value||'';enhanceSelect(field);}else field.value=value||'';};
+  set('document_type',result.type);
+  if(result.name)set('doc_title',result.name);
+  set('doc_num',result.number);
+  set('date_start',result.first_date);
+  set('date_end',result.second_date);
+  block.querySelector('[name="doc_title"]').required=result.type==='other';
+  status.textContent='Реквизиты распознаны; проверьте их и при необходимости исправьте.';
+ }catch(error){
+  status.hidden=true;
+  if(!/не настроен/.test(error.message||''))notice('Реквизиты документа не распознаны; заполните их вручную.');
+ }
+}
+function applyIncomingUnlink(block,attachmentId){
+ refreshIncomingTable(block);
+ if(Number(block.dataset.attachment||0)!==attachmentId)return;
+ block.dataset.attachment='';
+ const name=block.querySelector('[data-incoming-filename]');
+ name.querySelector('span').textContent='';
+ const preview=block.querySelector('[data-incoming-preview]');
+ if(preview)preview.hidden=true;
+ block.querySelector('[data-document-fields]').hidden=true;
+ block.querySelector('[data-document-review]').hidden=true;
+ for(const field of block.querySelectorAll('[data-document-fields] [name]')){
+  if(field.tagName==='SELECT'){field.value='';enhanceSelect(field);}else field.value='';
+  field.required=false;
+ }
+}
+let qualityDocWindow=null;
+function qualityDialog(){return qualityDocWindow||(qualityDocWindow=createWorkspaceDialog('quality-doc-dialog'));}
+function openQualityDocEditor(attachmentId){
+ const file=pdata.attachments.find(item=>item.id===Number(attachmentId));
+ if(!file)return;
+ const types=pdata.journals.incoming_document_types||{};
+ $('#quality-doc-content').innerHTML=`<form id="quality-doc-form" data-id="${file.id}"><div class="grid">
+  <label class="field wide"><span>Тип документа</span><select name="quality_type"><option value="">Выберите тип…</option>${Object.entries(types).map(([value,label])=>option(value,label,file.quality_type||'')).join('')}</select></label>
+  <label class="field wide"><span>Наименование</span><input name="title" type="text" value="${esc(file.title)}" ${file.quality_type==='other'?'required':''}></label>
+  <label class="field"><span>Номер документа</span><input name="doc_num" type="text" value="${esc(file.doc_num||'')}"></label>
+  <label class="field"><span>Начальная дата</span><input name="doc_date" type="date" value="${esc(file.doc_date||'')}"></label>
+  <label class="field"><span>Конечная дата</span><input name="date_end" type="date" value="${esc(file.date_end||'')}"></label>
+ </div><p class="account-message" role="alert" hidden data-error></p>
+ <div class="ux-form-actions"><button type="submit">Сохранить реквизиты</button><button type="button" class="secondary" data-quality-doc-cancel>Отменить</button></div></form>`;
+ const form=$('#quality-doc-form');
+ enhanceSelect(form.querySelector('[name="quality_type"]'));
+ form.querySelector('[name="quality_type"]').addEventListener('change',event=>{
+  form.querySelector('[name="title"]').required=event.target.value==='other';
+ });
+ form.querySelector('[data-quality-doc-cancel]').addEventListener('click',()=>qualityDialog().close(true));
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const data=new FormData(form),value=name=>{const item=data.get(name);return item===''?null:item;};
+  const error=form.querySelector('[data-error]');error.hidden=true;
+  try{
+   await api('/api/action',{project_id:projectId,action:'update',data:{entity:'attachments',id:file.id,
+    changes:{quality_type:value('quality_type'),title:value('title'),doc_num:value('doc_num'),
+             doc_date:value('doc_date'),date_end:value('date_end')},
+    expected:{title:file.title,doc_num:file.doc_num,doc_date:file.doc_date,date_end:file.date_end,quality_type:file.quality_type}}});
+   qualityDialog().close(true);
+   toast('Реквизиты документа сохранены');
+   await loadProject(projectId);
+   refreshIncomingForms();
+  }catch(saveError){
+   error.textContent=saveError.message||'Не удалось сохранить реквизиты документа';
+   error.hidden=false;
+  }
+ });
+ qualityDialog().open({title:'Реквизиты документа качества'});
+}
+function refreshIncomingForms(){
+ if(!$('#incoming-day-form'))return;
+ for(const block of document.querySelectorAll('[data-incoming-resource]')){
+  refreshIncomingTable(block);
+  const attachmentId=Number(block.dataset.attachment||0);
+  if(!attachmentId)continue;
+  const file=pdata.attachments.find(item=>item.id===attachmentId);
+  if(!file)continue;
+  const set=(name,value)=>{const field=block.querySelector(`[name="${name}"]`);if(!field)return;
+   if(field.tagName==='SELECT'){field.value=value||'';enhanceSelect(field);}else field.value=value||'';};
+  set('document_type',file.quality_type||'');
+  set('doc_title',file.title);
+  set('doc_num',file.doc_num);
+  set('date_start',file.doc_date);
+  set('date_end',file.date_end);
+ }
+}
 function incomingJournalBody(){
  return filteredEntries('incoming').map(e=>{
   const w=e.work_fields,s=e.supply,outcome=w.incoming_result||'pending';
@@ -45,16 +168,27 @@ function incomingBlock(entry={}){
  const file=pdata.attachments.find(a=>a.id===entry.attachment_id);
  const review=pdata.quality_reviews.find(r=>r.id===w.quality_review_id&&r.attachment_id===file?.id);
  const canReview=file&&sourceType(file)==='quality';
- return `<fieldset class="preview-section incoming-resource" data-incoming-resource data-id="${entry.id||''}" data-revision="${entry.revision||''}" data-original-resource="${entry.resource_id||''}" data-original-quality="${Boolean(canReview)}"><legend>Ресурс</legend><div class="grid">
+ const types=pdata.journals.incoming_document_types||{};
+ const docType=file?(file.quality_type||w.incoming_document_type||''):'';
+ return `<fieldset class="preview-section incoming-resource" data-incoming-resource data-id="${entry.id||''}" data-revision="${entry.revision||''}" data-original-resource="${entry.resource_id||''}" data-original-quality="${Boolean(canReview)}" data-attachment="${entry.attachment_id||''}" data-table-key="${key}"><legend>Ресурс</legend><div class="grid">
  <label class="field wide"><span>Ресурс *</span><select name="resource_id" required><option value="">Выберите ресурс…</option>${pdata.resources.map(r=>option(r.id,resourceLabel(r.id),entry.resource_id)).join('')}</select></label>
  ${input('quantity','Кол-во',entry.quantity,'number')}
  <label class="field"><span>Результат</span><select name="result">${Object.entries(incomingResultNames).map(([value,label])=>option(value,label,w.incoming_result||'pending')).join('')}</select></label>
  ${input('details','Примечание',entry.details,'text',true)}
- <label class="field wide"><span>Тип документа</span><select name="document_type"><option value="">Выберите тип…</option>${Object.entries(pdata.journals.incoming_document_types||{}).map(([value,label])=>option(value,label,w.incoming_document_type)).join('')}</select></label></div>
+   </div>
  <section class="workspace-stack incoming-document" aria-label="Документ входного контроля">
   <h3>Документ входного контроля</h3>
   ${uploadZone('incoming-file-'+key,'Выбрать файл')}
   <p class="hint document-file-row" aria-live="polite" data-incoming-filename data-original-name="${esc(file?.original_name||'')}"><span>${esc(file?.original_name||'')}</span><span data-incoming-preview ${file&&typeof canPreviewFile==='function'&&canPreviewFile(file.original_name)?'':'hidden'}>${file&&typeof previewAttachmentButton==='function'?previewAttachmentButton(file.id):''}</span></p>
+   <div class="grid" data-document-fields ${file?'':'hidden'}>
+    <label class="field wide"><span>Тип документа</span><select name="document_type"><option value="">Выберите тип…</option>${Object.entries(types).map(([value,label])=>option(value,label,docType)).join('')}</select></label>
+    <label class="field wide"><span>Наименование</span><input name="doc_title" type="text" value="${esc(file?.title||'')}" ${docType==='other'?'required':''}></label>
+    <label class="field"><span>Номер документа</span><input name="doc_num" type="text" value="${esc(file?.doc_num||'')}"></label>
+    <label class="field"><span>Начальная дата</span><input name="date_start" type="date" value="${esc(file?.doc_date||'')}"></label>
+    <label class="field"><span>Конечная дата</span><input name="date_end" type="date" value="${esc(file?.date_end||'')}"></label>
+   </div>
+   <p class="hint" data-ocr-status hidden>Распознавание реквизитов документа…</p>
+   <div data-quality-documents>${incomingDocumentTableHtml(entry.resource_id,key)}</div>
   <details class="ux-disclosure" data-document-review ${canReview?'':'hidden'}>
  <summary>Сверка документа</summary>
  ${review?`<p class="hint" data-document-review-history>Последняя сверка: ${esc(documentReviewNames[review.status])}. ${esc(displayTableDate(review.checked_date))}. ${esc(review.checked_by)}</p>`:''}
@@ -97,8 +231,11 @@ async function submitIncomingDay(form){
   const read=name=>block.querySelector(`[name="${name}"]`).value;
   const file=files[index],quantity=read('quantity');
   const status=block.querySelector('[data-document-review]').hidden?'':read('review_status');
+  const docVisible=!block.querySelector('[data-document-fields]').hidden;
+  if(docVisible&&read('document_type')==='other'&&!read('doc_title'))throw Error('Укажите наименование документа для типа «Другой документ»');
   return {id:Number(block.dataset.id)||null,revision:Number(block.dataset.revision)||null,resource_id:Number(read('resource_id')),
    quantity:quantity===''?null:Number(quantity),result:read('result'),details:read('details'),document_type:read('document_type'),
+   ...(docVisible?{title:read('doc_title')||null,doc_num:read('doc_num')||null,date_start:read('date_start')||null,date_end:read('date_end')||null}:{}),
    ...(status?{review:{status,checked_by:read('review_by'),note:read('review_note')}}:{}),
    ...(file?{file:{name:file.name,content:await readUploadContent(file)}}:{})};
  }));
@@ -128,6 +265,20 @@ document.addEventListener('click',event=>{
  }
  formDirty=true;
 });
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-doc-edit],[data-doc-unlink]');
+ if(!button)return;
+ const block=button.closest('[data-incoming-resource]');
+ if(!block)return;
+ if(button.hasAttribute('data-doc-edit')){openQualityDocEditor(Number(button.dataset.docEdit));return;}
+ const attachmentId=Number(button.dataset.docUnlink);
+ const resourceId=Number(block.querySelector('[name="resource_id"]').value);
+ action(async()=>{
+  await api('/api/quality-unlink',{project_id:projectId,resource_id:resourceId,attachment_id:attachmentId});
+  applyIncomingUnlink(block,attachmentId);
+  toast('Документ отвязан от ресурса');
+ });
+});
 document.addEventListener('change',event=>{
  const field=event.target,form=field.closest('#incoming-day-form');
  if(!form)return;
@@ -152,6 +303,35 @@ document.addEventListener('change',event=>{
   enhanceSelect(status);
   for(const key of ['review_by','review_note'])block.querySelector(`[name="${key}"]`).value='';
  }
+ const docFields=block.querySelector('[data-document-fields]');
+ const clearDocFields=()=>{
+  for(const key of ['document_type','doc_title','doc_num','date_start','date_end']){
+   const el=block.querySelector(`[name="${key}"]`);
+   if(!el)continue;
+   if(el.tagName==='SELECT'){el.value='';enhanceSelect(el);}else el.value='';
+   el.required=false;
+  }
+ };
+ if(field.type==='file'){
+  if(file){
+   docFields.hidden=false;
+   const title=block.querySelector('[name="doc_title"]');
+   if(title&&!title.value)title.value=file.name.replace(/\.[^.]+$/,'');
+   runIncomingOcr(block,file);
+  }else{
+   const original=Boolean(name.dataset.originalName)&&sameResource;
+   docFields.hidden=!original;
+   if(!original)clearDocFields();
+  }
+ }
+ if(field.name==='resource_id'){
+  refreshIncomingTable(block);
+  if(!file){docFields.hidden=true;clearDocFields();}
+ }
+ if(field.name==='document_type'){
+  const title=block.querySelector('[name="doc_title"]');
+  if(title)title.required=field.value==='other';
+ }
  const required=!review.hidden&&Boolean(status.value);
  for(const key of ['review_by','review_note'])block.querySelector(`[name="${key}"]`).required=required;
 });
@@ -168,7 +348,7 @@ function specializedEntryEditor(kind,e){
 function attachmentSelectForEntry(e){return `<label class="field wide"><span>Документ-основание</span><select name="attachment_id"><option value="">Не выбран</option>${pdata.attachments.filter(a=>pdata.project_attachment_ids.includes(a.id)).map(a=>option(a.id,a.title,e.attachment_id)).join('')}</select></label>`;}
 async function refreshJournals(){
  if(typeof sessionSuspended!=='undefined'&&sessionSuspended)return;
- if(journalRefreshBusy||busy||dirty||formDirty||!projectId||!['journal','incoming','work','resources','ojr','facts','cable','schemes','documents','registry','rd','delivery'].includes(workspaceView)||$('#editor-dialog').open||$('#write-preview-dialog')?.open||document.hidden||document.activeElement?.matches?.('input,textarea,select,[role=combobox]'))return;
+ if(journalRefreshBusy||busy||dirty||formDirty||!projectId||!['journal','incoming','work','resources','quality','ojr','facts','cable','schemes','documents','registry','rd','delivery'].includes(workspaceView)||$('#editor-dialog').open||$('#write-preview-dialog')?.open||document.hidden||document.activeElement?.matches?.('input,textarea,select,[role=combobox]'))return;
  journalRefreshBusy=true;
  const pid=projectId,view=workspaceView;
  try{const revision=pdata?._revision;const next=await api('/api/project?project_id='+pid+'&poll=1'+(revision&&Date.now()-(pdata._checkedAt||0)<60000?'&revision='+encodeURIComponent(revision):''));if(pid!==projectId||view!==workspaceView||dirty||formDirty||busy||$('#editor-dialog').open||$('#write-preview-dialog')?.open)return;

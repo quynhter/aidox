@@ -45,7 +45,7 @@ function island({role='editor',data,filterOverdue=false,theme='light'}={}){
  return until(()=>d.querySelector('.astryx-data-grid')).then(()=>({dom,w,d,calls,errors}));
 }
 
-const row={id:7,number:'ЗМ-2026-001',remark_date:'2026-01-10',object_name:'Объект',project_label:'РД-01 «Электроснабжение»',target_label:'Документ 01/ЭОМ · АОСР',description:'</td><script>alert(1)</script>',responsible_name:'Петров',due_date:'2026-02-10',status:'Новое',closing:0,overdue:true};
+const row={id:7,number:'ЗМ-2026-001',remark_date:'2026-01-10',object_name:'Объект',project_label:'РД-01 «Электроснабжение»',target_label:'Документ 01/ЭОМ, АОСР',description:'</td><script>alert(1)</script>',responsible_name:'Петров',due_date:'2026-02-10',status:'Новое',closing:0,overdue:true};
 const second={...row,id:8,number:'ЗМ-2026-002',status:'Закрыто',closing:1,overdue:false,object_name:'Другой объект',remark_date:'2026-02-01',description:'Повторная проверка'};
 const counters={total:4,open:2,overdue:1,closed:2};
 const detail={...row,author_name:'Пользователь 2',closed_at:null,revision:3,comments:[{id:1,text:'Фото',author_name:'Петров',created_at:'2026-01-11T10:00:00Z'}],attachments:[{id:9,original_name:'фото.jpg',title:'Фото'}],history:[{id:1,action:'Создано',status_from:null,status_to:'Новое',comment:null,author_name:'Петров',created_at:'2026-01-10T10:00:00Z'}],statuses:[{name:'Новое',closing:0},{name:'В работе',closing:0},{name:'Устранено',closing:1}],capabilities:{write:true,edit:true,delete:false}};
@@ -159,7 +159,7 @@ test('registry columns keep date types, exclude the action column from filters a
  assert.equal(displayRemarkDate(null),'—');
  const values=remarkRow({...row,description:'=SUM(A1:A2); описание'});
  assert.equal(values.remark_date,'10.01.2026');assert.equal(values.due_date,'10.02.2026');
- assert.equal(values.overdue,'Да');assert.equal(values.object,'Объект · РД-01 «Электроснабжение»');
+ assert.equal(values.overdue,'Да');assert.equal(values.object,'Объект, РД-01 «Электроснабжение»');
  const csv=remarkCsv([{...row,description:'=SUM(A1:A2); описание'},second]);
  assert.ok(csv.startsWith('\ufeff'));
  const lines=csv.split('\r\n');

@@ -82,7 +82,7 @@ function remarkField(label,content,wide=false){return `<div class="field ${wide?
 function remarkCardHtml(item,assignees){
  const canEdit=item.capabilities?.edit,canWrite=item.capabilities?.write;
  const links=item.binding?.links||[];
- const place=[item.object_name,item.project_label].filter(Boolean).map(esc).join(' · ');
+ const place=[item.object_name,item.project_label].filter(Boolean).map(esc).join(', ');
  const head=remarkSection('',`<header class="remark-card-head"><h3>${esc(item.number)}</h3>${remarkStatusText(item)}`
   +(item.overdue?remarkBadge('Просрочено'):'')+'</header>'
   +`<p class="small">${place||'Объект не указан'}</p>`,'Замечание');
@@ -107,11 +107,11 @@ function remarkCardHtml(item,assignees){
   +remarkToolbar('Действия смены статуса','<button type="submit">Сменить статус</button>')+'</form>'):'';
  const commentForm=canWrite?`<form id="remark-comment-form" data-id="${item.id}"><label class="field wide"><span>Новый комментарий</span><textarea name="text" maxlength="2000" required></textarea></label>`
   +remarkToolbar('Действия добавления комментария','<button type="submit">Добавить комментарий</button>')+'</form>':'';
- const commentsSection=remarkSection('Комментарии',((item.comments||[]).length?`<ul class="remark-feed">${item.comments.map(comment=>`<li>${esc(comment.text)}<small>${esc(comment.author_name)} · ${esc(formatDateTime(comment.created_at))}</small></li>`).join('')}</ul>`:'<p class="small">Комментариев пока нет.</p>')+commentForm);
+ const commentsSection=remarkSection('Комментарии',((item.comments||[]).length?`<ul class="remark-feed">${item.comments.map(comment=>`<li>${esc(comment.text)}<small>${esc(comment.author_name)}, ${esc(formatDateTime(comment.created_at))}</small></li>`).join('')}</ul>`:'<p class="small">Комментариев пока нет.</p>')+commentForm);
  const files=(item.attachments||[]).length?`<ul class="remark-files">${item.attachments.map(file=>`<li>${typeof previewRemarkButton==='function'?previewRemarkButton(file.id,file.original_name):''}<button type="button" class="record-name" data-remark-file="${file.id}" data-file-name="${esc(file.original_name)}">${esc(file.original_name)}</button><small>${esc(file.title||'')}</small></li>`).join('')}</ul>`:'<p class="small">Вложений пока нет.</p>';
  const upload=canWrite?uploadZone('remark-upload-'+item.id,'Приложить файл',{maxMB:32}):'';
  const attachmentsSection=remarkSection('Вложения',files+upload);
- const historySection=remarkSection('История',(item.history||[]).length?`<ol class="remark-feed">${item.history.map(record=>`<li>${esc(record.action)}${record.status_from||record.status_to?` · ${esc(record.status_from||'—')} → ${esc(record.status_to||'—')}`:''}${record.comment?`<br>${esc(record.comment)}`:''}<small>${esc(record.author_name)} · ${esc(formatDateTime(record.created_at))}</small></li>`).join('')}</ol>`:'<p class="small">История пуста.</p>');
+ const historySection=remarkSection('История',(item.history||[]).length?`<ol class="remark-feed">${item.history.map(record=>`<li>${esc(record.action)}${record.status_from||record.status_to?`: ${esc(record.status_from||'—')} → ${esc(record.status_to||'—')}`:''}${record.comment?`<br>${esc(record.comment)}`:''}<small>${esc(record.author_name)}, ${esc(formatDateTime(record.created_at))}</small></li>`).join('')}</ol>`:'<p class="small">История пуста.</p>');
  const actions=[];
  if(canWrite&&typeof openTaskForm==='function')actions.push(`<button type="button" class="secondary" data-task-from-remark="${item.id}">Создать задачу по замечанию</button>`);
  if(item.capabilities?.delete)actions.push(`<button type="button" class="secondary danger" data-remark-delete="${item.id}">Удалить замечание</button>`);

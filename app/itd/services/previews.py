@@ -159,7 +159,7 @@ def shadow(ctx):
         database = Path(folder) / 'preview.db'
         with read_only(ctx.database) as source, closing(sqlite3.connect(database)) as target:
             source.backup(target)
-        staged = ctx.model_copy(update={'database': database, 'root': Path(folder) / 'ИТД',
+        staged = ctx.model_copy(update={'database': database, 'root': Path(folder) / 'storage',
                                         'previous_roots': ()})
         with connect(database, cleanup_removed_files=False) as connection:
             connection.preview_origin = ctx.database
@@ -175,7 +175,7 @@ def resolve_batch_files(rows, actor, attachments, *, incoming):
             item['file'], content = specification_preview.resolve_file(item['file'], actor, attachments)
             total += len(content)
             if total > MAX_BYTES:
-                raise AttachmentError('Общий размер вложений превышает 4 МиБ.')
+                raise AttachmentError(f'Общий размер вложений превышает {MAX_BYTES // (1024 * 1024)} МиБ.')
 
 
 def run(c, ctx, actor, payload, *, dry_run):

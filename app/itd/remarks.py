@@ -459,7 +459,7 @@ def _display_date(value):
 def _target_label(row):
     if row['act_id'] is not None:
         parts = [part for part in (row['act_num'], row['act_type']) if part]
-        return 'Документ ' + ' · '.join(parts) if parts else 'Документ'
+        return 'Документ ' + ', '.join(parts) if parts else 'Документ'
     if row['target_release_id'] is not None:
         name = row['release_path'] or ''
         return 'Выпуск ' + Path(name).name if name else 'Выпуск'

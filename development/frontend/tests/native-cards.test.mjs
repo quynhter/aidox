@@ -88,20 +88,21 @@ test('token expiry date is enhanced by Astryx DateInput and keeps form values',a
  dom.window.close();
 });
 
-test('real package set card becomes Реквизиты, Требования and Связи sections with ProgressBar',async()=>{
+test('real package set card becomes Реквизиты, Требования and Сдача sections with ProgressBar',async()=>{
  const {dom,w,d,errors}=boot();
  w.icon=()=>'';
  w.currentUser={role:'editor'};
  w.eval(asset('package-sets.js')+'\nwindow.packageSetDetailHtml=packageSetDetailHtml;');
- w.eval('packageSetTargets={acts:[{id:5,kind:"act",label:"Документ 01/ЭОМ · АОСР"}],attachments:[],schemes:[],releases:[]};');
- const detail={set:{id:3,name:'Комплект ИД',responsible:'Иванов',note:'Для сдачи',is_active:1},stats:{total:1,complete:1,in_work:0,missing:0,not_applicable:0,optional_total:0,optional_missing:0,percent:100},deliveries:[],requirements:[{id:7,title:'Акт АОСР',work_scope:'Монтаж щита',basis:'Перечень',kind:'act',is_required:1,state_value:'complete',links:[{id:4,kind:'act',target_id:5,label:'Документ 01/ЭОМ · АОСР',state:'complete'}]}]};
+ w.eval('packageSetTargets={acts:[{id:5,kind:"act",label:"Документ 01/ЭОМ, АОСР"}],attachments:[],schemes:[],releases:[]};');
+ const detail={set:{id:3,name:'Комплект ИД',responsible:'Иванов',note:'Для сдачи',is_active:1},stats:{total:1,complete:1,in_work:0,missing:0,not_applicable:0,optional_total:0,optional_missing:0,percent:100},deliveries:[],requirements:[{id:7,title:'Акт АОСР',work_scope:'Монтаж щита',basis:'Перечень',kind:'act',is_required:1,state_value:'complete',links:[{id:4,kind:'act',target_id:5,label:'Документ 01/ЭОМ, АОСР',state:'complete'}]}]};
  d.getElementById('editor-content').innerHTML=w.packageSetDetailHtml(detail);
- await until(()=>d.querySelectorAll('#editor-content .section-island').length===5&&d.querySelectorAll('#editor-content [role="toolbar"]').length===3&&d.querySelector('[role="progressbar"]')&&d.querySelectorAll('#editor-content .section-island :is(h1,h2,h3,h4)').length===4);
- assert.deepEqual([...d.querySelectorAll('#editor-content .section-island :is(h1,h2,h3,h4)')].map(node=>node.textContent),['Комплект ИД','Требования (1)','Связи','Сдача комплекта']);
+ await until(()=>d.querySelectorAll('#editor-content .section-island').length===4&&d.querySelectorAll('#editor-content [role="toolbar"]').length===3&&d.querySelector('[role="progressbar"]')&&d.querySelectorAll('#editor-content .section-island :is(h1,h2,h3,h4)').length===3);
+ assert.deepEqual([...d.querySelectorAll('#editor-content .section-island :is(h1,h2,h3,h4)')].map(node=>node.textContent),['Комплект ИД','Требования (1)','Сдача комплекта']);
  assert.deepEqual([...d.querySelectorAll('#editor-content [role="toolbar"]')].map(node=>node.getAttribute('aria-label')),[
   'Действия комплекта','Действия формы реквизитов','Действия требования']);
  assert.equal(d.querySelector('[role="progressbar"]').getAttribute('aria-valuenow'),'100');
- assert.match(d.querySelector('.package-link-summary').textContent,/Документ 01\/ЭОМ · АОСР/);
+ assert.match(d.querySelector('.package-requirement .package-links').textContent,/Документ 01\/ЭОМ, АОСР/);
+ assert.match(d.querySelector('.package-req-facts').textContent,/Вид документа\s*Акт/);
  assert.ok(d.getElementById('package-set-form'));
  assert.equal(new w.FormData(d.getElementById('package-set-form')).get('name'),'Комплект ИД');
  const nativeSelect=d.querySelector('[data-package-link-select="7"]');

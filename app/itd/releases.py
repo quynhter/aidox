@@ -156,6 +156,7 @@ def _finish(connection, operation_id):
     if source.exists():
         source.unlink()
     connection.execute('UPDATE releases SET path=? WHERE id=?',(op['new_path'],row['id']))
+    connection.execute('UPDATE files SET path=? WHERE release_id=?',(op['new_path'],row['id']))
     if row['generated_id']:
         connection.execute('UPDATE generated_documents SET output_path=? WHERE id=?',(op['new_path'],row['generated_id']))
     connection.execute("UPDATE release_operations SET state='done',result='verified' WHERE id=?",(operation_id,))
@@ -234,6 +235,25 @@ def select_release(connection, release_id):
     log_event(connection,'release-select',entity='releases',entity_id=release_id,before={'release_ids':before},after={'release_id':release_id})
 
 
+def release_folder(connection, row):
+    """Папка раздела для выпуска: акты — по форме документа, прочие — по виду.
+
+    Черновики копятся в «Черновиках», окончательные версии и подписанные
+    документы — в «Сканах».
+    """
+    if row['act_id']:
+        form = connection.execute('SELECT t.form_group FROM acts a JOIN document_types t ON a.act_type=t.code WHERE a.id=?',
+                                  (row['act_id'],)).fetchone()[0]
+        group = {'registry': '01_Реестр', 'statement': '04_Ведомости', 'act': '03_Акты'}[form]
+    elif row['kind'] == 'xlsx':
+        group = '04_Ведомости'
+    else:
+        group = '03_Акты'
+    if group == '03_Акты':
+        group += '/Сканы' if row['mode'] == 'final' else '/Черновики'
+    return group
+
+
 def default_output(connection, *, project_id, title, kind, group, root=None, identity=None, draft=True):
     root=Path(root) if root else document_root(workspace(connection))
     if not root.is_absolute():
@@ -244,7 +264,7 @@ def default_output(connection, *, project_id, title, kind, group, root=None, ide
     groups={'registry':'01_Реестр','act':'03_Акты','statement':'04_Ведомости'}
     directory=base/groups[group]
     if group=='act':
-        directory=directory/('Черновики' if draft else 'Выдача')
+        directory=directory/('Черновики' if draft else 'Сканы')
     budget=min(180-len(kind)-1,240-len(str(directory).encode('utf-16-le'))//2-len(kind)-2)
     if budget<16:raise ValueError('Сократите путь к папке ИТД: для имени документа не осталось места')
     stem=path_component(title,max_bytes=budget)
@@ -308,13 +328,8 @@ def build_package(connection, project_id, output, *, include_originals=False):
         path=actual_path(connection,r['path'])
         if not path.is_file() or digest(path)!=r['sha256']:
             raise ValueError(f'Файл отсутствует или изменён: {path}')
-        # Те же имена, что в основной папке. Группа исключает смешение разных документов.
-        group='04_Ведомости' if r['kind']=='xlsx' else '03_Акты'
-        if r['act_id']:
-            form=connection.execute('SELECT t.form_group FROM acts a JOIN document_types t ON a.act_type=t.code WHERE a.id=?',(r['act_id'],)).fetchone()[0]
-            group={'registry':'01_Реестр','statement':'04_Ведомости','act':'03_Акты'}[form]
-        if group=='03_Акты':
-            group += '/'+('Черновики' if r['mode']=='draft' else 'Выдача')
+        # Те же папки, что и в дереве storage. Группа исключает смешение разных документов.
+        group = release_folder(connection, r)
         stored = connection.execute('SELECT name FROM files WHERE release_id=?',(r['id'],)).fetchone()
         member=group+'/'+(stored[0] if stored else path.name)
         if member.casefold() in seen:
@@ -399,6 +414,7 @@ def reconcile(connection, items, *, apply=False):
         for item in plan:
             row=release_row(connection,item['release_id'])
             connection.execute('UPDATE releases SET path=? WHERE id=?',(item['new_path'],row['id']))
+            connection.execute('UPDATE files SET path=? WHERE release_id=?',(item['new_path'],row['id']))
             if row['generated_id']:
                 connection.execute('UPDATE generated_documents SET output_path=? WHERE id=?',(item['new_path'],row['generated_id']))
             log_event(connection,'release-reconcile',entity='releases',entity_id=row['id'],before={'path':item['old_path']},after=item)
@@ -473,8 +489,9 @@ def build_project_zip(connection, project_id, output):
                   for identity in row if identity}
     for identity in sorted((ids - historical) | primary):
         row = connection.execute('SELECT * FROM attachments WHERE id=?', (identity,)).fetchone()
-        stored = connection.execute('SELECT id FROM files WHERE project_id=? AND attachment_id=?',(project_id,identity)).fetchone()
-        source = workspace(connection)/'storage'/stored[0] if stored else archived_path(archive,row['storage_path'])
+        stored = connection.execute('SELECT id,path FROM files WHERE project_id=? AND attachment_id=?',(project_id,identity)).fetchone()
+        from .storage import stored_file
+        source = stored_file(connection, stored) if stored else archived_path(archive,row['storage_path'])
         add(source, row['original_name'], row['sha256'],
             '' if identity in primary else directories.get(file_type(row), directories['other']))
     with ZipFile(output, 'x', compression=ZIP_DEFLATED) as result:

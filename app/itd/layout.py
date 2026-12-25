@@ -11,6 +11,24 @@ GROUPS = ("01_Реестр", "02_Приказы", "03_Акты", "04_Ведом�
           "05_Сертификаты и паспорта", "06_РД", "07_Схемы")
 WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
                     *(f"LPT{i}" for i in range(1, 10))}
+# Папка раздела для типа оригинала; прочее остаётся в «Исходных файлах».
+TYPE_FOLDERS = {"order": "02_Приказы", "quality": "05_Сертификаты и паспорта",
+                "rd": "06_РД", "scheme": "07_Схемы"}
+# Папки раздела для копий оригиналов и выпусков (без папок реестра и актов).
+SCAN_FOLDERS = ("Исходные файлы", "02_Приказы", "05_Сертификаты и паспорта", "06_РД", "07_Схемы")
+SCAN_TYPES = {"02_Приказы": "order", "05_Сертификаты и паспорта": "quality",
+              "06_РД": "rd", "07_Схемы": "scheme"}
+
+
+def type_folder(file_type):
+    """Папка раздела для типа оригинала; неизвестный тип — «Исходные файлы»."""
+    return TYPE_FOLDERS.get(file_type, "Исходные файлы")
+
+
+def scan_folder_type(relative):
+    """Тип файла по первой папке раздела; для «Исходных файлов» — other."""
+    first = Path(relative).parts[0] if relative else ""
+    return SCAN_TYPES.get(first, "other")
 
 
 def path_component(value, *, preserve_end=False, max_bytes=180):
@@ -47,12 +65,13 @@ def check_path(path):
 
 def project_directory(connection, project_id, root):
     project = connection.execute(
-        "SELECT p.section_code, o.id AS object_id, o.name FROM projects p JOIN objects o ON o.id=p.object_id WHERE p.id=?", (project_id,)
+        "SELECT p.section_code, o.id AS object_id FROM projects p JOIN objects o ON o.id=p.object_id WHERE p.id=?", (project_id,)
     ).fetchone()
     if project is None:
         raise ValueError("Раздел РД не найден")
     root = Path(root).resolve()
-    folder = root / path_component(project["name"]) / path_component(project["section_code"])
+    # Папка объекта называется по ID; раздел — по «Обозначению раздела».
+    folder = root / str(project["object_id"]) / path_component(project["section_code"])
     check_path(folder / max(GROUPS, key=len))
     if not folder.resolve().is_relative_to(root):
         raise ValueError("Каталог находится вне корня ИТД")
@@ -79,7 +98,7 @@ def create_layout(connection, project_id, root):
         if not target.resolve().is_relative_to(root):
             raise ValueError("Ссылка каталога ведёт вне корня ИТД")
         target.mkdir(parents=True, exist_ok=True)
-    for name in ('Черновики', 'Выдача'):
+    for name in ('Черновики', 'Сканы'):
         target = folder / '03_Акты' / name
         check_path(target)
         if not target.resolve().is_relative_to(root):

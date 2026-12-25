@@ -1,4 +1,4 @@
-"""Размещение 0.0.3: данные, корень ИТД и переносимость выпуска."""
+"""Размещение 0.0.3: данные, корень storage и переносимость выпуска."""
 import json
 from pathlib import Path
 import shutil
@@ -33,13 +33,13 @@ class ProjectLayoutTests(unittest.TestCase):
             first=self.emit(c)
             self.assertIn('/03_Акты/Черновики/', first['output'])
             second=self.emit(c,draft=False)
-            self.assertIn('/03_Акты/Выдача/', second['output'])
+            self.assertIn('/03_Акты/Сканы/', second['output'])
             third=self.emit(c)
             self.assertEqual(third['output'],first['output'])
             rows=list_releases(c)
             self.assertTrue(all(r['path'].startswith('db/История выпусков/') for r in rows[:-1]))
             self.assertTrue(verify_releases(c)['ok'])
-            package=export_package(c,self.project,self.root/'ИТД/Комплект.zip')
+            package=export_package(c,self.project,self.root/'storage/Комплект.zip')
             with ZipFile(package['output']) as z:
                 self.assertIn('03_Акты/Черновики/01_ЭОМ.docx',z.namelist())
             self.assertFalse((self.root/'db/work/.itd-staging').exists())
@@ -48,12 +48,12 @@ class ProjectLayoutTests(unittest.TestCase):
             self.assertFalse((self.root/'История выпусков').exists())
         copied=self.root/'copy'
         shutil.copytree(self.root/'db',copied/'db')
-        shutil.copytree(self.root/'ИТД',copied/'ИТД')
+        shutil.copytree(self.root/'storage',copied/'storage')
         with connect(copied/'db/itd.db') as c:
             self.assertTrue(verify_releases(c)['ok'])
 
     def test_failed_publication_preserves_staging_and_can_resume(self):
-        occupied=self.root/'ИТД/Занято.docx'
+        occupied=self.root/'storage/Занято.docx'
         occupied.parent.mkdir();occupied.write_bytes(b'user-content')
         with connect(self.db) as c:
             with self.assertRaises(FileExistsError):self.emit(c,output=occupied)
@@ -61,7 +61,7 @@ class ProjectLayoutTests(unittest.TestCase):
             staging=Path(row['current_path'])
             self.assertTrue(staging.is_file())
             self.assertTrue(staging.is_relative_to(self.root/'db/work/.itd-staging'))
-            target=self.root/'ИТД/Продолженный выпуск.docx'
+            target=self.root/'storage/Продолженный выпуск.docx'
             publish(c,row['id'],target)
             self.assertTrue(verify_releases(c)['ok'])
             self.assertEqual(occupied.read_bytes(),b'user-content')
@@ -71,7 +71,7 @@ class ProjectLayoutTests(unittest.TestCase):
     def test_explicit_output_xlsx_and_service_directory_protection(self):
         from itd.releases import move_release
         with connect(self.db) as c:
-            explicit=self.root/'ИТД/Свое имя.docx'
+            explicit=self.root/'storage/Свое имя.docx'
             result=self.emit(c,output=explicit)
             self.assertEqual(Path(result['output']),explicit)
             for destination in ('app/templates/Подмена.docx','misc/Подмена.docx',
@@ -79,7 +79,7 @@ class ProjectLayoutTests(unittest.TestCase):
                 with self.subTest(destination=destination),self.assertRaises(ValueError):
                     move_release(c,result['release_id'],destination)
             xlsx=statement_managed(c,project_id=self.project)
-            self.assertTrue(Path(xlsx['output']).is_relative_to(self.root/'ИТД'))
+            self.assertTrue(Path(xlsx['output']).is_relative_to(self.root/'storage'))
             self.assertFalse((self.root/'db/work/.itd-staging').exists())
 
     def test_fresh_cli_initializes_data_from_project_root_and_imports_original(self):

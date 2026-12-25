@@ -78,7 +78,7 @@ class WorkspaceState:
 
     def settings(self):
         return {'database_path': str(self.database),
-                'itd_root': str(self.itd_root or database_workspace(self.database) / 'ИТД')}
+                'itd_root': str(self.itd_root or database_workspace(self.database) / 'storage')}
 
     @contextmanager
     def workspace_scope(self, *, write=True):

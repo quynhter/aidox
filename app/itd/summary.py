@@ -1,4 +1,9 @@
-"""Сводка обзора: показатели замечаний, задач и комплектов одним чтением."""
+"""Сводка обзора: показатели замечаний, задач и комплектов одним чтением.
+
+Общая статистика (`statistics`) строит карточку готовности каждого объекта:
+раздел даёт среднее процентов готовности своих комплектов, объект — среднее
+процентов готовности своих разделов.
+"""
 from . import package_sets, tasks
 
 
@@ -48,3 +53,33 @@ def overview(connection, object_id, user_id=None):
         'limitations': ['Сроки документов в модели не ведутся: карточка акта хранит дату '
                         'подписания, а не плановый срок сдачи.'],
     }
+
+
+def statistics(connection):
+    """Общая статистика обзора: готовность каждого объекта по его разделам.
+
+    Готовность раздела — среднее арифметическое процентов готовности его
+    комплектов; готовность объекта — среднее арифметическое процентов
+    готовности его разделов. Раздел без комплектов и объект без разделов
+    дают 0 %: считать нечего. Проценты возвращаются точными дробями,
+    округление — на отображении.
+    """
+    objects = []
+    for obj in connection.execute(
+            'SELECT id, name, display_name FROM objects ORDER BY id').fetchall():
+        sections = []
+        for project in connection.execute(
+                '''SELECT id, section_code, name FROM projects WHERE object_id=?
+                   ORDER BY section_code COLLATE NOCASE, id''', (obj['id'],)).fetchall():
+            sets = package_sets.list_sets(connection, project['id'])['sets']
+            percents = [item['stats']['percent'] for item in sets]
+            sections.append({'project_id': project['id'],
+                             'section_code': project['section_code'],
+                             'name': project['name'],
+                             'sets_count': len(sets),
+                             'percent': sum(percents) / len(percents) if percents else 0})
+        objects.append({'object_id': obj['id'], 'name': obj['name'],
+                        'display_name': obj['display_name'], 'sections': sections,
+                        'percent': sum(item['percent'] for item in sections) / len(sections)
+                        if sections else 0})
+    return {'objects': objects}

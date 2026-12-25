@@ -111,8 +111,11 @@ class ActTests(unittest.TestCase):
             create_layout(connection, self.project, self.root / "ИТД")
             another_object = add_object(connection, "Объект1")
             project = add_project(connection, object_id=another_object, section_code="СПС", code="X", name="X")
-            with self.assertRaises(ValueError):
-                create_layout(connection, project, self.root / "ИТД")
+            # Папки объектов называются по ID: одноимённые объекты не сталкиваются.
+            second = create_layout(connection, project, self.root / "ИТД")
+            self.assertNotEqual(result["directory"], second["directory"])
+            self.assertEqual(Path(result["directory"]).parent.name, "1")
+            self.assertEqual(Path(second["directory"]).parent.name, "2")
         self.assertEqual(path_component("CON"), "_CON")
         self.assertEqual(path_component("СПС/АОВ"), "СПС_АОВ")
 

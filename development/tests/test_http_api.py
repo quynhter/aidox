@@ -51,6 +51,22 @@ class HttpApiTests(unittest.TestCase):
         with closing(sqlite3.connect(self.state.database)) as c:
             return '\n'.join(c.iterdump())
 
+    def test_change_epoch_counts_only_successful_agent_writes(self):
+        first = self.client.get('/api/v1/change-epoch', headers=self.headers)
+        self.assertEqual(first.status_code, 200, first.text)
+        epoch = first.json()['epoch']
+        with closing(sqlite3.connect(self.state.database)) as c, c:
+            c.execute("INSERT INTO audit_events(operation,entity,source,result) "
+                      "VALUES('write-preview-apply','projects','assistant','success')")
+            c.execute("INSERT INTO audit_events(operation,entity,source,result) "
+                      "VALUES('work-fact-save','work_facts','web','success')")
+            c.execute("INSERT INTO audit_events(operation,entity,source,result) "
+                      "VALUES('write-preview-apply','projects','mcp','denied')")
+        second = self.client.get('/api/v1/change-epoch', headers=self.headers).json()['epoch']
+        self.assertEqual(second, epoch + 1)
+        anonymous = self.client.get('/api/v1/change-epoch')
+        self.assertEqual(anonymous.status_code, 403)
+
     def test_v1_and_legacy_routes_share_services_and_reads_preserve_business_db(self):
         before = self.dump()
         old = self.client.get('/api/bootstrap', headers=self.headers)

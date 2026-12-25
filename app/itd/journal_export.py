@@ -34,23 +34,6 @@ def journal_forms(kind):
             for index, item in enumerate(items)]
 
 
-def ojr_roots(connection, project_id):
-    journal = journal_data(connection, project_id)
-    roots = ojr_roots_from_journal(journal)
-    from .workspace import DOC_ROLES, ROLES
-    roots.update(
-        assignments=[{'role': DOC_ROLES.get(item['role_key'], item['role_key']),
-                      'role_key': item['role_key'],
-                      'org': (item.get('organization') or {}).get('full_name', ''),
-                      'person': (item.get('person') or {}).get('fio', ''),
-                      'basis': (item.get('person') or {}).get('order_doc', '')}
-                     for item in journal['title_assignments']],
-        participants=[{'org': item['full_name'], 'roles': ', '.join(ROLES.get(r, r) for r in item['roles']),
-                       'people': ', '.join(p['fio'] for p in item['representatives'] if p.get('fio'))}
-                      for item in journal['participants']])
-    return roots
-
-
 def export(c, project_id, kind, templates, output, code=None):
     from .acts import find_template
     from .docx_render import render_docx
@@ -139,16 +122,21 @@ def _representative_rows(journal, role, columns):
     return _serial_rows(rows)
 
 
-def _designer_rows(journal):
-    """Представители проектировщика: организация, лицо, документ, реестр."""
+def _designer_rows(journal, columns):
+    """Представители проектировщика: организация, лицо, документ, реестр.
+
+    Число колонок зависит от бланка: №1026/пр добавляет идентификационный
+    номер НРС (6), РД-11-05-2007 обходится без него (5); пропуск слота
+    ломает разметку строки.
+    """
     rows = []
     for item in _assignments_by_role(journal, 'designer'):
         person = item.get('person') or {}
         org = (item.get('organization') or {}).get('full_name', '')
         row = [org, _joined(person.get('fio', ''), person.get('position', '')),
                person.get('order_doc', '')]
-        if person.get('nrs_id'):
-            row.append(person['nrs_id'])
+        if columns == 6:
+            row.append(person.get('nrs_id') or '')
         row.append('')
         rows.append(row)
     return _serial_rows(rows)
@@ -306,7 +294,7 @@ def _ojr_values(journal, obj, code):
         rows.update({'table_3': _representative_rows(journal, 'developer', 6),
                      'table_5': _representative_rows(journal, 'customer', 6),
                      'table_7': _representative_rows(journal, 'operator', 5),
-                     'table_10': _designer_rows(journal),
+                     'table_10': _designer_rows(journal, 6),
                      'table_13': _representative_rows(journal, 'builder', 6),
                      'table_14': _representative_rows(journal, 'customer_control', 5),
                      'table_16': _representative_rows(journal, 'builder_control', 5),
@@ -335,7 +323,7 @@ def _ojr_values(journal, obj, code):
         }
         rows.update({'table_2': _representative_rows(journal, 'developer', 5),
                      'table_4': _representative_rows(journal, 'customer', 5),
-                     'table_7': _designer_rows(journal),
+                     'table_7': _designer_rows(journal, 5),
                      'table_10': _representative_rows(journal, 'builder', 5),
                      'table_11': _representative_rows(journal, 'customer_control', 5),
                      'table_12': _representative_rows(journal, 'builder_control', 5),

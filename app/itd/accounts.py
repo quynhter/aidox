@@ -143,6 +143,10 @@ class Accounts:
                 if 'middle_name' not in {r[1] for r in c.execute('PRAGMA table_info(users)')}:
                     c.execute("ALTER TABLE users ADD COLUMN middle_name TEXT NOT NULL DEFAULT ''")
                 c.execute("INSERT INTO account_schema_migrations VALUES(6,'user_middle_name')")
+            if not c.execute('SELECT 1 FROM account_schema_migrations WHERE version=7').fetchone():
+                if 'ocr_enabled' not in {r[1] for r in c.execute('PRAGMA table_info(assistants)')}:
+                    c.execute('ALTER TABLE assistants ADD COLUMN ocr_enabled INTEGER NOT NULL DEFAULT 0 CHECK(ocr_enabled IN (0,1))')
+                c.execute("INSERT INTO account_schema_migrations VALUES(7,'assistant_ocr')")
             if c.execute('SELECT 1 FROM users LIMIT 1').fetchone():
                 return None
             key = secrets.token_urlsafe(32)

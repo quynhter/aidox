@@ -54,7 +54,6 @@ class RuntimeDistributionTests(unittest.TestCase):
             self.assertFalse((root / 'development').exists())
             database = root / 'data/itd.db'
             templates = root / 'app/templates'
-            (templates / 'ОЖР.docx').unlink()
             env = dict(os.environ)
             for name in ('PYTHONPATH', 'ITD_PUBLIC_ORIGIN', 'ITD_TEMPLATE_DIR', 'ITD_TEMPLATE_BUNDLE'):
                 env.pop(name, None)
@@ -99,7 +98,9 @@ class RuntimeDistributionTests(unittest.TestCase):
                 # Пользовательские шаблоны архива покрытия каталогом templates.json:
                 # отдельный порядок TPL_* не создаётся, форма подключается при создании документа.
                 self.assertEqual(len(list(templates.glob('TPL_*.docx'))), 0)
-                self.assertEqual((templates / 'ОЖР.docx').read_bytes(), (ROOT / 'app/templates/ОЖР.docx').read_bytes())
+                # Изъятая форма ОЖР не восстанавливается из архива поставки:
+                # общий журнал печатается формами каталога (№1026/пр, РД-11-05-2007).
+                self.assertFalse((templates / 'ОЖР.docx').exists())
                 with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as db:
                     installed = db.execute('SELECT count(*) FROM document_templates').fetchone()[0]
                 self.assertEqual(installed, 0)

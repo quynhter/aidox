@@ -12,7 +12,7 @@ from . import llm, tools
 from .services.context import Actor, actor_name
 from .services.permissions import require
 from .services import providers
-from .services.assistants import StaleSkill
+from .services.assistants import AssistantBusy, StaleSkill, skill_folders
 
 
 def install(app, state):
@@ -51,6 +51,7 @@ def install(app, state):
                               'providers':list(llm.profiles(runtime.provider_path)),
                               'provider_profiles':providers.settings(actor,runtime.provider_path),
                               'provider_presets':[{'name':n,'protocol':p[0],'base_url':p[1]} for n,p in llm.PRESETS.items()],
+                              'skills':skill_folders(),
                               'tools':[{'name':t.name,'description':t.description} for t in tools.TOOLS]}
                 elif route=='threads':
                     result = await run_in_threadpool(runtime.chats.threads,ctx,actor)
@@ -65,9 +66,12 @@ def install(app, state):
                             try:
                                 current = await run_in_threadpool(refresh)
                                 message = await run_in_threadpool(runtime.chats.message,ctx,current,tid,mid)
+                                # Название чата передаётся в снимках: панель обновляет его на лету.
+                                thread = await run_in_threadpool(runtime.chats.thread,ctx,current,tid)
                             except Exception:
                                 yield 'event: error\ndata: {"error":"Чат недоступен"}\n\n'
                                 return
+                            message['thread_title'] = thread['title']
                             value = json.dumps(message,ensure_ascii=False)
                             if value!=previous:
                                 yield 'id: '+str(len(message['events']))+'\nevent: snapshot\ndata: '+value+'\n\n'
@@ -93,6 +97,8 @@ def install(app, state):
                     result = await run_in_threadpool(providers.save,actor,runtime.provider_path,data)
                 elif route=='config':
                     result = await run_in_threadpool(runtime.chats.save,actor,data,llm.profiles(runtime.provider_path))
+                elif route=='config-delete':
+                    result = await run_in_threadpool(runtime.chats.delete_assistant,actor,data.get('id'))
                 elif route=='threads':
                     result = await run_in_threadpool(runtime.chats.create,ctx,actor,data)
                 elif route=='messages':
@@ -110,6 +116,8 @@ def install(app, state):
             return JSONResponse({'error':{'code':'attachment_error','message':str(error)}},status_code=400,headers=SECURITY_HEADERS)
         except StaleSkill as error:
             return JSONResponse({'error':{'code':'chat_skill_stale','message':str(error)}},status_code=409,headers=SECURITY_HEADERS)
+        except AssistantBusy as error:
+            return JSONResponse({'error':{'code':'assistant_busy','message':str(error)}},status_code=409,headers=SECURITY_HEADERS)
         except Exception as error:
             # Pydantic and provider errors may contain input values. Keep them out of responses/logs.
             if isinstance(error,PermissionError):
@@ -121,6 +129,6 @@ def install(app, state):
 
     for route in ('assistants','assistant/admin','assistant/threads','assistant/thread','assistant/events'):
         app.add_api_route('/api/v1/'+route,handle,methods=['GET'])
-    for route in ('provider','config','threads','messages','cancel','thread-title','thread-delete'):
+    for route in ('provider','config','config-delete','threads','messages','cancel','thread-title','thread-delete'):
         app.add_api_route('/api/v1/assistant/'+route,handle,methods=['POST'])
     return runtime

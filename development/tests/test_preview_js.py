@@ -75,7 +75,7 @@ class PreviewUiTests(unittest.TestCase):
         self.assertIn('workspace-dialog--full', source)
         css = (FRONTEND / 'workspace.css').read_text()
         self.assertIn('.itd-dialog--full{width:100vw!important', css)
-        self.assertIn('.itd-dialog{color:var(--ink);background:var(--color-background-popover);box-shadow:0 12px 24px var(--color-shadow)}', css)
+        self.assertIn('.itd-dialog{color:var(--ink);background:var(--color-background-popover);box-shadow:0 12px 24px var(--color-shadow)', css)
 
     def test_dialog_preview_sections_have_no_extra_padding(self):
         css = (FRONTEND / 'workspace.css').read_text()

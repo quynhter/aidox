@@ -453,7 +453,7 @@ class HttpTests(WorkspaceFixture, unittest.TestCase):
         self.assertEqual(status, 200, body)
         first = json.loads(body)
         target=self.path.parent/first['project_path']
-        self.assertEqual(target.parent.name,'storage')
+        self.assertEqual(target.parent.name,'06_РД')
         self.assertEqual(target.read_bytes(),b'%PDF test-original')
         self.assertEqual(self.request('/api/upload', data)[0], 200)
         self.assertEqual(len(list(target.parent.iterdir())),1)

@@ -128,6 +128,12 @@ def query_web(ctx, actor, route, query, *, revision=None):
             if route == '/api/status':
                 c.execute('SELECT id FROM objects LIMIT 1').fetchone()
                 return {'database': 'ready', 'agent': {'mode': 'external_chat', 'activity': 'unknown'}}
+            if route == '/api/change-epoch':
+                # Эпоха внешних изменений: успешные записи агентов (ассистент/MCP/CLI).
+                # Открытые вкладки сравнивают её и обновляют данные раздела сами.
+                row = c.execute("SELECT COALESCE(MAX(id), 0) AS epoch FROM audit_events "
+                                "WHERE result='success' AND source IN ('assistant','mcp','cli-agent')").fetchone()
+                return {'epoch': row['epoch']}
             if route == '/api/preview/status':
                 from ..preview import capabilities
                 return {'preview': capabilities()}
@@ -203,9 +209,9 @@ def query_web(ctx, actor, route, query, *, revision=None):
                 item = next((a for a in originals if a['id'] == aid), None)
                 if item is None:
                     raise ValueError('Оригинал не связан с разделом')
-                from ..storage import directory
-                stored = c.execute('SELECT id FROM files WHERE project_id=? AND attachment_id=?',(pid,aid)).fetchone()
-                path = directory(c)/stored[0] if stored else archived_path(ctx.database.parent / 'archive', item['storage_path'])
+                from ..storage import stored_file
+                stored = c.execute('SELECT id,path FROM files WHERE project_id=? AND attachment_id=?',(pid,aid)).fetchone()
+                path = stored_file(c, stored) if stored else archived_path(ctx.database.parent / 'archive', item['storage_path'])
                 if not path.is_file() or digest(path) != item['sha256']:
                     raise ValueError('Целостность оригинала не подтверждена')
                 return FileResult(path.read_bytes(), 'application/octet-stream', item['original_name'])
@@ -221,6 +227,17 @@ def query_web(ctx, actor, route, query, *, revision=None):
                            release_ids=[item['release_id'] for item in result['releases']],
                            source=actor.source, user_id=actor.user_id)
                     return FileResult(target.read_bytes(), 'application/zip', 'ИТД.zip')
+            if route == '/api/quality-package':
+                from ..read_audit import record
+                from .quality import build_quality_zip
+                pid = int(query['project_id'][0])
+                ids = [int(value) for value in query.get('attachment_ids', [])]
+                with tempfile.TemporaryDirectory(prefix='itd-quality-') as folder:
+                    target = Path(folder) / 'Документы качества.zip'
+                    result = build_quality_zip(c, pid, ids, target)
+                    record(ctx.database, 'quality-package-download', project_id=pid,
+                           release_ids=[], source=actor.source, user_id=actor.user_id)
+                    return FileResult(target.read_bytes(), 'application/zip', 'Документы качества.zip')
             if route == '/api/remark-statuses':
                 from ..remarks import statuses
                 return {'statuses': statuses(c)}
@@ -232,15 +249,15 @@ def query_web(ctx, actor, route, query, *, revision=None):
                 return detail(c, required_id(query, 'id', 'замечание'))
             if route == '/api/remark-file':
                 from ..archive import archived_path, digest
-                from ..storage import directory
+                from ..storage import stored_file
                 aid = required_id(query, 'attachment_id', 'вложение замечания')
                 item = c.execute(
                     'SELECT a.* FROM attachments a JOIN remark_attachments ra ON ra.attachment_id=a.id WHERE a.id=?',
                     (aid,)).fetchone()
                 if item is None:
                     raise ValueError('Файл не приложен к замечанию')
-                stored = c.execute('SELECT id FROM files WHERE attachment_id=?', (aid,)).fetchone()
-                path = directory(c)/stored[0] if stored else archived_path(
+                stored = c.execute('SELECT id,path FROM files WHERE attachment_id=?', (aid,)).fetchone()
+                path = stored_file(c, stored) if stored else archived_path(
                     ctx.database.parent / 'archive', item['storage_path'])
                 if not path.is_file() or digest(path) != item['sha256']:
                     raise ValueError('Целостность вложения не подтверждена')
@@ -289,6 +306,9 @@ def query_web(ctx, actor, route, query, *, revision=None):
                 from ..summary import overview
                 return overview(c, required_id(query, 'object_id', 'объект'),
                                 actor.user_id if type(actor.user_id) is int else None)
+            if route == '/api/statistics':
+                from ..summary import statistics
+                return statistics(c)
             if route == '/api/package-sets':
                 from ..package_sets import list_sets
                 return list_sets(c, required_id(query, 'project_id', 'раздел'))

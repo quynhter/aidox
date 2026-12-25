@@ -219,7 +219,7 @@ def _xlsx_html(content):
 def preview_attachment(connection, ctx, project_id, attachment_id, raw=False):
     from .archive import archived_path, digest
     from .services.queries import FileResult
-    from .storage import directory
+    from .storage import stored_file
 
     project = connection.execute('SELECT object_id FROM projects WHERE id=?',
                                  (project_id,)).fetchone()
@@ -239,9 +239,9 @@ def preview_attachment(connection, ctx, project_id, attachment_id, raw=False):
     if item is None:
         raise ValueError('Оригинал не связан с разделом')
     stored = connection.execute(
-        'SELECT id FROM files WHERE project_id=? AND attachment_id=?',
+        'SELECT id,path FROM files WHERE project_id=? AND attachment_id=?',
         (project_id, attachment_id)).fetchone()
-    path = (directory(connection) / stored[0] if stored else
+    path = (stored_file(connection, stored) if stored else
             archived_path(ctx.database.parent / 'archive', item['storage_path']))
     if not path.is_file() or digest(path) != item['sha256']:
         raise ValueError('Целостность оригинала не подтверждена')
@@ -256,16 +256,16 @@ def preview_attachment(connection, ctx, project_id, attachment_id, raw=False):
 def preview_remark_file(connection, ctx, attachment_id, raw=False):
     from .archive import archived_path, digest
     from .services.queries import FileResult
-    from .storage import directory
+    from .storage import stored_file
 
     item = connection.execute(
         'SELECT a.* FROM attachments a JOIN remark_attachments ra '
         'ON ra.attachment_id=a.id WHERE a.id=?', (attachment_id,)).fetchone()
     if item is None:
         raise ValueError('Файл не приложен к замечанию')
-    stored = connection.execute('SELECT id FROM files WHERE attachment_id=?',
+    stored = connection.execute('SELECT id,path FROM files WHERE attachment_id=?',
                                 (attachment_id,)).fetchone()
-    path = (directory(connection) / stored[0] if stored else
+    path = (stored_file(connection, stored) if stored else
             archived_path(ctx.database.parent / 'archive', item['storage_path']))
     if not path.is_file() or digest(path) != item['sha256']:
         raise ValueError('Целостность вложения не подтверждена')

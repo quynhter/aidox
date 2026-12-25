@@ -342,7 +342,8 @@ class WritePreviewTests(unittest.TestCase):
         self.assertIn('error', message['tool_calls'][1]['result'])
         self.assertEqual(before, self.dump())
         self.assertFalse((self.root/'archive').exists())
-        self.assertEqual(self.apply(draft).status_code, 200)
+        response = self.apply(draft)
+        self.assertEqual(response.status_code, 200, response.text)
 
     def test_bad_attachments_and_size_limits_are_rejected(self):
         from itd.assistant_files import MAX_BYTES, MAX_TEXT, read_attachments
@@ -358,6 +359,31 @@ class WritePreviewTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     read_attachments([{'name': name, 'data': packet['content']}])
         self.assertFalse(previews.proposal_path(self.database).exists())
+
+    def test_xlsx_attachment_renders_compact_sheet_grouped_text(self):
+        from itd.assistant_files import read_attachments
+        workbook = Workbook()
+        first = workbook.active
+        first.title = 'Ведомость'
+        first.append(['Поз.', 'Наименование', 'Количество', None, None])
+        first.append([1, 'Кабель', 12.5, None, None])
+        first.append([None, None, None, None, None])
+        second = workbook.create_sheet('ЛСР')
+        second.append(['Шифр', 'Наименование'])
+        second.append(['ФССМ 1', 'Монтаж\tстрок\nс табами'])
+        raw = BytesIO()
+        workbook.save(raw)
+        workbook.close()
+        files = read_attachments([{'name': 'ved.xlsx',
+                                   'data': base64.b64encode(raw.getvalue()).decode('ascii')}])
+        text = files[0]['text']
+        # Маркер листа, TSV без хвостовых пустых ячеек, фантомная строка опущена,
+        # табы и переносы внутри ячейки заменены пробелами, JSON-обёрток нет.
+        self.assertIn('=== Лист: Ведомость ===\nПоз.\tНаименование\tКоличество\n'
+                      '1\tКабель\t12.5\n=== Лист: ЛСР ===\nШифр\tНаименование\n'
+                      'ФССМ 1\tМонтаж строк с табами', text)
+        self.assertNotIn('"values"', text)
+        self.assertNotIn('null', text)
 
     def test_xlsx_preserves_positions_pending_rows_and_original_sha256(self):
         workbook = Workbook()
@@ -382,7 +408,9 @@ class WritePreviewTests(unittest.TestCase):
         with patch('itd.services.previews.record_applied', side_effect=sqlite3.OperationalError('sqlite')):
             self.assertEqual(self.apply(proposed).status_code, 400)
         self.assertFalse(list((self.root/'archive').rglob('*.xlsx')))
-        self.assertFalse(list((self.root/'storage').glob('*')))
+        # Служебные маркеры папок допустимы; деловых файлов в storage быть не должно.
+        self.assertFalse([p for p in (self.root/'storage').rglob('*')
+                          if p.is_file() and not p.name.startswith('.')])
         self.assertEqual(self.apply(proposed).status_code, 200)
         with db.connect(self.database) as c:
             self.assertEqual(tuple(c.execute('SELECT spec_num,name,qty_proj,note FROM resources').fetchone()),
@@ -424,7 +452,8 @@ class WritePreviewTests(unittest.TestCase):
             c.execute("UPDATE projects SET smr_start='2026-11-25' WHERE id=?", (self.pid,))
         source = self.propose('source-files', [{'operation': 'add', 'doc_type': 'quality',
                                                'file': file('certificate.txt', b'fixture certificate')}])
-        self.assertEqual(self.apply(source).status_code, 200)
+        response = self.apply(source)
+        self.assertEqual(response.status_code, 200, response.text)
         with db.connect(self.database) as c:
             attachment = c.execute('SELECT id FROM attachments').fetchone()[0]
         review = self.propose('quality-reviews', [{'operation': 'add', 'resource_id': rid,

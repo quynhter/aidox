@@ -290,6 +290,31 @@ class AgentParticipantTests(unittest.TestCase):
                 'model', 'system', history, [])
             self.assertIn(marker, json.dumps(body, ensure_ascii=False))
 
+    def test_pdf_page_cap_and_shared_message_image_budget(self):
+        import pymupdf
+        from itd import assistant_files
+        document = pymupdf.open()
+        for index in range(assistant_files.MAX_IMAGE_PAGES + 6):
+            page = document.new_page()
+            if index == 0:
+                page.insert_text((72, 72), 'Specification')
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'scan.pdf'
+            document.save(path)
+            document.close()
+            packet = base64.b64encode(path.read_bytes()).decode('ascii')
+        files = read_attachments([{'name': 'scan.pdf', 'data': packet}], keep_source=True)
+        self.assertEqual(len(files[0]['images']), assistant_files.MAX_IMAGE_PAGES)
+        spent = sum(len(image['data']) for image in files[0]['images'])
+        # Второй PDF в то же сообщение не проходит ни по страницам, по бюджету:
+        # остаётся только его текстовый слой.
+        with patch('itd.assistant_files.MAX_TOTAL_IMAGE_BASE64', spent + 16):
+            pair = read_attachments([{'name': 'a.pdf', 'data': packet},
+                                     {'name': 'b.pdf', 'data': packet}], keep_source=True)
+        self.assertNotIn('images', pair[1])
+        total = sum(len(image['data']) for file in pair for image in file.get('images', []))
+        self.assertLessEqual(total, spent + 16)
+
     def test_assistant_runtime_applies_its_own_proposal_in_one_turn(self):
         runtime = Runtime(self.state.accounts)
         root = Actor(source='web', role='admin', user_id=1)

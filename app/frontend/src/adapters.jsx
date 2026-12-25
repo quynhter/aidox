@@ -29,8 +29,8 @@ export function createAdapters({mount,primitive,isReactOwned,flush}){
    primitive(input,multiline?'textarea':'input');
   }
  }
- function enhanceCards(){for(const source of document.querySelectorAll('button.object-tile,button.journal-task')){
-  if(cards.has(source)||isReactOwned(source))continue;cards.add(source);const content=source.cloneNode(true);if(source.classList.contains('object-tile'))content.querySelector('.tile-icon')?.remove();source.hidden=true;const host=document.createElement('div');host.className='clickable-card-host';source.after(host);
+ function enhanceCards(){for(const source of document.querySelectorAll('button.journal-task')){
+  if(cards.has(source)||isReactOwned(source))continue;cards.add(source);const content=source.cloneNode(true);source.hidden=true;const host=document.createElement('div');host.className='clickable-card-host';source.after(host);
   mount(host,<ClickableCard label={source.querySelector('strong')?.textContent||source.textContent.trim()} padding={4} variant="default" width="100%" onClick={()=>source.click()}><div className="clickable-card-content" dangerouslySetInnerHTML={{__html:content.innerHTML}}/></ClickableCard>);
  }}
  function enhanceDisclosures(){for(const source of document.querySelectorAll('details:not(.help-tip)')){

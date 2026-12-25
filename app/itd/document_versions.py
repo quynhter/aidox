@@ -265,6 +265,9 @@ def save(c,pid,data):
             raise ValueError('Подписанный оригинал отсутствует или изменён')
         from .archive import link_file
         link_file(c, attachment_id=signed_attachment, entity='act', entity_id=aid)
+        # Подписанный документ — единственная копия в папке «Сканы» раздела.
+        from .storage import place_signed_file
+        place_signed_file(c, pid, signed_attachment, database.parent / 'archive')
         signed = [s for s in saved if s['signed']]
         name = c.execute('SELECT d.name FROM document_types d JOIN acts a ON a.act_type=d.code WHERE a.id=?', (aid,)).fetchone()[0]
         sign_act(c,pid,{'act_id':aid,'state':'signed','signed_date':max(s['signed_date'] for s in signed),'basis':'Подписание версии подтверждено пользователем','work_description':data.get('work_description') or name,'expected_revision':status['revision'] if status else 0}, linked_signers=linked)

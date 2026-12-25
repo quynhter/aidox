@@ -44,7 +44,7 @@ function island({role='editor',sets=[set,second],theme='light'}={}){
 const stats={total:4,complete:2,in_work:1,missing:1,not_applicable:0,optional_total:1,optional_missing:1,percent:63};
 const set={id:3,project_id:2,name:'Комплект ИД',responsible:'Иванов',note:'Для сдачи',is_active:1,requirements_count:2,stats};
 const second={...set,id:4,name:'Дополнительный',responsible:null,note:null,is_active:0,requirements_count:4,stats:{...stats,total:4,complete:0,in_work:0,missing:4,not_applicable:0,optional_total:0,optional_missing:0,documents_total:1,documents_complete:0,units_total:5,units_complete:0,percent:0}};
-const requirement={id:7,set_id:3,title:'Акт АОСР',work_scope:'Монтаж щита',basis:'Согласованный перечень',kind:'act',act_type:'АОСР',state:'required',reason:null,is_required:1,sort_order:10,state_value:'complete',availability:'final',state_reason:null,links:[{id:4,kind:'act',target_id:5,label:'Документ 01/ЭОМ · АОСР',state:'complete',availability:'final',reason:null}]};
+const requirement={id:7,set_id:3,title:'Акт АОСР',work_scope:'Монтаж щита',basis:'Согласованный перечень',kind:'act',act_type:'АОСР',state:'required',reason:null,is_required:1,sort_order:10,state_value:'complete',availability:'final',state_reason:null,links:[{id:4,kind:'act',target_id:5,label:'Документ 01/ЭОМ, АОСР',state:'complete',availability:'final',reason:null}]};
 const detail={set,requirements:[requirement],stats,deliveries:[{id:8,set_id:3,transfer_date:'2026-12-01',recipient:'Заказчик',basis:'Письмо'}]};
 
 test('model normalizes progress and counters and keeps role actions explicit',()=>{
@@ -139,12 +139,14 @@ test('native bridge loads the sets once and passes data, rights and callbacks to
 test('detail lists requirements, links and management forms for editors',()=>{
  const {dom,w}=setup({role:'editor'});
  w.__setPackageSetDetail(detail);
- w.__setTargets({acts:[{id:5,kind:'act',label:'Документ 01/ЭОМ · АОСР'}],attachments:[],schemes:[],releases:[]});
+ w.__setTargets({acts:[{id:5,kind:'act',label:'Документ 01/ЭОМ, АОСР'}],attachments:[],schemes:[],releases:[]});
  const html=w.packageSetDetailHtml(detail);
  assert.match(html,/Акт АОСР/);
  assert.match(html,/Готово/);
- assert.equal((html.match(/<section data-astryx-section/g)||[]).length,5,'head, requisites form, requirements, links and delivery');
- for(const title of ['Требования (1)','Связи','Сдача комплекта'])assert.match(html,new RegExp('<h3>'+title.replace(/[()]/g,char=>'\\'+char)+'<\\/h3>'));
+ assert.equal((html.match(/<section data-astryx-section/g)||[]).length,4,'head, requisites form, requirements and delivery');
+  assert.doesNotMatch(html,/Связи</);
+  assert.doesNotMatch(html,/ · /,'no middot separators in the set card');
+ for(const title of ['Требования (1)','Сдача комплекта'])assert.match(html,new RegExp('<h3>'+title.replace(/[()]/g,char=>'\\'+char)+'<\\/h3>'));
  assert.match(html,/data-astryx-toolbar data-label="Действия комплекта"/);
  assert.match(html,/data-astryx-toolbar data-label="Действия требования"/);
  assert.match(html,/<span class="status-text">Готово<\/span>/);
@@ -161,7 +163,7 @@ test('detail lists requirements, links and management forms for editors',()=>{
  assert.doesNotMatch(html,/data-package-set-back/);
  assert.doesNotMatch(html,/name="is_active"/);
  assert.match(html,/data-package-csv="3"/);
- assert.match(html,/Документ 01\/ЭОМ · АОСР/);
+ assert.match(html,/Документ 01\/ЭОМ, АОСР/);
  dom.window.close();
 });
 
@@ -212,7 +214,7 @@ test('island renders progress, counters, role actions and escapes text',async()=
   assert.match(cards[0].textContent,/Готово/);assert.match(cards[0].textContent,/В работе/);assert.match(cards[0].textContent,/Не закрыто/);assert.match(cards[0].textContent,/Не применяется/);
   assert.deepEqual([...cards[0].querySelectorAll('[data-package-counter]')].map(node=>[node.dataset.packageCounter,node.querySelector('strong').textContent,node.querySelector('span').textContent]),[
    ['complete','2','Готово'],['in_work','1','В работе'],['missing','1','Не закрыто'],['not_applicable','0','Не применяется']]);
-  assert.match(cards[0].textContent,/Необязательных требований: 1 · отсутствует: 1/);
+  assert.match(cards[0].textContent,/Необязательных требований: 1, отсутствует: 1/);
   assert.match(cards[1].textContent,/0%/);
   assert.match(cards[1].textContent,/Документов вне перечня: 1, готово 0/);
   assert.doesNotMatch(cards[1].textContent,/Необязательных требований/);

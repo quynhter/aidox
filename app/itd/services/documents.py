@@ -103,6 +103,12 @@ def mutate(c, route, data, ctx):
     if route == '/api/incoming-day':
         from ..incoming import save_incoming_day
         return save_incoming_day(c, pid, data['day'], ctx.database.parent / 'archive')
+    if route == '/api/quality-unlink':
+        from .quality import unlink_resource_document
+        return unlink_resource_document(c, pid, data)
+    if route == '/api/quality-ocr':
+        from .quality import recognize_document
+        return recognize_document(c, ctx, pid, data)
     if route == '/api/entry':
         return save_entry(c, pid, data['entry'])
     if route == '/api/action':

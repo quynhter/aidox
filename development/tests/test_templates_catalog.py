@@ -94,7 +94,7 @@ class TemplateCatalogTests(unittest.TestCase):
                          for run in paragraph.runs]
                 self.assertTrue(runs)
                 self.assertEqual({run.font.name for run in runs}, {'Times New Roman'})
-                if ('журнал' not in item['title'].lower() and item['code'] not in {'СП_48_И', 'РЕЕСТР_ИТД', 'ОЖР'}):
+                if ('журнал' not in item['title'].lower() and item['code'] not in {'СП_48_И', 'РЕЕСТР_ИТД'}):
                     self.assertTrue(any('Иные лица' in p.text for p in document.paragraphs))
 
     def test_no_split_date_markers(self):

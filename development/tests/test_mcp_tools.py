@@ -78,7 +78,7 @@ class ToolTests(unittest.TestCase):
         expected = knowledge.status(self.knowledge_root, knowledge.default_index(self.database))['fingerprint']
         hit = knowledge.search(self.knowledge_root, knowledge.default_index(self.database), 'кабел')['hits'][0]['id']
         for tool in tools.available(self.viewer):
-            args = {'project_id':self.pid} if tool.input is tools.ProjectInput else (
+            args = {'project_id':self.pid} if tool.input in (tools.ProjectInput, tools.ProjectRecordsInput) else (
                 {'id':hit} if tool.input is tools.ShowInput else {})
             result = tools.invoke(self.ctx, self.viewer, tool.name, args)
             self.assertNotIn('error', result, (tool.name, result))
@@ -107,6 +107,25 @@ class ToolTests(unittest.TestCase):
         for args in ({'db':str(self.folder/'other.db')}, {'role':'admin'}, {'query':{'private':'secret'}}, {'limit':True}):
             self.assertIn('error', tools.invoke(self.ctx, self.viewer, 'knowledge-search', args))
         self.assertFalse((self.folder/'other.db').exists())
+
+    def test_project_records_tables_selects_requested_blocks(self):
+        full = tools.invoke(self.ctx, self.viewer, 'project-records', {'project_id': self.pid})
+        self.assertIn('resources', full['data'])
+        self.assertGreater(len(full['data']), 20)
+        subset = tools.invoke(self.ctx, self.viewer, 'project-records',
+                              {'project_id': self.pid, 'tables': ['project', 'resources', 'project']})
+        self.assertEqual(set(subset['data']), {'project', 'resources'})
+        self.assertEqual(subset['data']['project']['id'], self.pid)
+        for args in ({'project_id': self.pid, 'tables': ['missing']},
+                     {'project_id': self.pid, 'tables': []}):
+            self.assertEqual(tools.invoke(self.ctx, self.viewer, 'project-records', args)['error']['code'],
+                             'invalid_input')
+        # Описание параметра перечисляет все блоки представления и не расходится с данными.
+        self.assertEqual(set(tools.RECORD_TABLES), set(full['data']) - {'_revision'})
+        description = next(tool for tool in tools.TOOLS
+                           if tool.name == 'project-records').schema()['properties']['tables']['description']
+        for key in tools.RECORD_TABLES:
+            self.assertIn(key, description, key)
 
     def test_role_and_allowlist_enforced_even_on_direct_invocation(self):
         fake = replace(tools.TOOLS[0], name='test-write', access='write', role='editor')

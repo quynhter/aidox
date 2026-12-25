@@ -23,7 +23,7 @@ export function displayTaskDate(value){
 export function taskRow(item){
  return {
   title:item.title||'',
-  object:[item.object_name,item.project_label].filter(Boolean).join(' · ')||'—',
+  object:[item.object_name,item.project_label].filter(Boolean).join(', ')||'—',
   assignee:item.assignee_name||'Не назначен',
   due_date:displayTaskDate(item.due_date),
   priority:item.priority||'',

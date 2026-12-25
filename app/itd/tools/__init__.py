@@ -26,6 +26,22 @@ class ProjectInput(EmptyInput):
     project_id: int = Field(gt=0)
 
 
+RECORD_TABLES = ('act_facts', 'act_originals', 'act_resources', 'act_schemes', 'act_signatories',
+                 'act_statuses', 'acts', 'attachments', 'available_forms', 'binding_sources',
+                 'catalog', 'check', 'date_groups', 'delivery_events', 'form_bindings', 'form_roots',
+                 'forms', 'inventory', 'journals', 'manual', 'package_set', 'participant_choices',
+                 'participants', 'pending', 'project', 'project_attachment_ids', 'quality_documents',
+                 'quality_reviews', 'registry', 'releases', 'resource_attachments', 'resources',
+                 'scheme_files', 'schemes', 'source_files', 'template_schema', 'templates',
+                 'work_materials', 'workflow', 'workspace_entries')
+
+
+class ProjectRecordsInput(ProjectInput):
+    tables: list[str] | None = Field(default=None, description=(
+        'Необязательный список блоков представления раздела: передаются только они, '
+        'без параметра возвращается полное представление. Доступные блоки: ' + ', '.join(RECORD_TABLES)))
+
+
 class SearchInput(EmptyInput):
     query: str = Field(default='', max_length=500)
     corpus: str | None = None
@@ -75,6 +91,18 @@ def knowledge_tool(command):
         return execute_cli(ctx, actor, SimpleNamespace(command=command, root=knowledge.default_root(),
                                                        **data.model_dump()))
     return run
+
+
+def project_records(ctx, actor, data):
+    view = query_web(ctx, actor, '/api/project', {'project_id': [str(data.project_id)]})
+    if data.tables is None:
+        return view
+    if not data.tables:
+        raise ValueError('Укажите хотя бы один блок или не передавайте tables')
+    missing = [name for name in data.tables if name not in view]
+    if missing:
+        raise ValueError('В представлении раздела нет блоков: ' + ', '.join(missing))
+    return {name: view[name] for name in dict.fromkeys(data.tables)}
 
 
 @dataclass(frozen=True)
@@ -147,8 +175,9 @@ TOOLS = (
          cli('list', entity='projects', project_id=None)),
     Tool('project-context', 'Сведения о разделе и текущем состоянии.', ProjectInput, 'viewer', 'read',
          cli('project-context')),
-    Tool('project-records', 'Ведомости, журналы, ресурсы и документы раздела.', ProjectInput, 'viewer', 'read',
-         lambda ctx, actor, data: query_web(ctx, actor, '/api/project', {'project_id': [str(data.project_id)]})),
+    Tool('project-records', 'Ведомости, журналы, ресурсы и документы раздела. '
+         'По умолчанию — полное представление; tables — только нужные блоки.',
+         ProjectRecordsInput, 'viewer', 'read', project_records),
     Tool('knowledge-search', 'Поиск FTS5; вывод совпадает с CLI.', SearchInput, 'viewer', 'read',
          knowledge_tool('knowledge-search')),
     Tool('knowledge-show', 'Полный фрагмент знаний по ID из поиска; вывод CLI.', ShowInput, 'viewer', 'read',

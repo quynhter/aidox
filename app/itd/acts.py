@@ -198,9 +198,6 @@ def build_context(connection, act_id, *, draft=True):
         fields = [number_binding if field is number_field else field for field in fields]
     from .document_bindings import records
     roots['records'] = records(connection, act['project_id'])
-    if act['act_type']=='ОЖР':
-        from .journal_export import ojr_roots
-        roots['ojr'] = ojr_roots(connection, act['project_id'])
     diagnostics = []
     context, missing = resolve_fields(fields, roots, draft=draft, diagnostics=diagnostics)
     if act['act_type'].startswith('TPL_'):

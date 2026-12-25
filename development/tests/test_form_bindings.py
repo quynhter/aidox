@@ -28,7 +28,7 @@ class FormBindingTests(WorkspaceFixture,unittest.TestCase):
                 self.ids[role]=(org,person)
 
     def test_all_catalogue_fields_validate_and_every_map_key_exists(self):
-        items=catalog();self.assertEqual(len(items),4)
+        items=catalog();self.assertEqual(len(items),3)
         for item in items:
             with self.subTest(code=item['code']):
                 raw=catalog_fields(item);before=deepcopy(raw)

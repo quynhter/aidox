@@ -415,7 +415,7 @@ def _link_state(connection, requirement, link):
                LEFT JOIN document_types dt ON dt.code=a.act_type WHERE a.id=?''', (link['act_id'],)).fetchone()
         if row is None:
             return 'binding_mismatch', 'binding_mismatch', 'Акт не найден', 'Акт'
-        label = f"Документ {row['act_num']} · {row['form_name'] or row['act_type']}"
+        label = f"Документ {row['act_num']}, {row['form_name'] or row['act_type']}"
         if row['project_id'] != requirement['project_id']:
             return 'binding_mismatch', 'binding_mismatch', 'Акт относится к другому разделу', label
         if row['package_set_id'] != requirement['set_id']:
@@ -443,7 +443,7 @@ def _link_state(connection, requirement, link):
         row = connection.execute('SELECT * FROM schemes WHERE id=?', (link['scheme_id'],)).fetchone()
         if row is None:
             return 'binding_mismatch', 'binding_mismatch', 'Схема не найдена', 'Схема'
-        label = f"Схема {row['num']} · {row['name']}"
+        label = f"Схема {row['num']}, {row['name']}"
         if row['project_id'] != requirement['project_id']:
             return 'binding_mismatch', 'binding_mismatch', 'Схема относится к другому разделу', label
         if row['package_set_id'] != requirement['set_id']:
@@ -624,7 +624,7 @@ def detail(connection, set_id):
 
 def _candidate_targets(connection, project_id, set_id=None):
     acts = [{'id': row['id'], 'kind': 'act', 'act_type': row['act_type'],
-             'label': f"Документ {row['act_num']} · {row['form_name'] or row['act_type']}"}
+             'label': f"Документ {row['act_num']}, {row['form_name'] or row['act_type']}"}
             for row in connection.execute(
                 '''SELECT a.id, a.act_num, a.act_type, dt.name AS form_name
                    FROM acts a JOIN projects p ON p.id=a.project_id
@@ -638,7 +638,7 @@ def _candidate_targets(connection, project_id, set_id=None):
                           JOIN attachments a ON a.id=pa.attachment_id
                           WHERE pa.project_id=? ORDER BY a.id DESC''', (project_id,))]
     schemes = [{'id': row['id'], 'kind': 'scheme',
-                'label': f"Схема {row['num']} · {row['name']}"}
+                'label': f"Схема {row['num']}, {row['name']}"}
                for row in connection.execute(
                    'SELECT id, num, name FROM schemes WHERE project_id=?' +
                    (' AND package_set_id=?' if set_id is not None else '') + ' ORDER BY id DESC',

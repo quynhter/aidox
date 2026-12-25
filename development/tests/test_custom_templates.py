@@ -180,7 +180,7 @@ class TemplateWorkflowTests(unittest.TestCase):
                 self.assertEqual(out.paragraphs[1].text,'Комментарий: ')
                 self.assertEqual([[c.text for c in r.cells] for r in out.tables[0].rows],[['1','0.00'],['2','1.50']])
                 row = c.execute('SELECT * FROM files WHERE act_id=?',(aid,)).fetchone()
-                self.assertEqual(Path(result['output']),root/'storage'/row['id'])
+                self.assertEqual(Path(result['output']),root/row['path'])
                 self.assertEqual(row['name'],'Акт.docx')
                 sid = call('scheme-save',action='scheme-add',data={'num':'1','name':'Схема'},
                            file={'name':'ИС.dwg','content':base64.b64encode(b'drawing').decode()})['id']

@@ -34,7 +34,8 @@ def file_bytes(file):
     except (ValueError, TypeError) as error:
         raise AttachmentError('Не удалось прочитать вложение.') from error
     if not 0 < len(content) <= MAX_BYTES:
-        raise AttachmentError('Размер вложения должен быть больше нуля и не превышать 4 МиБ.')
+        raise AttachmentError(f'Размер вложения должен быть больше нуля и не превышать '
+                              f'{MAX_BYTES // (1024 * 1024)} МиБ.')
     return content
 
 
@@ -116,7 +117,8 @@ def prepare(data, actor, attachments):
         if not text.strip():
             raise AttachmentError('В документе нет текста для чтения.')
         if len(text) > MAX_TEXT:
-            raise AttachmentError('Текст вложения превышает 80 000 символов. Прикрепите фрагмент.')
+            raise AttachmentError((f'Текст вложения превышает {MAX_TEXT:,} символов. '
+                                  'Прикрепите фрагмент.').replace(',', ' '))
         if suffix == '.json':
             from pydantic import TypeAdapter
             from ..tools.preview_schemas import SpecificationLine

@@ -25,7 +25,7 @@ def default_templates():
 
 
 def document_root(workspace):
-    return itd_root.get() or workspace / 'ИТД'
+    return itd_root.get() or workspace / 'storage'
 
 
 def relative_or_absolute(workspace, path):

@@ -29,7 +29,8 @@ const iconPaths = {
  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
  moon: '<path d="M20.8 13.2A9 9 0 0 1 10.8 3a9 9 0 1 0 10 10.2Z"/>',
   journal: '<path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M9 8h6M9 12h6M9 16h4"/>',
- cloud: '<path d="M17.5 19a4.5 4.5 0 0 0 .4-9A6 6 0 0 0 6.2 11.3 4 4 0 0 0 7 19Z"/>'
+ cloud: '<path d="M17.5 19a4.5 4.5 0 0 0 .4-9A6 6 0 0 0 6.2 11.3 4 4 0 0 0 7 19Z"/>',
+ chart: '<path d="M5 20v-8M12 20V4M19 20v-5M3 20h18"/>'
 };
 function icon(name) {
  return `<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${iconPaths[name] || iconPaths.plus}</svg>`;
@@ -52,14 +53,16 @@ let token=sessionStorage.getItem('itd-session')||'';
 let meta, state={object:{},participants:[],projects:[],token:null}, step=0, tab=0, orgIndex=0, projectId=null, pdata=null, dirty=false, formDirty=false, busy=false, pending=[], editEntry=null;
 let workspaceView='overview', selectedEntries=new Set();
 let overviewData=null,overviewObject=null,overviewBusy=false;
+let statisticsData=null,statisticsBusy=false;
 const tableFilters=Object.fromEntries(['work','incoming','journal'].map(k=>[k,{search:'',unbound:false,group:false,from:'',to:''}]));
 const idViews=['package-sets','registry','documents','schemes'];
 const docViewLabels={'package-sets':'Комплекты ИТД',registry:'Реестр ИТД',documents:'Основные документы',schemes:'Исполнительные схемы'};
 let resourcePanel='list';
-const resourceViews=['resources','incoming','facts'];
+const resourceViews=['resources','incoming','facts','quality'];
 const journalViews=['ojr','journal','cable','work'];
 function crumbTrail(view){
-  const root={label:'Объекты',view:'objects'};
+  const root={label:'Обзор',view:'overview'};
+  if(view==='overview')return [root];
   if(view==='account')return [root,{label:'Настройки',view:'account'},{label:accountTabLabels[accountTab]||accountTabLabels.profile,view:'account'}];
   if(journalViews.includes(view)){
    const trail=[root,{label:'Журналы',view:'ojr'},view==='journal'?{label:'Входной контроль',view:'journal'}:view==='cable'?{label:'Прокладка кабеля',view:'cable'}:{label:'Общий журнал',view:'ojr'}];
@@ -69,7 +72,7 @@ function crumbTrail(view){
   }
   if(resourceViews.includes(view)){
    const panel=view==='resources'?resourcePanel:view;
-   const labels={list:'Ресурсы',incoming:'Входной контроль',facts:'Факт монтажа'};
+   const labels={list:'Ресурсы',incoming:'Входной контроль',facts:'Факт монтажа',quality:'Качество'};
    const trail=[root,{label:'Ресурсы',view:'resources'}];
    if(panel!=='list')trail.push({label:labels[panel]||'Ресурсы',view:panel});
    return trail;
@@ -81,7 +84,6 @@ function crumbTrail(view){
    const setName=pdata?.package_set?.name||'Основной комплект';
    return [root,documentation,sets,{label:setName,view:'package-sets'},{label:docViewLabels[view]||view,view}];
   }
-  if(view==='objects')return [{label:'Объекты',view:'objects'}];
   const labels={object:'Объект',participants:'Участники',rd:'Разделы',permits:'Разрешительная документация',overview:'Обзор',remarks:'Замечания',notifications:'Уведомления',tasks:'Задачи'};
   return [root,{label:labels[view]||'Обзор',view}];
 }
@@ -160,7 +162,7 @@ function navigate(view){
  if(view==='remarks'&&typeof remarksData!=='undefined')remarksData=null;
  if(view==='tasks'&&typeof tasksData!=='undefined')tasksData=null;
  if(view==='package-sets'&&typeof packageSetsData!=='undefined')packageSetsData=null;
- if(view==='overview'){overviewData=null;overviewObject=null;}
+ if(view==='overview'){overviewData=null;overviewObject=null;statisticsData=null;}
  if(view!=='remarks'&&typeof remarksFilter!=='undefined')remarksFilter={overdue:false};
  if(view!=='tasks'&&typeof tasksData!=='undefined'){if(typeof tasksScope!=='undefined')tasksScope='all';if(typeof tasksOverdue!=='undefined')tasksOverdue=false;}
  if(view==='notifications'&&typeof notificationsData!=='undefined')notificationsData=null;
@@ -168,7 +170,7 @@ function navigate(view){
  const map={object:0,participants:1,rd:2,documents:3,registry:3,schemes:3,templates:0,work:3,incoming:3,journal:3,cable:3,facts:3,resources:3,ojr:3,remarks:0,notifications:0,tasks:0,'package-sets':3,account:0};
  step=map[view]??0;
  if(view==='work')journalSection='3';
- if(view==='incoming')resourcePanel='incoming';else if(view==='facts')resourcePanel='facts';else if(view==='resources')resourcePanel='list';
+ if(view==='incoming')resourcePanel='incoming';else if(view==='facts')resourcePanel='facts';else if(view==='quality')resourcePanel='quality';else if(view==='resources')resourcePanel='list';
  editEntry=null;notice();render();
  if(revealPermits){const disclosure=document.querySelector('#object-permits');if(disclosure)disclosure.open=true;}
  window.scrollTo({top:0,behavior:'auto'});
@@ -183,8 +185,8 @@ function render(){
  $('#sidebar').hidden=!(step===1&&workspaceView==='participants');
  $('main').classList.toggle('no-sidebar',$('#sidebar').hidden);
  const tableContext=JSON.stringify([workspaceView,projectId,currentUser?.workspace_id,currentUser?.role,journalSection,resourcePanel]);
- const keepTable=['registry','documents','schemes','templates','resources','incoming','facts','cable','work','journal','ojr','delivery'].includes(workspaceView)&&renderedTableContext===tableContext&&!!$('#content [data-astryx-island]')&&!!$('#content [id$="-app"]');
- if(!keepTable)$('#content').innerHTML=workspaceView==='objects'?objectsPage():workspaceView==='overview'?overviewPage():workspaceView==='account'?accountPage():workspaceView==='remarks'?remarksPage():workspaceView==='notifications'?notificationsPage():workspaceView==='tasks'?tasksPage():resourceViews.includes(workspaceView)?resourcesPage():[objectPage,participantsPage,rdPage,idPage][step]();
+ const keepTable=['registry','documents','schemes','templates','resources','incoming','facts','quality','cable','work','journal','ojr','delivery'].includes(workspaceView)&&renderedTableContext===tableContext&&!!$('#content [data-astryx-island]')&&!!$('#content [id$="-app"]');
+ if(!keepTable)$('#content').innerHTML=workspaceView==='overview'?overviewPage():workspaceView==='account'?accountPage():workspaceView==='remarks'?remarksPage():workspaceView==='notifications'?notificationsPage():workspaceView==='tasks'?tasksPage():resourceViews.includes(workspaceView)?resourcesPage():[objectPage,participantsPage,rdPage,idPage][step]();
  renderedTableContext=tableContext;
  $('#actions').innerHTML=!dirty&&!['object','participants','rd'].includes(workspaceView)?'':`<span id="save-status" class="status-text ${dirty?'unsaved':''}">${dirty?'Есть несохранённые изменения':state.object.id?'Сведения сохранены':'Новый объект. пока не сохранён'}</span><div class="footer-right">${state.object.id?'<button class="secondary" data-action="import">Импорт</button><button class="secondary" data-action="export">Экспорт</button>':''}<button data-action="save">Сохранить сведения</button></div>`;
  mountRegistry();
@@ -195,12 +197,14 @@ function render(){
  mountResources();
  mountFacts();
  mountIncoming();
+ mountQuality();
  mountCable();
  mountWork();
  mountJournal();
  mountWorkflow();
  mountAssistantSettings();
  if(typeof mountOverview==='function')mountOverview();
+ if(typeof mountStatistics==='function')mountStatistics();
  if(typeof mountPackageSets==='function')mountPackageSets();
  if(typeof mountTasks==='function')mountTasks();
  if(typeof mountRemarks==='function')mountRemarks();
@@ -270,6 +274,16 @@ function mountResources(){
 function createFact(){openEditor('fact');}
 function openFactResource(id){openResourceCard(id,'fact');}
 function openFactWork(item,project){const workId=item.work_entry_id||(project.work_materials||[]).find(material=>material.fact_id===item.id)?.entry_id;const entry=project.workspace_entries.find(entry=>entry.id===workId);if(entry)openEditor(entry.kind,{...entry});}
+function mountQuality(){
+ const host=$('#quality-app');if(!host)return;
+ const pid=projectId,workspace=currentUser.workspace_id;
+ window.ITDDesign.renderProjectRecords(host,{kind:'quality',projectId:pid,workspaceId:workspace,role:currentUser.role,
+  initialProject:pdata,getToken:registryToken,onSessionExpired:suspendWorkspace,
+  onOpen:file=>openSourceFileCard(file.attachment_id),
+  onDownload:file=>downloadManual('/api/original?project_id='+pid+'&attachment_id='+file.attachment_id,file.original_name),
+  onDownloadZip:items=>downloadManual('/api/quality-package?project_id='+pid+'&attachment_ids='+items.map(item=>item.attachment_id).join(','),'Документы качества.zip'),
+  onChanged:value=>registryChanged(host,pid,workspace,value),isDirty:registryDirty});
+}
 function mountFacts(){
  const host=$('#facts-app');if(!host)return;
  const pid=projectId,workspace=currentUser.workspace_id;
@@ -339,7 +353,6 @@ function mountWorkflow(){
   initialProject:pdata,getToken:registryToken,onSessionExpired:suspendWorkspace,onManual:openWorkflowManual,onNavigate:navigate,onResource:openResourceItemById,onActPreview:previewWorkAct,onDelete:deleteProjectRecord,
   onChanged:value=>registryChanged(host,pid,workspace,value),isDirty:registryDirty});
 }
-function objectsPage(){return title('Объекты','Все объекты и разделы в вашей локальной базе.','Рабочее пространство')+`<div class="toolbar"><input id="object-search" aria-label="Поиск объектов" placeholder="Найти объект по названию…"></div><div class="object-cards">${meta.objects.map(o=>`<button class="object-tile" data-open-object="${o.id}" data-object-search="${esc(o.name.toLowerCase())}"><span class="tile-icon">${icon('building')}</span><strong>${esc(o.name)}</strong><span class="small">Разделы РД: ${meta.projects.filter(p=>p.object_id===o.id).length}</span><span class="tile-link">Открыть объект ${icon('right')}</span></button>`).join('')||'<div class="empty">Объектов пока нет.</div>'}</div><p id="object-empty" class="empty" hidden>Объекты по этому запросу не найдены.</p>`;}
 function overviewMetric(label,value,attributes){
  return `<button type="button" class="summary-tile" ${attributes}><strong>${Number(value)||0}</strong><span>${esc(label)}</span></button>`;
 }
@@ -368,6 +381,45 @@ function mountOverview(){
   .catch(()=>{overviewData={remarks:{},tasks:{},sets:{},failed:true};overviewObject=oid;})
   .finally(()=>{overviewBusy=false;if(workspaceView==='overview')render();});
 }
+// Общая статистика: карточки готовности объектов по разделам (полоса вкладов и легенда обозначений).
+function invalidateStatistics(){statisticsData=null;}
+function mountStatistics(){
+ if(workspaceView!=='overview'||statisticsBusy||statisticsData)return;
+ statisticsBusy=true;
+ api('/api/statistics').then(value=>{statisticsData=value;})
+  .catch(()=>{statisticsData={objects:[],failed:true};})
+  .finally(()=>{statisticsBusy=false;if(workspaceView==='overview')render();});
+}
+const statisticPaletteSize=5;
+function statisticColor(index){return `var(--stat-color-${index%statisticPaletteSize+1})`;}
+function statisticPercent(value){return Math.round(Number(value)||0)+'%';}
+function statisticsCardHtml(object){
+ const name=object.display_name||object.name||'Объект';
+ const sections=object.sections||[];
+ const segments=sections.map((section,index)=>{
+  const label=(section.section_code||section.name||'Раздел')+': '+statisticPercent(section.percent);
+  const width=sections.length?(Number(section.percent)||0)/sections.length:0;
+  return `<span class="stat-seg" style="width:${+width.toFixed(3)}%;background:${statisticColor(index)}" title="${esc(label)}"></span>`;
+ }).join('');
+ const legend=sections.map((section,index)=>`<span class="stat-legend-item"><span class="stat-legend-label"><i class="stat-dot" style="background:${statisticColor(index)}" aria-hidden="true"></i><span>${esc(section.section_code||section.name||'Раздел')}</span></span><span class="stat-legend-value">${statisticPercent(section.percent)}</span></span>`).join('');
+ return `<button type="button" class="stat-card" data-open-object="${Number(object.object_id)||0}" aria-label="Открыть объект «${esc(name)}»">`
+  +`<span class="stat-card-head"><strong>${esc(name)}</strong><span class="stat-card-value">${statisticPercent(object.percent)}</span></span>`
+  +(sections.length
+   ?`<span class="stat-bar" role="img" aria-label="Готовность объекта «${esc(name)}»: ${statisticPercent(object.percent)}. Вклад разделов — в легенде ниже.">${segments}</span>`
+    +`<span class="stat-legend">${legend}</span>`
+   :`<span class="hint">Разделы РД ещё не добавлены.</span>`)
+  +`</button>`;
+}
+function statisticsSectionHtml(){
+ const heading=`<div class="card-title">${icon('chart')}<h3>Общая статистика</h3></div>`;
+ if(!statisticsData)return `<section data-astryx-section>${heading}<div data-astryx-loading role="status"><span class="sr">Загрузка общей статистики…</span></div></section>`;
+ if(statisticsData.failed)return `<section data-astryx-section>${heading}<p class="hint">Статистику загрузить не удалось. Обновите страницу.</p></section>`;
+ const objects=statisticsData.objects||[];
+ return `<section data-astryx-section>${heading}`
+  +`<p class="hint">Готовность объекта — среднее по его разделам, готовность раздела — среднее по его комплексам. Под полосой — обозначение раздела и его готовность. Карточка открывает объект.</p>`
+  +(objects.length?`<div class="statistics-grid">${objects.map(statisticsCardHtml).join('')}</div>`:`<p class="empty">Объектов пока нет.</p>`)
+  +`</section>`;
+}
 function overviewPage(){
  let html='<h1 class="sr">Обзор</h1>';
  if(!state.object.id)return html+`<section data-astryx-section><div class="card-title">${icon('building')}<h3>Начните с объекта</h3></div><p>Выберите существующий объект вверху или создайте карточку нового. Затем добавьте раздел РД и выберите комплект форм.</p><p class="hint">Можно начать с РД выбранного раздела или договора для уточнения участников. Весь комплект исходных документов сразу не нужен.</p></section>`;
@@ -375,6 +427,7 @@ function overviewPage(){
  html+=overviewSummaryHtml();
  if(!pdata)return `<div class="content-stack">${html}<section data-astryx-section><div class="card-title">${icon('plus')}<h3>${state.projects.some(p=>p.id)?'Продолжите работу с разделом':'Добавьте первый раздел РД'}</h3></div><p>${state.projects.some(p=>p.id)?'Выберите рабочий раздел выше. Здесь появятся действия по выбранному разделу.':'Укажите название и шифр из РД, затем выберите согласованный комплект форм.'}</p><button class="secondary" data-view="rd">Открыть разделы РД</button></section></div>`;
  html+=`<section data-astryx-section><div class="card-title">${icon('plus')}<h3>Ежедневная работа</h3></div><div class="quick-actions"><button data-editor="work">Записать работу в ОЖР</button><button class="secondary" data-view="incoming">Открыть журнал входного контроля</button><button class="secondary" data-view="resources">Открыть спецификацию</button><button class="secondary" data-view="ojr">Открыть общий журнал работ</button></div><p class="hint">Работы и ресурсы относятся к выбранному разделу. ОЖР объединяет разделы объекта.</p></section>`;
+ html+=statisticsSectionHtml();
  return `<div class="content-stack">${html}</div>`;
 }
 const editorWindow=createWorkspaceDialog('editor-dialog',{
@@ -390,7 +443,7 @@ function openEditor(kind,entry=null){
 }
 function objectPage(){return title('Информация об объекте','Основные реквизиты для подготовки исполнительной документации.','Карточка объекта')+`<section data-astryx-section><div class="card-title">${icon('home')}<h3>Общие сведения</h3></div><div class="grid">${select('object.construction_type','Тип строительства',{'Строительство':'Строительство','Реконструкция':'Реконструкция','Капитальный ремонт':'Капитальный ремонт','Прочее':'Прочее'})}${field('object.gsn_case','Номер дела ГСН')}${field('object.name','Полное наименование объекта <span class="required">*</span>','textarea',true)}${field('object.display_name','Рабочее название (только для интерфейса)','text',true)}${field('object.city','Город','text',true)}${field('object.address','Адрес объекта','textarea',true)}</div><p class="hint">Сохраните полную формулировку из РД или согласованное наименование. Адрес хранится отдельно и не сокращает название.</p></section>`+`<section data-astryx-section><div class="card-title">${icon('clock')}<h3>Сроки работ по объекту</h3></div><div class="grid">${field('object.work_start','Дата начала работ','date')}${field('object.work_end','Дата окончания работ','date')}</div><p class="hint">Даты всего объекта. Даты СМР/ПНР раздела и даты конкретных актов задаются отдельно.</p></section>`+`<details id="object-permits" class="ux-disclosure"><summary>Разрешительная документация</summary><div class="disclosure-body">${permitFields()}</div></details>`;}
 function permitFields(){return `<section data-astryx-section><div class="card-title">${icon('list')}<h3>Разрешение на строительство</h3></div><div class="grid">${field('object.permit_num','Номер')}${field('object.permit_date','Дата выдачи','date')}${field('object.permit_authority','Орган, выдавший разрешение','text',true)}</div></section>`+`<section data-astryx-section><div class="card-title">${icon('check')}<h3>Заключение экспертизы проектной документации</h3></div><div class="grid">${field('object.expertise_num','Номер')}${field('object.expertise_date','Дата выдачи','date')}${field('object.expertise_authority','Орган, выдавший заключение','text',true)}</div></section>`;}
-function orgSidebar(){return `<div class="org-list">${state.participants.map((o,i)=>`<button data-org="${i}" class="${i===orgIndex?'selected':''}"><small>${esc(o.roles.map(r=>meta.roles[r]||r).join(', '))}</small>${esc(o.full_name||'Новая организация')}<p class="hint">Представителей: ${(o.representatives||[]).length}</p></button>`).join('')}</div><button data-action="add-org" class="secondary">${icon('plus')}Добавить организацию</button>`;}
+function orgSidebar(){return `<div class="org-list">${state.participants.map((o,i)=>`<button data-org="${i}" class="${i===orgIndex?'selected':''}"><small>${esc(o.roles.map(r=>meta.roles[r]||meta.document_roles?.[r]||r).join(', '))}</small>${esc(o.full_name||'Новая организация')}<p class="hint">Представителей: ${(o.representatives||[]).length}</p></button>`).join('')}</div><button data-action="add-org" class="secondary">${icon('plus')}Добавить организацию</button>`;}
 function roleOptions(){let result={...meta.roles};if(state.object.developer_functions!=='technical_customer')delete result.customer;if(!state.object.control_external)delete result.customer_control;if(!state.object.author_supervision)delete result.author_supervision;if(!state.participants.some(o=>o.roles.includes('developer')))result={developer:meta.roles.developer};return result;}
 function roleChecks(path,values,options){return `<div class="choices">${Object.entries({...options,...Object.fromEntries(values.filter(r=>!options[r]).map(r=>[r,r]))}).map(([r,label])=>`<label class="choice"><input type="checkbox" data-array="${esc(path)}" value="${esc(r)}" ${values.includes(r)?'checked':''}>${esc(label)}</label>`).join('')}</div>`;}
 function participantsPage(){const o=state.participants[orgIndex];let html=title('Участники строительства','Организации и уполномоченные представители вашего объекта.',`${state.participants.length} организаций`);if(!o)return html+`<section data-astryx-section><div class="card-title">${icon('building')}<h3>Добавьте первого участника</h3></div><div class="empty">Начните с застройщика.<br>Затем укажите схему взаимодействия и остальных участников.</div><button data-action="add-org">${icon('plus')}Добавить застройщика</button></section>`;
@@ -434,7 +487,7 @@ function projectSelector(){return `<label class="field"><span>Рабочий р�
 function rdPage(){return title('Рабочая документация','Разделы и файлы рабочей документации.','Источники')+projectsPanel()+(projectId&&currentUser?.role!=='viewer'?'<div class="toolbar"><button type="button" class="secondary" data-open-write-previews>Предпросмотры изменений</button></div>':'')+`<section data-astryx-section><div class="card-title">${icon('upload')}<h3>Файлы рабочей документации</h3></div><p class="hint">В ZIP эти файлы попадут в папку «Рабочая документация». Сначала сохраните карточку и выберите раздел.</p>${uploadZone('file-input','Добавить файлы РД',{multiple:true})}<ul class="file-list">${pending.map((f,i)=>`<li><span>${esc(f.name)} <small>ожидает сохранения</small></span><button class="ghost" data-remove-file="${i}">Убрать</button></li>`).join('')}${(pdata?.attachments||[]).filter(a=>a.doc_type==='rd').map(a=>`<li><span><div class="file-line">${typeof previewAttachmentButton==='function'?previewAttachmentButton(a.id):''}<button class="record-name" data-original="${a.id}">${esc(a.original_name)}</button></div><small>${a.doc_date?esc(displayTableDate(a.doc_date)):'Дата документа не указана'}</small></span><span class="pill" tabindex="0" title="Оригинал сохранён в локальном архиве и связан с разделом. Это не означает проверку документа или включение в ZIP выпусков.">Оригинал сохранён</span></li>`).join('')}</ul></section>`+(pdata?'<div id="source-files-app"></div>':'');}
 function projectGuard(){return `<section data-astryx-section><div class="card-title">${icon('plus')}<h3>${state.object.id?'Выберите рабочий раздел':'Сначала выберите объект'}</h3></div><p>${!state.object.id?'Выберите объект на вкладке «Обзор».':state.projects.some(p=>p.id)?'Выберите рабочий раздел на вкладке «Обзор».':'Добавьте раздел РД, чтобы сохранять работы и документы.'}</p>${state.object.id&&!state.projects.some(p=>p.id)?'<button data-view="rd">Добавить раздел РД</button>':'<button data-view="overview">Открыть обзор</button>'}</section>`;}
 function resourcesPage(){
- const descriptions={list:'Спецификация ресурсов раздела.',incoming:'Входной контроль ресурсов.',facts:'Факт монтажа по ресурсам раздела.'};
+ const descriptions={list:'Спецификация ресурсов раздела.',incoming:'Входной контроль ресурсов.',facts:'Факт монтажа по ресурсам раздела.',quality:'Документы качества ресурсов раздела.'};
  let html=title('Ресурсы',descriptions[resourcePanel]||descriptions.list)+'<div id="resource-tabs" class="section-tabs"></div>';
  if(!pdata)html+=projectGuard();
  else html+=`<div class="content-stack">${resourcePage()}</div>`;
@@ -485,7 +538,7 @@ function mountSectionTabs(){
  const idHost=$('#section-tabs'),resourceHost=$('#resource-tabs'),journalHost=$('#journal-tabs');
  if(idHost)idHost.hidden=true;
  if(resourceHost)window.ITDDesign.renderSectionTabs(resourceHost,{label:'Разделы ресурсов',value:workspaceView,onChange:tabNavigate,items:[
-  {value:'resources',label:'Спецификация'},{value:'incoming',label:'Входной контроль'},{value:'facts',label:'Факт монтажа'}
+  {value:'resources',label:'Спецификация'},{value:'incoming',label:'Входной контроль'},{value:'facts',label:'Факт монтажа'},{value:'quality',label:'Качество'}
  ]});
  if(journalHost){
   const sections=journalView()==='ojr';
@@ -610,7 +663,7 @@ async function uploadPending(){while(pending.length){await uploadFile(pending[0]
 async function exportHandoff(name){if(dirty)throw Error('Сначала сохраните карточку.');state=await api('/api/workspace?object_id='+state.object.id);const projects=await Promise.all(state.projects.filter(p=>p.id).map(p=>api('/api/project?project_id='+p.id)));downloadJson({...state,project_data:projects},name);}
 function downloadJson(value,name){const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function downloadRelease(id){const r=await fetch('/api/download?project_id='+projectId+'&release_id='+id,{headers:{'X-ITD-Token':token}});if(!r.ok)throw Error((await r.json()).error);const blob=await r.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;const rel=pdata.releases.find(x=>x.id===id);const ext=(rel?.path||'').match(/\.[A-Za-z0-9]+$/)?.[0]||'.docx';a.download=((rel?.title||'Документ').replace(/[\\/:*?"<>|]/g,'').trim()||'Документ')+ext;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-document.addEventListener('input',e=>{const el=e.target;if(el.closest('#act-form')&&el.name==='date_signed')updateActAutomaticValues();if(el.closest('#entry-form, #incoming-day-form, #act-form, #fact-form, #manual-form, #review-form'))formDirty=true;if(el.dataset.path){put(el.dataset.path,el.type==='checkbox'?Number(el.checked):el.dataset.path.endsWith('order_attachment_id')?(el.value?Number(el.value):null):el.value||null);}if(el.id==='object-search'){const tiles=[...document.querySelectorAll('[data-object-search]')];tiles.forEach(tile=>tile.hidden=!tile.dataset.objectSearch.includes(el.value.toLowerCase()));$('#object-empty').hidden=tiles.length===0||tiles.some(tile=>!tile.hidden);}});
+document.addEventListener('input',e=>{const el=e.target;if(el.closest('#act-form')&&el.name==='date_signed')updateActAutomaticValues();if(el.closest('#entry-form, #incoming-day-form, #act-form, #fact-form, #manual-form, #review-form'))formDirty=true;if(el.dataset.path){put(el.dataset.path,el.type==='checkbox'?Number(el.checked):el.dataset.path.endsWith('order_attachment_id')?(el.value?Number(el.value):null):el.value||null);}});
 document.addEventListener('change',e=>{const el=e.target;if(el.closest('#entry-form, #incoming-day-form, #act-form, #fact-form, #manual-form, #review-form'))formDirty=true;if(el.dataset.array){let old=get(el.dataset.array)||[];put(el.dataset.array,el.checked?[...old,el.value]:old.filter(v=>v!==el.value));render();}if(el.dataset.control&&el.checked){put('object.control_self',el.dataset.control==='self'?1:0);put('object.control_external',el.dataset.control==='external'?1:0);render();}if(['object.developer_functions','object.control_self','object.control_external','object.author_supervision'].includes(el.dataset.path)){render();}if(el.id==='object-select')action(async()=>{if((dirty||formDirty)&&!await confirmWorkspace('Есть несохранённые изменения. Перейти к другому объекту?')){el.value=state.object.id||'';return;}await loadObject(el.value,{activate:true});navigate(state.object.id?'overview':'object');});if(el.id==='project-select')action(async()=>{if(formDirty){el.value=projectId||'';throw Error('Сначала сохраните запись или отмените ввод в форме ниже.');}if(pending.length&&projectId&&Number(el.value)!==projectId)throw Error('Сначала сохраните ожидающие файлы в выбранном разделе или уберите их из списка.');await loadProject(el.value,true);render();});if(el.id==='file-input')addFiles(el.files);if(el.id==='act-type')renderActFields(el.value);if(el.matches('#act-form [name=resource_ids]'))el.dataset.manualChoice='1';if(el.closest('#act-form')&&['entry_ids','fact_ids'].includes(el.name))syncLinkedActResources();});
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.closest('#account-page,#prompt-dialog,#login-dialog'))return;
  if(b.hasAttribute('data-open-knowledge')||b.hasAttribute('data-dialog-close')||b.closest('#knowledge-dialog,#write-preview-dialog')||b.hasAttribute('data-open-write-previews'))return;
@@ -639,7 +692,6 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  if(b.dataset.editor){openEditor(b.dataset.editor);return;}
  if(b.dataset.openObject){action(async()=>{if((dirty||formDirty)&&!await confirmWorkspace('Оставить несохранённые изменения?'))return;await loadObject(b.dataset.openObject,{activate:true});navigate('overview');});return;}
  const a=b.dataset.action;
- if(a==='objects'){navigate('objects');return;}
  if(a==='close-editor'){closeEditor();return;}
  if(a==='remove-org'){state.participants.splice(orgIndex,1);orgIndex=Math.max(0,orgIndex-1);dirty=true;render();}
  if(a==='add-org'){state.participants.push({full_name:'',roles:[state.participants.some(o=>o.roles.includes('developer'))?'builder':'developer'],document_roles:[],representatives:[]});orgIndex=state.participants.length-1;dirty=true;render();}
@@ -657,8 +709,22 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 document.addEventListener('submit',e=>{e.preventDefault();const form=e.target;const formId=String(form.getAttribute('id')||'');if(formId.startsWith('remark-')&&typeof submitRemarkForm==='function'){submitRemarkForm(form);return;}if(formId.startsWith('task-')&&typeof submitTaskForm==='function'){submitTaskForm(form);return;}if((formId.startsWith('package-')||formId.startsWith('requirement-'))&&typeof submitPackageSetForm==='function'){if(currentUser?.role==='viewer'||!validateInputs(form))return;action(()=>submitPackageSetForm(form));return;}if(form.closest('#account-page,#prompt-dialog,#login-dialog')||currentUser?.role==='viewer'||!validateInputs(form))return;action(async()=>{if(form.getAttribute('id')==='incoming-day-form'){await submitIncomingDay(form);return;}const fd=new FormData(form);if(form.id==='uploaded-act-form'){await saveUploadedAct(form);return;}if(form.id==='document-version-form'){await saveDocumentVersion();return;}if(form.getAttribute('id')==='resource-card-form'){await submitResourceCard(form);return;}if(form.getAttribute('id')==='resource-import-form'){await submitResourceImport(form);return;}if(['special-journal-form','ojr-title-form','act-status-form'].includes(form.getAttribute('id'))){await submitArchitectureForm(form);return;}if(form.getAttribute('id')==='manual-form'){await submitManual(form);return;}if(form.getAttribute('id')==='review-form'){await api('/api/review',{project_id:projectId,act_id:Number(form.dataset.act),note:fd.get('note'),confirmed:fd.has('confirmed')});formDirty=false;await previewAct(Number(form.dataset.act));toast('Подтверждение проверки сохранено');return;}if(form.getAttribute('id')==='entry-form'){const entry={...editEntry,...Object.fromEntries(fd),kind:form.dataset.kind};entry.work_fields={...(typeof editEntry?.work_fields==='string'?JSON.parse(editEntry.work_fields):editEntry?.work_fields||{}),...Object.fromEntries(Object.entries(entry).filter(([k])=>k.startsWith('work_')&&k!=='work_type'&&k!=='work_fields').map(([k,v])=>[k.slice(5),v||null]))};for(const k of Object.keys(entry))if(k.startsWith('work_')&&!['work_type','work_fields'].includes(k))delete entry[k];for(const k of ['supply_id','quality_review_id','org_id','person_id','entry_id'])if(k in entry.work_fields)entry.work_fields[k]=entry.work_fields[k]?Number(entry.work_fields[k]):null;entry.quantity=entry.quantity==null||entry.quantity===''?null:Number(entry.quantity);if(entry.kind==='work'){entry.materials=workMaterialsDraft;entry.responsible_id=Number(entry.responsible_id)||null;}for(const k of ['resource_id','attachment_id'])entry[k]=entry[k]?Number(entry[k]):null;if(!await saveDatedJournal('/api/entry',{project_id:projectId,entry},'entry'))return;toast('Запись сохранена');editEntry=null;}else if(form.getAttribute('id')==='act-form'){const fields=collectActFields(form,actForms().find(f=>f.code===fd.get('act_type')));const r=await api('/api/act',{project_id:projectId,act_type:fd.get('act_type'),date_signed:fd.get('date_signed')||null,signatories:selectedActPeople(form),organizations:selectedActOrganizations(form),fields,entry_ids:fd.getAll('entry_ids').map(Number),resource_ids:actLinkIds(form,fd,'act-resources','resource_ids'),scheme_ids:actLinkIds(form,fd,'act-schemes','scheme_ids'),fact_ids:actLinkIds(form,fd,'act-resources','fact_ids'),resource_removals:actResourceRemovals(form,fd),work_only:form.querySelector('#act-resources')?.hidden===true});toast('Документ создан');}else if(form.getAttribute('id')==='fact-form'){const fact=Object.fromEntries(fd);fact.resource_id=Number(fact.resource_id);fact.work_entry_id=Number(fact.work_entry_id)||null;fact.quantity=fact.quantity===''?null:Number(fact.quantity);fact.source_key=form.dataset.sourceKey;await api('/api/work-fact',{project_id:projectId,fact});toast('Факт сохранён без изменения итогового количества');}closeEditor(true);if(form.dataset.kind||form.getAttribute('id')==='act-form')await reloadJournalWorkspace();await loadProject(projectId);render();});});
 
 window.addEventListener('beforeunload',e=>{if(dirty||formDirty){e.preventDefault();e.returnValue='';}});
-async function startWorkspace(){window.ITDDesign?.setLoading(true);checkDatabaseStatus();setInterval(checkDatabaseStatus,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDatabaseStatus();});
-try{await Promise.all([refreshMeta(),typeof loadPreviewCapabilities==='function'?loadPreviewCapabilities():null]);const active=meta.projects.find(p=>p.id===meta.active_project_id);await loadObject(active?.object_id||null);const params=new URLSearchParams(location.search),view=params.get('view');navigate(['objects','overview','object','participants','rd','permits','documents','registry','schemes','templates','work','incoming','journal','cable','facts','check','delivery','resources','ojr','remarks','notifications','tasks','package-sets','account'].includes(view)?view:state.object.id?'overview':(meta.objects.length||currentUser?.role==='viewer')?'objects':'object');const remark=Number(params.get('remark'));if(remark>0&&typeof openRemark==='function')action(()=>openRemark(remark));}catch(e){if(e.fields)showWorkspaceErrors(e.fields);notice(e.message);$('#content').textContent='Не удалось открыть базу. Проверьте подключение к серверу.';}finally{window.ITDDesign?.setLoading(false);if(typeof startNotifications==='function')startNotifications();}}
+let changeEpoch=null;
+// Внешние изменения (ассистент/MCP/CLI пишут в БД вне этой вкладки): сверяем эпоху
+// успешных агентских записей и обновляем открытые данные раздела сами.
+async function checkExternalChanges(){
+ if(!projectId||!currentUser)return;
+ try{
+  const res=await api('/api/change-epoch');
+  if(changeEpoch===null){changeEpoch=res.epoch;return;}
+  if(res.epoch===changeEpoch)return;
+  changeEpoch=res.epoch;
+  if(dirty||formDirty||$('#editor-dialog').open||$('#write-preview-dialog')?.open){notice('Раздел изменён извне. Завершите или отмените правки, затем обновите данные.');return;}
+  await loadProject(projectId);render();toast('Данные раздела обновлены после внешнего изменения.');
+ }catch(_){}
+}
+async function startWorkspace(){window.ITDDesign?.setLoading(true);checkDatabaseStatus();setInterval(checkDatabaseStatus,15000);setInterval(checkExternalChanges,30000);window.addEventListener('focus',checkExternalChanges);document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkDatabaseStatus();checkExternalChanges();}});
+try{await Promise.all([refreshMeta(),typeof loadPreviewCapabilities==='function'?loadPreviewCapabilities():null]);const active=meta.projects.find(p=>p.id===meta.active_project_id);await loadObject(active?.object_id||null);const params=new URLSearchParams(location.search),view=params.get('view');navigate(['overview','object','participants','rd','permits','documents','registry','schemes','templates','work','incoming','journal','cable','facts','check','delivery','resources','ojr','remarks','notifications','tasks','package-sets','account'].includes(view)?view:(meta.objects.length||currentUser?.role==='viewer')?'overview':'object');const remark=Number(params.get('remark'));if(remark>0&&typeof openRemark==='function')action(()=>openRemark(remark));}catch(e){if(e.fields)showWorkspaceErrors(e.fields);notice(e.message);$('#content').textContent='Не удалось открыть базу. Проверьте подключение к серверу.';}finally{window.ITDDesign?.setLoading(false);if(typeof startNotifications==='function')startNotifications();}}
 startAccount();
 
 

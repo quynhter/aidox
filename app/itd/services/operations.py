@@ -15,7 +15,7 @@ LOG = logging.getLogger('itd.db')
 
 # Частые фоновые опросы интерфейса пишутся на уровне DEBUG: иначе журнал
 # заполняется десятками одинаковых строк в минуту на каждый открытый экран.
-QUIET_ROUTES = frozenset({'/api/status', '/api/project'})
+QUIET_ROUTES = frozenset({'/api/status', '/api/project', '/api/change-epoch'})
 
 
 def audit_subject(args, result):

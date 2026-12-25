@@ -70,6 +70,16 @@ def project_data(c, project_id):
     result['pending'] = rows(c, "SELECT * FROM specification_pending WHERE project_id=? AND status='pending' ORDER BY id", (project_id,))
     result['act_facts'] = rows(c, 'SELECT af.* FROM act_facts af JOIN acts a ON a.id=af.act_id WHERE a.project_id=? ORDER BY af.act_id,af.fact_id', (project_id,))
     result['resource_attachments'] = rows(c, 'SELECT ra.* FROM resource_attachments ra JOIN resources r ON r.id=ra.resource_id WHERE r.project_id=? ORDER BY ra.resource_id,ra.attachment_id', (project_id,))
+    result['quality_documents'] = rows(c, '''SELECT a.id, a.title, a.original_name, a.doc_num, a.doc_date, a.date_end,
+            a.quality_type, r.id AS resource_id, r.name AS resource_name,
+            o.name AS object_name, p.section_code, p.name AS section_name
+        FROM resource_attachments ra
+        JOIN resources r ON r.id = ra.resource_id
+        JOIN attachments a ON a.id = ra.attachment_id
+        JOIN projects p ON p.id = r.project_id
+        JOIN objects o ON o.id = p.object_id
+        WHERE r.project_id = ? AND (a.file_kind = 'quality' OR a.doc_type IN ('certificate','passport'))
+        ORDER BY r.id, a.id''', (project_id,))
     from ..manual import context
     result['manual']=context(c,project_id)
     from ..journals import journal_data

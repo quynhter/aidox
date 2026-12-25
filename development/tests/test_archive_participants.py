@@ -41,7 +41,7 @@ class ArchiveParticipantTests(unittest.TestCase):
             item=import_file(c,archive_root=self.archive,source=source,doc_type='rd',title='РД')
             location=publish_project_file(c,attachment_id=item['id'],project_id=self.project,archive_root=self.archive)
             target=self.root/location
-            self.assertEqual(target,self.root/'ИТД'/'Объект'/'СПС'/'Рабочая документация'/'Исходник.pdf')
+            self.assertEqual(target,self.root/'storage'/'1'/'СПС'/'06_РД'/'Исходник.pdf')
             self.assertEqual(target.read_bytes(),b'original RD')
             self.assertEqual(publish_project_file(c,attachment_id=item['id'],project_id=self.project,archive_root=self.archive),location)
             self.assertEqual(len(list(target.parent.iterdir())),1)
@@ -57,7 +57,6 @@ class ArchiveParticipantTests(unittest.TestCase):
             contract=import_file(c,archive_root=self.archive,source=source,doc_type='other',title='Договор')
             original=self.root/publish_project_file(c,attachment_id=contract['id'],project_id=self.project,archive_root=self.archive)
             self.assertEqual(original.parent.name,'Исходные файлы')
-            self.assertFalse((self.root/'ИТД'/'Объект'/'СПС'/'06_РД').exists())
 
     def test_project_source_folder_rejects_escape_and_corrupt_archive(self):
         from itd.archive import publish_project_file
@@ -65,9 +64,9 @@ class ArchiveParticipantTests(unittest.TestCase):
         source=self.root/'source.pdf';source.write_bytes(b'safe')
         with connect(self.path) as c:
             item=import_file(c,archive_root=self.archive,source=source,doc_type='rd',title='РД')
-            folder=project_directory(c,self.project,self.root/'ИТД')
+            folder=project_directory(c,self.project,self.root/'storage')
             outside=self.root/'outside';outside.mkdir()
-            (folder/'Рабочая документация').symlink_to(outside,target_is_directory=True)
+            (folder/'06_РД').symlink_to(outside,target_is_directory=True)
             with self.assertRaisesRegex(ValueError,'вне корня'):
                 publish_project_file(c,attachment_id=item['id'],project_id=self.project,archive_root=self.archive)
             self.assertEqual(list(outside.iterdir()),[])
@@ -79,7 +78,7 @@ class ArchiveParticipantTests(unittest.TestCase):
     def test_source_root_symlink_cannot_escape_workspace(self):
         from itd.archive import publish_project_file
         external=tempfile.TemporaryDirectory();self.addCleanup(external.cleanup)
-        (self.root/'ИТД').symlink_to(external.name,target_is_directory=True)
+        (self.root/'storage').symlink_to(external.name,target_is_directory=True)
         source=self.root/'safe.pdf';source.write_bytes(b'safe')
         with connect(self.path) as c:
             item=import_file(c,archive_root=self.archive,source=source,doc_type='rd',title='РД')

@@ -11,7 +11,7 @@ from pathlib import Path
 from . import archive
 from .changes import log_event
 from .db import connect
-from .layout import path_component
+from .layout import path_component, scan_folder_type
 from .paths import database_workspace, document_root, previous_itd_roots, relative_or_absolute
 
 _LOCK = threading.RLock()
@@ -31,19 +31,12 @@ def source_files(c, pid):
 
 
 def _folders(c, database, pid):
-    p = c.execute('SELECT p.section_code,o.name,o.id AS object_id FROM projects p JOIN objects o ON o.id=p.object_id WHERE p.id=?', (pid,)).fetchone()
-    if not p:
-        raise ValueError('Выберите раздел')
+    from .layout import project_directory, SCAN_FOLDERS
     workspace = database_workspace(database)
-    folder = document_root(workspace)/path_component(p['name'])/path_component(p['section_code'])
-    for directory, marker, identity in ((folder.parent, '.itd-object.json', {'object_id': p['object_id']}), (folder, '.itd-project.json', {'project_id': pid})):
-        _safe(workspace, directory)
-        marker = directory/marker
-        if marker.is_symlink():
-            raise ValueError('Служебная привязка папки заменена ссылкой')
-        if marker.exists() and json.loads(marker.read_text(encoding='utf-8')) != identity:
-            raise ValueError('Папка закреплена за другим объектом или разделом')
-    return workspace, [folder/'Исходные файлы', folder/'Рабочая документация']
+    # Папки создаёт и закрепляет маркерами layout.project_directory:
+    # объект — по ID, раздел — по «Обозначению раздела».
+    folder = project_directory(c, pid, document_root(workspace))
+    return workspace, [folder / name for name in SCAN_FOLDERS]
 
 
 def _safe(workspace, path):
@@ -107,20 +100,20 @@ def _build(c, database, pid, purpose, aid):
                     raise ValueError('Не удалось проверить файл: '+path.name)
         for folder in folders:
             scan(folder)
-    tree = document_root(workspace)
-    relative_folders = [folder.relative_to(tree) for folder in folders]
-    mapped_folders = [root / relative for root in (tree, workspace/'ИТД', *previous_itd_roots.get())
-                      for relative in relative_folders]
+    section = folders[0].parent
+    legacy_roots = (workspace/'ИТД', *previous_itd_roots.get())
     actions, blocked, snapshot = [], [], []
     known = {r['sha256']: dict(r) for r in c.execute('SELECT * FROM attachments ORDER BY id')}
     for r in records:
         mappings = [dict(m) for m in c.execute('SELECT * FROM project_files WHERE attachment_id=? AND project_id=? ORDER BY path', (r['id'], pid))]
-        if any(not any((workspace/m['path']).is_relative_to(folder) for folder in mapped_folders) for m in mappings):
+        if any(not (workspace/m['path']).is_relative_to(section)
+               and not any((workspace/m['path']).is_relative_to(root) for root in legacy_roots)
+               for m in mappings):
             raise ValueError('Привязка файла находится вне стандартных папок раздела')
         states = {m['path']: _state(workspace, workspace/m['path']) for m in mappings}
-        stored = c.execute('SELECT id FROM files WHERE attachment_id=? AND project_id=?',(r['id'],pid)).fetchone()
+        stored = c.execute('SELECT id,path FROM files WHERE attachment_id=? AND project_id=?',(r['id'],pid)).fetchone()
         if stored:
-            path = 'storage/'+stored[0]
+            path = stored['path'] or 'storage/'+stored['id']
             states[path] = _state(workspace,workspace/path)
         archived = archive.archived_path(Path(database).parent/'archive', r['storage_path'])
         _safe(workspace,Path(database).parent/'archive'/r['storage_path'])
@@ -169,7 +162,8 @@ def _build(c, database, pid, purpose, aid):
             if tracked and existing and tracked[0] == existing['id']:
                 continue
             actions.append({'action': 'add', 'name': Path(path).name, 'path': path, 'sha256': sha,
-                            'type': archive.file_type(existing) if existing else ('rd' if (workspace/path).is_relative_to(folders[1]) else 'other'),
+                            'type': archive.file_type(existing) if existing else next(
+                                (scan_folder_type(f.name) for f in folders if (workspace/path).is_relative_to(f)), 'other'),
                             'existing': existing['id'] if existing else None})
     # Includes every dependency and byte hash used to decide a destructive action.
     stamp = hashlib.sha256(_encode({'snapshot': snapshot, 'disk': disk, 'known': list(known.values())})).hexdigest()

@@ -3,6 +3,7 @@ let resourceImport=null,resourceImportConfig=null;
 function resourcePage(){
  if(resourcePanel==='incoming')return incomingPage();
  if(resourcePanel==='facts')return '<div id="facts-app"></div>';
+ if(resourcePanel==='quality')return '<div id="quality-app"></div>';
  return '<div id="resource-list-app"></div>';
 }
 function importPayload(){return {...resourceImportConfig,project_id:projectId,import_id:resourceImport.import_id};}

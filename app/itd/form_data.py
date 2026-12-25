@@ -20,7 +20,7 @@ def _data():
     return json.loads(forms_path().read_text(encoding='utf-8'))
 
 
-SPECIAL_CODES = {'СП_48_И', 'РЕЕСТР_ИТД', 'ОЖР'}
+SPECIAL_CODES = {'СП_48_И', 'РЕЕСТР_ИТД'}
 
 
 def catalog():

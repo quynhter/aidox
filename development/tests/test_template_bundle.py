@@ -31,7 +31,7 @@ class TemplateBundleTests(unittest.TestCase):
         self.assertIsNone(backup)
         self.assertTrue(admin_code)
         native, _ = read_bundle(BUNDLE)
-        self.assertEqual(len(native), 5)
+        self.assertEqual(len(native), 4)
         for location, data in native:
             relative = Path('templates') / Path(location).name if location.startswith('templates/') \
                 else Path('templates/forms') / Path(location).name

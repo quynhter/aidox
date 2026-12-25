@@ -24,7 +24,7 @@ export function remarkRow(item){
  return {
   number:item.number||'',
   remark_date:displayRemarkDate(item.remark_date),
-  object:[item.object_name,item.project_label].filter(Boolean).join(' · ')||'—',
+  object:[item.object_name,item.project_label].filter(Boolean).join(', ')||'—',
   target:item.target_label||'—',
   description:item.description??'',
   responsible:item.responsible_name||'—',

@@ -51,6 +51,8 @@ class ProviderSettingsTests(unittest.TestCase):
             config = client.get('/api/v1/assistant/admin', headers=admin)
             self.assertEqual(config.status_code, 200)
             self.assertIn('local-test', config.json()['providers'])
+            self.assertIn('ai-technical-engineer', config.json()['skills'],
+                          'the administrator selects skills from the ai/skills folders')
             self.assertNotIn(self.data['api_key'], config.text)
             response = client.post('/api/v1/assistant/config', headers=admin,
                                    json=dict(name='Инженер', provider='local-test', model='fixture'))

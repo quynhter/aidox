@@ -124,7 +124,7 @@ function setProfile(user){
     if(nativeInput?.matches('[data-filter],[data-table-control]'))return;
     const nativeSelect=el.closest('.select-island')?._nativeSelect;
     if(nativeSelect?.matches('#project-select,[data-journal-project],[data-table-control]'))return;
-    if(el.matches('#object-search,#project-select,[data-filter],[data-check-search],[data-table-control]')||
+    if(el.matches('#project-select,[data-filter],[data-check-search],[data-table-control]')||
        el.closest('.smart-select')?.querySelector('select')?.matches('#project-select,[data-journal-project],[data-table-control]')||
        el.matches('[data-journal-project]'))return;
     restrictViewerControl(el,el.matches('select,input[type=checkbox],input[type=radio],input[type=file],.smart-input')?'disabled':'readOnly');
@@ -214,7 +214,7 @@ function providerPanel(){
  ${providerTable()}
  <form class="account-form" data-account-action="provider">
  <h4>${editing?'Изменение подключения «'+esc(selected.name)+'»':'Новое подключение'}</h4>
- ${editing?'':`<label class="field"><span>Готовый провайдер</span><select name="preset"><option value="">Свой вариант</option>${presets.map(p=>option(p.name,p.name+' · '+(providerProtocolLabels[p.protocol]||p.protocol))).join('')}</select></label>`}
+ ${editing?'':`<label class="field"><span>Готовый провайдер</span><select name="preset"><option value="">Свой вариант</option>${presets.map(p=>option(p.name,p.name+' ('+(providerProtocolLabels[p.protocol]||p.protocol)+')')).join('')}</select></label>`}
  <label class="field"><span>Название подключения</span><input name="name" required maxlength="100" pattern="[A-Za-z0-9_-]+" autocomplete="off" value="${esc(selected?.name||'')}" ${editing?'readonly':''}></label>
  <p class="hint">Латиница, цифры, дефис или подчёркивание. После сохранения имя подключения не меняется.</p>
  <label class="field"><span>Протокол</span><select name="protocol">${Object.entries(providerProtocolLabels).map(([value,label])=>option(value,label,protocol)).join('')}</select></label>

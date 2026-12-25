@@ -126,7 +126,7 @@ def render_docx(template: str | Path, context: dict, output: str | Path, *, draf
     context = json.loads(json.dumps(context, ensure_ascii=False, allow_nan=False))
     from .template_objects import render_context, display_object
     from .template_library import get as catalog_entry, is_catalog_template
-    special = template.stem in {'ОЖР', 'РЕЕСТР_ИТД', 'СП_48_И'}
+    special = template.stem in {'РЕЕСТР_ИТД', 'СП_48_И'}
     if special or not is_catalog_template(template.name):
         context = render_context(template.stem, context)
     if draft:

@@ -6,6 +6,7 @@ function versionEffectiveFields(a,version){const definition=pdata.forms.find(f=>
 function invalidateReadiness(){
  if(typeof invalidatePackageSets==='function')invalidatePackageSets();
  if(typeof invalidateOverview==='function')invalidateOverview();
+ if(typeof invalidateStatistics==='function')invalidateStatistics();
 }
 async function openDocumentVersions(aid){
  // Открытие карточки только читает версии. Карточка создаётся кнопкой

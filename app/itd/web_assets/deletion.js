@@ -65,7 +65,7 @@ async function showRecordDeletion(entity,ids,plan){
    if(meta.objects.some(o=>o.id===objectId)){
     state=await api('/api/workspace?object_id='+objectId);
     await loadProject(state.projects.some(p=>p.id===pid)?pid:state.projects[0]?.id||null);
-   }else{state={object:{},participants:[],projects:[],token:null};await loadProject(null);workspaceView='objects';}
+   }else{state={object:{},participants:[],projects:[],token:null};await loadProject(null);workspaceView='overview';}
    render();toast(ids.length>1?'Записи удалены. Связанные данные обновлены.':'Запись удалена. Связанные данные обновлены.');
   }catch(error){const message=dialog.querySelector('[data-delete-error]');message.textContent=error.message;message.hidden=false;}finally{delete button.dataset.busy;}
  };

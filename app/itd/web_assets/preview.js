@@ -243,7 +243,10 @@ async function openDocxPreview(target) {
   await Promise.race([
    window.docx.renderAsync(blob, host, null, {
    className: 'docx', inWrapper: true, breakPages: true,
-   renderHeaders: true, renderFooters: true, renderFootnotes: true,
+   // Пустые колонтитулы бланков docx-preview рисует поверх текста страницы
+   // (отрицательные поля и z-index у header/footer перекрывают нижние строки).
+   // В ИТД-документах header/footer Parts пустые, поэтому не рендерим их.
+   renderHeaders: false, renderFooters: false, renderFootnotes: true,
     ignoreWidth: false, ignoreHeight: false, useBase64URL: false, experimental: true
    }),
    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 20000))

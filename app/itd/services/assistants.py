@@ -15,8 +15,15 @@ from .permissions import require
 from .versions import skills_version
 
 
+DEFAULT_TITLE = 'Новый чат'
+
+
 class StaleSkill(ValueError):
     """The thread is pinned to an older skill build and needs a new chat."""
+
+
+class AssistantBusy(ValueError):
+    """An assistant cannot be removed while one of its chats is still replying."""
 
 
 class AssistantInput(BaseModel):
@@ -29,6 +36,7 @@ class AssistantInput(BaseModel):
     allowed_tools: list[str] = Field(default_factory=list)
     knowledge_bases: list[str] = Field(default_factory=list)
     active: bool = True
+    ocr_enabled: bool = False
     skill_path: str = 'ai/skills/ai-technical-engineer/SKILL.md'
 
 
@@ -42,6 +50,13 @@ def skill_text(path):
     # References belong to the selected skill, without storing copies in the DB.
     refs = sorted((target.parent/'references').glob('*.md'))
     return '\n\n'.join(p.read_text() for p in (target, *refs))
+
+
+def skill_folders():
+    """Каталог навыков для выбора в настройках: папки ai/skills с SKILL.md."""
+    root = (ROOT / 'ai/skills').resolve()
+    return sorted(path.name for path in root.iterdir()
+                  if path.is_dir() and not path.is_symlink() and (path / 'SKILL.md').is_file())
 
 
 def workspace(ctx):
@@ -75,6 +90,8 @@ def decoded(row):
     value = dict(row)
     if 'active' in value:
         value['active'] = bool(value['active'])
+    if 'ocr_enabled' in value:
+        value['ocr_enabled'] = bool(value['ocr_enabled'])
     for key in ('allowed_tools','knowledge_bases','tool_calls','events','attachments'):
         if key in value:
             value[key] = json.loads(value[key])
@@ -108,6 +125,7 @@ class Chats:
         skill_text(value.skill_path)
         fields = value.model_dump(exclude={'id'})
         fields['active'] = int(value.active)
+        fields['ocr_enabled'] = int(value.ocr_enabled)
         fields['allowed_tools'] = [tool.name for tool in TOOLS]
         fields['knowledge_bases'] = ['*']
         for key in ('allowed_tools','knowledge_bases'):
@@ -120,7 +138,27 @@ class Chats:
                 aid = value.id
                 if not c.execute('UPDATE assistants SET '+','.join(k+'=?' for k in fields)+' WHERE id=?', (*fields.values(),aid)).rowcount:
                     raise ValueError('Ассистент не найден')
+            if value.ocr_enabled:
+                # Флаг OCR принадлежит единственному ассистенту: сохранение передаёт его себе.
+                c.execute('UPDATE assistants SET ocr_enabled=0 WHERE id<>?', (aid,))
         return {'id':aid}
+
+    def delete_assistant(self, actor, assistant_id):
+        require(actor, 'admin')
+        if type(assistant_id) is not int or assistant_id < 1:
+            raise ValueError('Неверный ассистент')
+        with self.accounts.connect() as c, c:
+            c.execute('BEGIN IMMEDIATE')
+            if not c.execute('SELECT 1 FROM assistants WHERE id=?', (assistant_id,)).fetchone():
+                raise ValueError('Ассистент не найден')
+            if c.execute('''SELECT 1 FROM messages m JOIN threads t ON t.id=m.thread_id
+                            WHERE t.assistant_id=? AND m.status='running' ''', (assistant_id,)).fetchone():
+                raise AssistantBusy('Дождитесь завершения ответа в чате этого ассистента или отмените его.')
+            threads = c.execute('SELECT id FROM threads WHERE assistant_id=?', (assistant_id,)).fetchall()
+            c.execute('DELETE FROM messages WHERE thread_id IN (SELECT id FROM threads WHERE assistant_id=?)', (assistant_id,))
+            c.execute('DELETE FROM threads WHERE assistant_id=?', (assistant_id,))
+            c.execute('DELETE FROM assistants WHERE id=?', (assistant_id,))
+        return {'id':assistant_id, 'deleted':True, 'threads_deleted':len(threads)}
 
     def thread(self, ctx, actor, thread_id):
         require(actor, 'viewer')
@@ -163,7 +201,7 @@ class Chats:
                 oid = row[0]
             if oid is not None and (type(oid) is not int or not c.execute('SELECT 1 FROM objects WHERE id=?',(oid,)).fetchone()):
                 raise ValueError('Объект не найден')
-        title = str(data.get('title') or 'Новый чат')[:150]
+        title = str(data.get('title') or DEFAULT_TITLE)[:150]
         with self.accounts.connect() as c, c:
             tid = c.execute('INSERT INTO threads(assistant_id,user_id,workspace,object_id,project_id,title,skill_path,skill_version) VALUES(?,?,?,?,?,?,?,?)',
                 (assistant['id'],actor.user_id,workspace(ctx),oid,pid,title,assistant['skill_path'],skills_version())).lastrowid
@@ -192,6 +230,17 @@ class Chats:
             rows = c.execute("SELECT attachments FROM messages WHERE thread_id=? AND id<? AND sender='user'",
                              (thread_id, message_id))
             return {file['id']: file for row in rows for file in json.loads(row[0]) if 'content' in file}
+
+    def first_user_text(self, thread_id):
+        # Служебное чтение фонового рантайма: текст первого содержательного сообщения для названия.
+        with self.accounts.connect() as c:
+            row = c.execute("SELECT text FROM messages WHERE thread_id=? AND sender='user' AND trim(text)<>'' ORDER BY id LIMIT 1", (thread_id,)).fetchone()
+        return row[0] if row else ''
+
+    def set_title(self, thread_id, title):
+        # Internal only: background titling of a new chat; user-facing renaming goes through rename().
+        with self.accounts.connect() as c, c:
+            c.execute('UPDATE threads SET title=? WHERE id=?', (title, thread_id))
 
     def rename(self, ctx, actor, thread_id, title):
         self.thread(ctx, actor, thread_id)
@@ -228,9 +277,12 @@ class Chats:
                 return {'message_id':prior[0]+1,'existing':True}
             if c.execute("SELECT 1 FROM messages WHERE thread_id=? AND status='running'",(thread_id,)).fetchone():
                 raise ValueError('Дождитесь ответа или отмените генерацию')
+            # Чат ещё ждёт автоматического названия: заголовок по умолчанию.
+            # После успешно оформленного заголовка название больше не меняется.
+            untitled = thread['title'] == DEFAULT_TITLE
             c.execute("INSERT INTO messages(thread_id,sender,text,status,request_key,attachments) VALUES(?,'user',?,'complete',?,?)", (thread_id,text,request_key,json.dumps(files,ensure_ascii=False)))
             mid = c.execute("INSERT INTO messages(thread_id,sender,status) VALUES(?,'assistant','running')",(thread_id,)).lastrowid
-        return {'message_id':mid,'existing':False}
+        return {'message_id':mid,'existing':False,'untitled':bool(untitled)}
 
     def update(self, message_id, *, text, calls, events, status):
         # Internal worker only; user-facing access always goes through thread().

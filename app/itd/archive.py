@@ -113,9 +113,15 @@ def link_file(connection, *, attachment_id, entity, entity_id):
     return {"ok": True, "attachment_id": attachment_id, "entity": entity, "entity_id": entity_id}
 
 
-def publish_project_file(connection, *, attachment_id, project_id, archive_root):
-    """Пользовательская копия оригинала; архив и деловые связи не переписываются."""
-    from .layout import project_directory, path_component, check_path
+def publish_project_file(connection, *, attachment_id, project_id, archive_root, group=None, source=None):
+    """Копия оригинала в дереве storage; архив и деловые связи не переписываются.
+
+    Папка выбирается по типу оригинала либо явно через group (например,
+    «03_Акты/Сканы» для подписанных документов). Путь регистрируется в
+    project_files и files; пути других разделов не изменяются.
+    """
+    import uuid
+    from .layout import project_directory, path_component, check_path, type_folder
     from .paths import database_workspace, document_root, relative_or_absolute
     database = next((r[2] for r in connection.execute('PRAGMA database_list') if r[1]=='main'), '')
     if not database:
@@ -123,15 +129,17 @@ def publish_project_file(connection, *, attachment_id, project_id, archive_root)
     item = connection.execute('SELECT * FROM attachments WHERE id=?',(attachment_id,)).fetchone()
     if item is None:
         raise ValueError('Исходный файл не найден')
-    source = archived_path(archive_root,item['storage_path'])
+    if source is None:
+        source = original_path(connection, archive_root, item['storage_path'])
+    source = Path(source)
     if not source.is_file() or digest(source)!=item['sha256']:
         raise ValueError('Архивная копия отсутствует или повреждена')
+    # Тень предпросмотра пишет в своё изолированное рабочее пространство.
     workspace = database_workspace(database)
     root = document_root(workspace)
     if root.is_symlink():
         raise ValueError('Ссылка вместо корня ИТД')
-    folder = project_directory(connection,project_id,root)
-    folder /= 'Рабочая документация' if item['doc_type']=='rd' else 'Исходные файлы'
+    folder = project_directory(connection,project_id,root) / (group or type_folder(file_type(item)))
     if not folder.resolve().is_relative_to(root.resolve()):
         raise ValueError('Каталог исходных файлов находится вне корня ИТД')
     folder.mkdir(parents=True,exist_ok=True)
@@ -150,6 +158,7 @@ def publish_project_file(connection, *, attachment_id, project_id, archive_root)
     check_path(target)
     if target.is_symlink() or not target.resolve().is_relative_to(root.resolve()):
         raise ValueError('Путь исходного файла небезопасен')
+    created = False
     if target.exists():
         if not target.is_file() or digest(target)!=item['sha256']:
             raise ValueError('В папке уже есть другой файл с этим именем; он не заменён')
@@ -168,8 +177,18 @@ def publish_project_file(connection, *, attachment_id, project_id, archive_root)
                     raise ValueError('Файл с этим именем появился при копировании; он не заменён')
         finally:
             temp.unlink(missing_ok=True)
+        created = True
     relative=relative_or_absolute(workspace,target)
     connection.execute('INSERT INTO project_files(project_id,attachment_id,path) VALUES(?,?,?) ON CONFLICT(project_id,path) DO UPDATE SET attachment_id=excluded.attachment_id',(project_id,attachment_id,relative))
+    row = connection.execute('SELECT id FROM files WHERE project_id=? AND attachment_id=?',(project_id,attachment_id)).fetchone()
+    if row:
+        connection.execute('UPDATE files SET path=?,sha256=? WHERE id=?',(relative,item['sha256'],row[0]))
+    else:
+        identity = uuid.uuid4().hex
+        connection.execute('INSERT INTO files(id,project_id,name,sha256,attachment_id,path) VALUES(?,?,?,?,?,?)',
+                           (identity,project_id,item['original_name'],item['sha256'],attachment_id,relative))
+        if created and hasattr(connection,'new_storage_files'):
+            connection.new_storage_files.append((identity,target))
     return relative
 
 

@@ -96,7 +96,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
     def test_crash_after_file_move_is_recovered_from_fresh_connection(self):
         with connect(self.db) as c:
             result=self.emit(c)
-            target=self.root/'Выдача'/'Акт оборудования.docx'
+            target=self.root/'Сканы'/'Акт оборудования.docx'
             def crash():raise RuntimeError('power loss')
             with self.assertRaisesRegex(RuntimeError,'power loss'):
                 move_release(c,result['release_id'],target,after_file_operation=crash)
@@ -130,7 +130,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
             self.emit(c);self.emit(c)
         copied=self.root/'Копия';copied.mkdir()
         shutil.copy2(self.db,copied/'itd.db')
-        shutil.copytree(self.root/'ИТД',copied/'ИТД')
+        shutil.copytree(self.root/'storage',copied/'storage')
         shutil.copytree(self.root/'История выпусков',copied/'История выпусков')
         with connect(copied/'itd.db') as c:
             self.assertTrue(verify_releases(c)['ok'])

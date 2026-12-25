@@ -82,6 +82,19 @@ function packageToolbar(label,content){
  return `<div data-astryx-toolbar data-label="${esc(label)}">${content}</div>`;
 }
 function packageField(label,content,wide=false){return `<div class="field ${wide?'wide':''}"><span>${esc(label)}</span><p>${content||'—'}</p></div>`;}
+// Сведения требования показываются подписанными строками: вид документа,
+// работы или участок, основание; обязательность — отдельной строкой.
+function packageRequirementFacts(item){
+ const facts=[['Вид документа',packageKindLabels[item.kind]||item.kind],['Работы или участок',item.work_scope],['Основание',item.basis]];
+ if(!item.is_required)facts.push(['Обязательность','Необязательное']);
+ return `<div class="package-req-facts">${facts.map(([label,value])=>`<div class="field"><span>${esc(label)}</span><p>${esc(value||'—')}</p></div>`).join('')}</div>`;
+}
+// Пояснение состояния: для «Нет документа» оно дублирует состояние и не выводится.
+function packageStateNote(item){
+ if(item.state_value==='missing'||!item.state_reason)return '';
+ const text=item.state_value==='not_applicable'?`Причина: ${item.state_reason}`:item.state_reason;
+ return `<p class="small package-state-note">${esc(text)}</p>`;
+}
 function packageRequirementItem(item,canWrite){
  const links=(item.links||[]).map(link=>`<li><span>${esc(link.label)}</span> ${packageStateMarkup(link.state)}`
   +(canWrite?`<button type="button" class="ghost" data-requirement-unlink="${item.id}:${link.id}">Снять</button>`:'')+'</li>').join('');
@@ -91,8 +104,8 @@ function packageRequirementItem(item,canWrite){
   +`<button type="button" class="ghost" data-requirement-edit="${item.id}">Изменить</button>`
   +`<button type="button" class="ghost danger" data-requirement-delete="${item.id}">Удалить</button>`):'';
  return `<li class="package-requirement"><div class="split"><strong>${esc(item.title)}</strong>${packageStateMarkup(item.state_value)}</div>`
-  +`<p class="small">${esc(packageKindLabels[item.kind]||item.kind)}${item.is_required?'':' · необязательно'} · ${esc(item.work_scope)} · ${esc(item.basis)}</p>`
-  +(item.state_reason?`<p class="small">${esc(item.state_reason)}</p>`:'')
+  +packageStateNote(item)
+  +packageRequirementFacts(item)
   +`<ul class="package-links">${links||'<li class="small">Связанных документов нет.</li>'}</ul>`
   +actions
   +'</li>';
@@ -118,14 +131,8 @@ function packageSetDetailHtml(data){
   :packageSection('',`<div class="grid">${packageField('Название',esc(set.name))}${packageField('Ответственный',esc(set.responsible||'—'))}${packageField('Примечание',esc(set.note||'—'),true)}</div>`);
  const requirementsSection=packageSection(`Требования (${requirements.length})`,
   (requirements.length?`<ul class="package-requirements">${requirements.map(item=>packageRequirementItem(item,canWrite)).join('')}</ul>`
-   :'<div data-astryx-empty data-compact="1" data-title="В комплекте пока нет требований" data-description="Добавьте первый документ."></div>')
-  +'<p class="hint">Готовность = закрытые обязательные требования + подписанные документы вне перечня; документ, закрывающий требование, считается один раз. Вложения и схемы учитываются по факту привязки, необязательные и неприменимые требования процент не уменьшают.</p>');
- const linked=[];
- for(const item of requirements)for(const link of item.links||[])linked.push({...link,requirement:item.title});
- const linksSection=packageSection('Связи',linked.length
-  ?`<ul class="package-links package-link-summary">${linked.map(link=>`<li><span>${esc(link.label)}</span>${packageStateMarkup(link.state)}<small>${esc(link.requirement)}</small></li>`).join('')}</ul>`
-  :'<p class="small">Связанных документов пока нет.</p>');
- const deliveryRows=deliveries.map(item=>`<li data-package-delivery="${item.id}"><div><strong>${esc(dateText(item.transfer_date))}</strong><small>${esc(item.recipient)}${item.basis?' · '+esc(item.basis):''}</small></div>`
+   :'<div data-astryx-empty data-compact="1" data-title="В комплекте пока нет требований" data-description="Добавьте первый документ."></div>'));
+ const deliveryRows=deliveries.map(item=>`<li data-package-delivery="${item.id}"><div><strong>${esc(dateText(item.transfer_date))}</strong><small>${esc(item.recipient)}</small>${item.basis?`<small>Основание: ${esc(item.basis)}</small>`:''}</div>`
   +(canWrite?`<div class="table-actions"><button type="button" class="secondary" data-package-delivery-edit="${item.id}">Изменить</button><button type="button" class="ghost danger" data-package-delivery-delete="${item.id}">Удалить</button></div>`:'')+'</li>').join('');
  const deliveryForm=canWrite?`<form id="package-delivery-form" data-set-id="${set.id}"><div class="grid">`
   +`<label class="field"><span>Дата передачи *</span><input type="date" name="transfer_date" required value="${new Date().toISOString().slice(0,10)}"></label>`
@@ -134,7 +141,7 @@ function packageSetDetailHtml(data){
   +`<div class="toolbar"><button type="submit" data-package-delivery-submit>Добавить передачу</button><button type="button" class="secondary" data-package-delivery-reset hidden>Отменить</button></div></form>`:'';
  const deliverySection=packageSection('Сдача комплекта',
   `<ul class="file-list package-deliveries">${deliveryRows||'<li class="small">Передач пока нет.</li>'}</ul>`+deliveryForm);
- return head+attributes+requirementsSection+linksSection+deliverySection;
+ return head+attributes+requirementsSection+deliverySection;
 }
 async function openPackageSet(id){
  if(!$('#editor-dialog').open){formDirty=false;openEditor('manual');}

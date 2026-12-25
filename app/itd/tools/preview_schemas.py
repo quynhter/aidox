@@ -153,6 +153,8 @@ class AttachmentFields(Input):
     title: Text | None = None
     doc_num: Note | None = None
     doc_date: Note | None = None
+    date_end: Note | None = None
+    quality_type: str | None = None
     sheets_count: Id | None = None
     note: Note | None = None
 

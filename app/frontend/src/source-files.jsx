@@ -43,7 +43,7 @@ export function SourceFiles({projectId,role,workspaceId='',getToken,onSessionExp
   rows:files.map(file=>{const cells=[file.original_name||file.title||'',types[fileType(file)]||types.other];return {_key:String(file.id),_source:file,_cells:[...cells.map((text,index)=>({text,content:index===0?<Button label={text||'Открыть файл'} variant="ghost" isDisabled={busy} onClick={()=>{if(isDirty()){setError('Сначала сохраните изменения.');return;}onOpen?.(file);}}/>:text})),...(allowDelete?[{text:'',content:<Button label="Удалить" variant="destructive" aria-label={'Удалить запись: '+cells[0]} isDisabled={busy} onClick={()=>{if(isDirty()){setError('Сначала сохраните изменения.');return;}onDelete('attachments',file.id);}}/>}]:[])],_search:cells.join(' ').toLocaleLowerCase('ru').replaceAll('ё','е'),c0:cells[0],c1:cells[1]};}),
   exportRows:items=>saveFile({blob:new Blob([csv(items)],{type:'text/csv;charset=utf-8'}),filename:'Исходные файлы.csv'}),syncChoices:()=>{},
  }),[files,workspaceId,projectId,role,busy,onOpen,onDelete,allowDelete,tableHeaders,isDirty,saveFile]);
- return <Section padding={4} data-source-files-api="v1"><Collapsible trigger="Исходные файлы" defaultIsOpen={false}>
+ return <Section padding={4} data-source-files-api="v1"><Collapsible className="collapsible-panel" trigger="Исходные файлы" defaultIsOpen={false}>
   {role!=='viewer'&&<><Selector label="Что загружаете" options={Object.entries(types).map(([value,label])=>({value,label}))} value={type} onChange={setType} isDisabled={busy}/>
    <div className="file-drop" role="group" aria-label="Добавить исходные файлы"
     onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect='copy';}}

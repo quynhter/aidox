@@ -80,6 +80,34 @@ def save_incoming_day(c, project_id, data, archive_root):
             upload = name, content
         if document_type and (attachment or upload):
             fields['incoming_document_type'] = document_type
+        quality = None
+        if upload is not None or attachment is not None:
+            # Реквизиты принадлежат документу (attachments), а не записи журнала.
+            quality = {}
+            if document_type:
+                quality['quality_type'] = document_type
+            title = item.get('title')
+            if title is not None:
+                if not isinstance(title, str):
+                    raise ValueError('Наименование документа должно быть текстом')
+                title = title.strip()
+                if title:
+                    quality['title'] = required_text(title, 'наименование документа')
+            num = item.get('doc_num')
+            if num is not None:
+                if not isinstance(num, str):
+                    raise ValueError('Номер документа должен быть текстом')
+                num = num.strip()
+                quality['doc_num'] = num or None
+            if 'date_start' in item:
+                quality['doc_date'] = calendar_date(item['date_start'])
+            if 'date_end' in item:
+                quality['date_end'] = calendar_date(item['date_end'])
+            current = c.execute('SELECT doc_date, date_end FROM attachments WHERE id=?', (attachment,)).fetchone() if attachment else None
+            start = quality.get('doc_date', current['doc_date'] if current else None)
+            end = quality.get('date_end', current['date_end'] if current else None)
+            if start and end and end < start:
+                raise ValueError('Конечная дата документа раньше начальной')
         review = item.get('review')
         if review is not None:
             if not isinstance(review, dict) or review.get('status') not in ('matches', 'mismatch', 'uncertain'):
@@ -98,7 +126,7 @@ def save_incoming_day(c, project_id, data, archive_root):
         entry = dict(old, kind='incoming', entry_date=date, resource_id=rid, title=resource['name'],
                      unit=resource['unit'], quantity=quantity(item.get('quantity'), 'количество'),
                      details=details, work_fields=fields, attachment_id=attachment)
-        prepared.append((entry, document_type, upload, review))
+        prepared.append((entry, document_type, upload, review, quality))
 
     for existing in c.execute("""SELECT id, resource_id FROM workspace_entries
         WHERE project_id=? AND kind='incoming' AND entry_date=?""", (project_id, date)):
@@ -107,7 +135,7 @@ def save_incoming_day(c, project_id, data, archive_root):
 
     extend_journal_dates(c, project_id, (date,), data.get('journal_dates_confirmation'))
     saved = []
-    for entry, document_type, upload, review in prepared:
+    for entry, document_type, upload, review, quality in prepared:
         if upload:
             name, content = upload
             with tempfile.TemporaryDirectory(prefix='itd-incoming-') as folder:
@@ -123,6 +151,10 @@ def save_incoming_day(c, project_id, data, archive_root):
             link_file(c, attachment_id=attachment, entity='resource', entity_id=entry['resource_id'])
             entry['attachment_id'] = attachment
             entry['work_fields'].pop('quality_review_id', None)
+        if quality:
+            # Повторный импорт не меняет реквизиты, а явное сохранение записи — обновляет.
+            sets = ','.join(key + '=?' for key in quality)
+            c.execute(f'UPDATE attachments SET {sets} WHERE id=?', (*quality.values(), entry['attachment_id']))
         if review:
             attachment = entry['attachment_id']
             link_file(c, attachment_id=attachment, entity='resource', entity_id=entry['resource_id'])

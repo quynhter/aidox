@@ -96,7 +96,7 @@ function taskField(label,content,wide=false){return `<div class="field ${wide?'w
 function taskCardHtml(item,assignees){
  const rights=item.capabilities||{},actions=rights.actions||[];
  const links=item.binding?.links||[];
- const place=[item.object_name,item.project_label].filter(Boolean).map(esc).join(' · ');
+ const place=[item.object_name,item.project_label].filter(Boolean).map(esc).join(', ');
  const head=taskSection('',`<header class="remark-card-head"><h3>${esc(item.title)}</h3>${taskStatusText(item)}${taskPriorityText(item)}`
   +(item.overdue?taskBadge('Просрочено'):'')+'</header>'
   +`<p class="small">${place||'Объект не указан'}</p>`,'Задача');
@@ -119,14 +119,14 @@ function taskCardHtml(item,assignees){
   +`<label class="field"><span>Приоритет</span><select name="priority">${['Низкий','Обычный','Высокий','Срочный'].map(value=>option(value,value,item.priority)).join('')}</select></label></div>`
   +'<div data-binding-host></div>'
   +taskToolbar('Действия формы изменения','<button type="submit">Сохранить изменения</button>')+'</form>'):'';
- const comments=(item.comments||[]).length?`<ul class="remark-feed">${item.comments.map(comment=>`<li>${esc(comment.text)}<small>${esc(comment.author_name)} · ${esc(formatDateTime(comment.created_at))}</small></li>`).join('')}</ul>`:'<p class="small">Комментариев пока нет.</p>';
+ const comments=(item.comments||[]).length?`<ul class="remark-feed">${item.comments.map(comment=>`<li>${esc(comment.text)}<small>${esc(comment.author_name)}, ${esc(formatDateTime(comment.created_at))}</small></li>`).join('')}</ul>`:'<p class="small">Комментариев пока нет.</p>';
  const commentForm=rights.comment?`<form id="task-comment-form" data-id="${item.id}"><label class="field wide"><span>Новый комментарий</span><textarea name="text" maxlength="5000" required></textarea></label>`
   +taskToolbar('Действия добавления комментария','<button type="submit">Добавить комментарий</button>')+'</form>':'';
  const commentsSection=taskSection('Комментарии',comments+commentForm);
  const historySection=taskSection('История',(item.history||[]).length?`<ol class="remark-feed">${item.history.map(record=>`<li>${esc(record.event)}`
-  +(record.before_value||record.after_value?` · ${esc(record.before_value||'—')} → ${esc(record.after_value||'—')}`:'')
+  +(record.before_value||record.after_value?`: ${esc(record.before_value||'—')} → ${esc(record.after_value||'—')}`:'')
   +(record.reason?`<br>${esc(record.reason)}`:'')
-  +`<small>${esc(record.actor_name)} · ${esc(formatDateTime(record.created_at))}</small></li>`).join('')}</ol>`:'<p class="small">История пуста.</p>');
+  +`<small>${esc(record.actor_name)}, ${esc(formatDateTime(record.created_at))}</small></li>`).join('')}</ol>`:'<p class="small">История пуста.</p>');
  return head+details+transition+editor+commentsSection+historySection;
 }
 async function openTask(id){

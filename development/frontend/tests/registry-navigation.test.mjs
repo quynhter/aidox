@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {JSDOM} from '../dependencies.mjs';
 const source=readFileSync(new URL('../../../app/itd/web_assets/app.js',import.meta.url),'utf8');
-const callbacks=source.slice(source.indexOf('function registryToken()'),source.indexOf('\nfunction objectsPage()'));
+const callbacks=source.slice(source.indexOf('function registryToken()'),source.indexOf('\nfunction overviewMetric('));
 
 test('workspace mounts the API registry and preserves document destinations with dirty/session guards',async()=>{
  const dom=new JSDOM('<div id="registry-app"></div>',{runScripts:'outside-only'}),w=dom.window,calls=[];let mounted;
@@ -34,7 +34,7 @@ test('workspace rendering retains the table host for data updates and replaces i
  const dom=new JSDOM('<main><div id="sidebar"></div><div id="content"></div><div id="actions"></div></main>',{runScripts:'outside-only'}),w=dom.window,d=w.document;
  w.$=selector=>d.querySelector(selector);
  Object.assign(w,{workspaceView:'schemes',step:3,projectId:7,currentUser:{role:'editor',workspace_id:'db'},journalSection:'3',packagePanel:'registry',resourcePanel:'list',resourceViews:['resources','incoming','facts'],dirty:false,state:{object:{id:1}},navigate:()=>{},crumbTrail:()=>[],icon:()=>'',orgSidebar:()=>'',decorateSelects:()=>{},objectPage:()=>'',participantsPage:()=>'',rdPage:()=>'',manualPage:()=>'',idPage:()=>'<h1>Схемы</h1><div id="schemes-app"></div>'});
- for(const name of ['mountRegistry','mountSourceFiles','mountSchemes','mountTemplates','mountDocuments','mountResources','mountFacts','mountIncoming','mountCable','mountWork','mountJournal','mountWorkflow','mountAssistantSettings','mountSectionTabs'])w[name]=()=>{const host=d.querySelector('#schemes-app');if(host){host.dataset.astryxIsland='';host.textContent='Таблица';}};
+ for(const name of ['mountRegistry','mountSourceFiles','mountSchemes','mountTemplates','mountDocuments','mountResources','mountFacts','mountIncoming','mountQuality','mountCable','mountWork','mountJournal','mountWorkflow','mountAssistantSettings','mountSectionTabs'])w[name]=()=>{const host=d.querySelector('#schemes-app');if(host){host.dataset.astryxIsland='';host.textContent='Таблица';}};
  const renderSource=source.slice(source.indexOf('let renderedTableContext=null;'),source.indexOf('function registryToken()'));
  w.eval(renderSource);w.render();const host=d.querySelector('#schemes-app'),heading=d.querySelector('h1');w.render();assert.equal(d.querySelector('#schemes-app'),host);assert.equal(d.querySelector('h1'),heading);
  w.projectId=8;w.render();assert.notEqual(d.querySelector('#schemes-app'),host);dom.window.close();

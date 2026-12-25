@@ -17,7 +17,7 @@ function PackageSetCard({item,role,onOpen,onActivate,onDelete}){
    {item.counters.map(counter=><div key={counter.key} data-package-counter={counter.key}><strong>{counter.value}</strong><span>{counter.label}</span></div>)}
   </div>
   {item.stats.documents_total>0&&<p className="small" data-package-set-documents={item.id}>Документов вне перечня: {item.stats.documents_total}, готово {item.stats.documents_complete}.</p>}
-  {item.stats.optional_total>0&&<p className="small" data-package-set-optional={item.id}>Необязательных требований: {item.stats.optional_total}{item.stats.optional_missing?` · отсутствует: ${item.stats.optional_missing}`:''}</p>}
+  {item.stats.optional_total>0&&<p className="small" data-package-set-optional={item.id}>Необязательных требований: {item.stats.optional_total}{item.stats.optional_missing?`, отсутствует: ${item.stats.optional_missing}`:''}</p>}
   <div className="toolbar">
    <Button data-package-set-open={item.id} label="Открыть" onClick={()=>onOpen?.(item.id)}/>
    {rights.canActivate&&<Button data-package-set-activate={item.id} label="Сделать активным" variant="secondary" onClick={()=>onActivate?.(item.id)}/>}

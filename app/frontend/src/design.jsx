@@ -60,7 +60,7 @@ function primitive(node,key){
 function isReactOwned(node){const island=node.closest?.('[data-astryx-island]');return island&&!(node.closest('[data-native-content]')&&island.contains(node.closest('[data-native-content]')))&&(island.id!=='shell-root'||!node.closest('.workspace-content'));}
 function enhancePrimitives(){
  for(const button of document.querySelectorAll('button')){
-  if(isReactOwned(button)||button.matches('.account-avatar,.object-tile,.journal-task,.cell-open,.record-name,.journey-link,.link-button,.table-sort,.table-chip,.summary-tile')||button.closest('.org-list,.tabs,.panel-nav,.journal-sections'))continue;
+  if(isReactOwned(button)||button.matches('.account-avatar,.stat-card,.journal-task,.cell-open,.record-name,.journey-link,.link-button,.table-sort,.table-chip,.summary-tile')||button.closest('.org-list,.tabs,.panel-nav,.journal-sections'))continue;
   primitive(button,'button-'+(button.classList.contains('danger')?'destructive':button.classList.contains('ghost')?'ghost':button.classList.contains('secondary')?'secondary':'primary'));
  }
  for(const [selector,key] of [['.card:not(details)','card'],['.pill','badge'],['.table-scroll table','table']])document.querySelectorAll(selector).forEach(node=>{if(!isReactOwned(node)&&!node.closest('.knowledge-text')&&!(key==='table'&&(node.closest('[data-document-table]')||node.closest('form'))))primitive(node,key);});
@@ -166,7 +166,7 @@ function GroupedNav({view,go,assistant}){
    <SideNavItem label="Участники" icon={navIcon('user')} isSelected={view==='participants'} onClick={()=>go('participants')}/>
   </SideNavSection>
   <SideNavSection title="Выполнение">
-   <SideNavItem label="Ресурсы" icon={navIcon('bricks')} isSelected={['resources','incoming','facts'].includes(view)} onClick={()=>go('resources')}/>
+   <SideNavItem label="Ресурсы" icon={navIcon('bricks')} isSelected={['resources','incoming','facts','quality'].includes(view)} onClick={()=>go('resources')}/>
    <SideNavItem label="Документация" icon={navIcon('list')} collapsible={collapsed('docs')}>
     {DOC_NAV_ITEMS.map(([value,label])=><SideNavItem key={value} label={label} isSelected={view===value} onClick={()=>go(value)}/>)}
    </SideNavItem>

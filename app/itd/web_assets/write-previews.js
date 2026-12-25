@@ -10,6 +10,33 @@
  const actions = {insert: 'Добавление', update: 'Изменение', delete: 'Удаление'};
  const labels = {position: 'Позиция', name: 'Наименование', unit: 'Ед. изм.',
   quantity: 'Количество', reference: 'Документ или норма', category: 'Категория'};
+ // Подписи полей и значений для чтения человеком; ключ — имя колонки или значение статуса.
+ const fieldLabels = {source_key: 'Ключ источника', location: 'Место выполнения',
+  work_description: 'Описание работы', reported_by: 'Кем выполнена работа', void_reason: 'Причина отмены',
+  start_date: 'Дата начала', end_date: 'Дата окончания', batch_num: 'Номер партии',
+  supply_date: 'Дата поставки', supplier: 'Поставщик', manufacturer: 'Производитель',
+  serial_num: 'Серийный номер', short_name: 'Краткое наименование', type_mark: 'Типоразмер',
+  unit_weight: 'Единица веса', kind: 'Вид записи', details: 'Подробности', conditions: 'Условия',
+  responsible: 'Ответственный', work_type: 'Вид работы', num: 'Номер', ref_code: 'Обозначение',
+  sheets_count: 'Листов', doc_type: 'Тип документа', doc_num: 'Номер документа',
+  doc_date: 'Дата документа', date_end: 'Конечная дата действия', quality_type: 'Категория документа',
+  file_kind: 'Вид файла', byte_size: 'Размер, байт', bytes: 'Размер, байт', sha256: 'SHA-256',
+  recipient: 'Получатель', number: 'Номер', remark_date: 'Дата замечания', description: 'Описание',
+  responsible_name: 'Ответственный', due_date: 'Срок', closed_at: 'Закрыто', author_name: 'Автор',
+  resolution: 'Решение', resolution_source: 'Основание решения', resolution_date: 'Дата решения',
+  package_set_id: 'Комплект ИТД', created_at: 'Создан', updated_at: 'Обновлён'};
+ const valueLabels = {confirmed: 'Подтверждено', pending: 'Ожидает', void: 'Отменено',
+  accepted: 'Принято', rejected: 'Отклонено', matches: 'Соответствует', mismatch: 'Не соответствует',
+  uncertain: 'Не определено', passport: 'Паспорт', certificate: 'Сертификат соответствия',
+  conformity_certificate: 'Сертификат соответствия', exemption_letter: 'Отказное письмо',
+  quality_certificate: 'Сертификат качества', conformity_declaration: 'Декларация о соответствии',
+  state_registration: 'Свидетельство о гос. регистрации', fire_certificate: 'Пожарный сертификат',
+  manual: 'Руководство по эксплуатации', safety_data_sheet: 'Паспорт безопасности',
+  origin_certificate: 'Сертификат происхождения товара', incoming_report: 'Акт входного контроля',
+  order: 'Приказ', rd: 'Рабочая документация', scheme: 'Схема', quality: 'Документ качества',
+  contract: 'Контракт', other: 'Другой документ'};
+ // Служебные поля не показываются: код записи и раздел уже названы в заголовке и строке сведений.
+ const hiddenFields = new Set(['id', 'project_id']);
  const time = new Intl.DateTimeFormat('ru-RU', {dateStyle:'short', timeStyle:'short'});
  const pendingFields = new Map();
  let context, view, request = 0, busy = false, offset = 0;
@@ -33,26 +60,36 @@
 
  function format(value){
   if(value == null)return '<span class="hint">Пусто</span>';
-  if(typeof value === 'object')return '<pre>'+esc(JSON.stringify(value,null,2))+'</pre>';
+  if(typeof value === 'boolean')return value ? 'Да' : 'Нет';
   if(typeof value === 'number')return esc(formatTableNumber(value));
-  return esc(value === true ? 'Да' : value === false ? 'Нет' : value);
+  if(typeof value === 'string')return esc(valueLabels[value] || value);
+  if(Array.isArray(value))return value.map(format).join('<br>');
+  const entries = Object.entries(value);
+  if(entries.length && entries.every(([,item]) => item == null || ['string','number','boolean'].includes(typeof item)))
+   return entries.map(([key,item]) => (fieldLabels[key] || key)+': '+(format(item))).join('<br>');
+  return '<pre>'+esc(JSON.stringify(value,null,2))+'</pre>';
  }
 
  function detail(change, index){
-  const summary = actions[change.action]+' · '+change.label+' · '+(change.caption || change.id);
+  const subject = change.caption ? '«'+change.caption+'»'
+   : change.id != null ? 'запись '+change.id : '';
+  const summary = actions[change.action]+' — '+change.label+(subject ? ', '+subject : '');
   return '<details class="ux-disclosure" data-write-change="'+index+'"><summary>'+esc(summary)+'</summary>'
    +'<div data-write-fields></div></details>';
  }
 
  function renderFields(fields, change){
   const compare = change.action === 'update';
-  fields.innerHTML = (compare ? '<div class="write-preview-field-head" aria-hidden="true">'
-     +'<span>Поле</span><span>Было</span><span>Будет</span></div>' : '')
-   +'<dl class="write-preview-fields'+(compare ? ' write-preview-compare' : '')+'">'
-   +change.fields.map(field => '<div class="write-preview-field"><dt>'+esc(field.label)+'</dt>'
-    +(change.action === 'insert' ? '' : '<dd><span class="write-preview-value-label">Было</span>'+format(field.before)+'</dd>')
-    +(change.action === 'delete' ? '' : '<dd><span class="write-preview-value-label">Будет</span>'+format(field.after)+'</dd>')
-    +'</div>').join('')+'</dl>';
+  const shown = change.fields.filter(field => !hiddenFields.has(field.name));
+  fields.innerHTML = shown.length
+   ? (compare ? '<div class="write-preview-field-head" aria-hidden="true">'
+      +'<span>Поле</span><span>Было</span><span>Будет</span></div>' : '')
+     +'<dl class="write-preview-fields'+(compare ? ' write-preview-compare' : '')+'">'
+     +shown.map(field => '<div class="write-preview-field"><dt>'+esc(fieldLabels[field.name] || field.label)+'</dt>'
+      +(change.action === 'insert' ? '' : '<dd><span class="write-preview-value-label">Было</span>'+format(field.before)+'</dd>')
+      +(change.action === 'delete' ? '' : '<dd><span class="write-preview-value-label">Будет</span>'+format(field.after)+'</dd>')
+      +'</div>').join('')+'</dl>'
+   : '<p class="hint">Изменены только служебные поля.</p>';
  }
 
  function renderChanges(){
@@ -71,18 +108,21 @@
 
  function warning(item){
   const label = (item.row ? 'Строка '+item.row+'. ' : '') + item.message;
-  const dates = item.dates?.map(date=>[date.scope, date.before, date.after].filter(Boolean).join(' · ')) || [];
+  const dates = item.dates?.map(date=>{
+   const span = [date.before, date.after].filter(Boolean).join(' → ');
+   return date.scope ? date.scope+': '+(span || '—') : (span || '—');
+  }) || [];
   const details = [...dates,...(item.claims || []),...['before','after'].filter(key=>item[key]!=null)
-   .map(key=>(key==='before'?'Было · ':'Будет · ')+item[key])];
+   .map(key=>(key==='before'?'Было: ':'Будет: ')+item[key])];
   return '<li>'+esc(label)+(details.length ? '<ul>'+details.map(text=>'<li>'+esc(text)+'</li>').join('')+'</ul>' : '')+'</li>';
  }
 
  function actionsFor({back=false,apply=false,reload=false}={}){
   footer.innerHTML = '<div class="ux-form-actions">'
-   +(back ? '<button type="button" class="secondary" data-write-back>К предпросмотрам</button>' : '')
+   +(back ? '<button type="button" class="secondary" data-write-back>К списку предпросмотров</button>' : '')
    +'<button type="button" class="secondary" data-dialog-close>Закрыть</button>'
    +(apply ? '<button type="button" data-write-apply>Применить изменения</button>' : '')
-   +(reload ? '<button type="button" data-write-reload>Проверить состояние</button>' : '')
+   +(reload ? '<button type="button" data-write-reload>Обновить состояние</button>' : '')
    +'</div>';
   window.ITDDesign?.refresh();
  }
@@ -97,16 +137,16 @@
   const warnings = view.warnings.filter(item=>!(incomplete.has(item.row)
    && item.message.startsWith('Строка не добавится.')));
   title.textContent = view.title;
-  content.innerHTML = '<p class="write-preview-meta">Раздел '+esc(view.section)
-   +' · '+esc(sourceLabels[view.source])+' · Действует до '+esc(time.format(new Date(view.expires_at)))+'</p>'
+  content.innerHTML = '<p class="write-preview-meta">Раздел: '+esc(view.section)
+   +'. Источник: '+esc(sourceLabels[view.source])+'. Действует до: '+esc(time.format(new Date(view.expires_at)))+'</p>'
    + '<p data-write-status role="status">'+esc(unavailable)+'</p>'
    + (problems.length ? '<section class="workspace-stack"><h3>Ошибки проверки</h3><ul>'+problems.map(warning).join('')+'</ul></section>' : '')
    + (warnings.length ? '<section class="workspace-stack"><h3>Предупреждения</h3><ul>'+warnings.map(warning).join('')+'</ul></section>' : '')
    + (spec ? '<section class="workspace-stack" data-write-spec><h3>Спецификация</h3><p class="write-preview-meta">'+esc(spec.file.name)
-     +' · <span class="write-preview-hash">SHA-256 '+esc(spec.file.sha256)+'</span></p>'
+     +' <span class="write-preview-hash">(SHA-256: '+esc(spec.file.sha256)+')</span></p>'
      +(incomplete.size ? '<p class="hint">Неполных позиций: '+incomplete.size+'. Их реквизиты перечислены в столбце «Проверка».</p>' : '')
      +journalTable([...Object.values(labels),'Источник в файле','Проверка'],spec.rows.map(row=>[
-      ...Object.keys(labels).map(key=>format(row[key])),esc([row.page ? 'Страница '+row.page : '',row.sheet,row.locator].filter(Boolean).join(' · ')),
+      ...Object.keys(labels).map(key=>format(row[key])),esc([row.page ? 'Страница '+row.page : '',row.sheet,row.locator].filter(Boolean).join(', ')),
       esc(row.missing.length ? 'Уточнить: '+row.missing.join(', ') : 'Поля заполнены')]))+'</section>' : '')
    + '<section class="workspace-stack"><h3>Изменения ('+view.changes.length+')</h3><div class="workspace-stack" data-write-changes></div>'
    + '<button type="button" class="secondary" data-write-more hidden>Показать ещё</button></section>';
@@ -118,8 +158,9 @@
 
  function renderList(previews){
   content.innerHTML = previews.length ? '<ul class="file-list">'+previews.map(item =>
-   '<li><div><strong>'+esc(item.title)+'</strong><small>'+esc(sourceLabels[item.source])+' · Действует до '
-   +esc(time.format(new Date(item.expires_at)))+(item.applicable ? '' : ' · Требуется проверка')
+   '<li><div><strong>'+esc(item.title)+'</strong><small>Источник: '+esc(sourceLabels[item.source])
+   +'. Действует до: '+esc(time.format(new Date(item.expires_at)))
+   +(item.applicable ? '' : ' — требуется проверка')
    +'</small></div><button type="button" class="secondary" data-write-id="'+esc(item.preview_id)
    +'" aria-label="'+esc('Открыть предпросмотр «'+item.title+'»')+'">Открыть</button></li>').join('')
    +'</ul>' : '<p>Для этого раздела пока нет предпросмотров.</p>';

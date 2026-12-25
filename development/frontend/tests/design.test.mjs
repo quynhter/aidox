@@ -7,7 +7,7 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,60));
 async function until(fn){for(let i=0;i<40;i++){if(fn())return;await tick();}assert.ok(fn(),'UI did not settle');}
 test('Astryx preserves account actions, native form data, delegated tabs and table controls',async()=>{
  const errors=[],log=new VirtualConsole();log.on('jsdomError',e=>errors.push(e));log.on('error',e=>errors.push(e));
- const dom=new JSDOM(`<html data-theme="light"><body><div id="account-controls" hidden><button id="account-open" class="account-avatar">ИИ</button><button id="session-resume" hidden>Войти</button><button id="session-logout">Выйти из системы</button></div><div class="context" id="overview-object-picker" hidden><div><select id="object-select"><option value="">Выберите объект</option></select></div><button id="new-object">Новый объект</button></div><nav id="steps"></nav><div id="breadcrumbs"></div><main class="no-sidebar"><div id="content" class="id-workspace"><nav class="tabs"><button data-tab="0" class="active">Акты</button><button data-tab="1">Ресурсы</button></nav><nav class="panel-nav" aria-label="Подраздел"><button class="active">Список</button></nav><form id="kept-form"><label class="field"><span>Категория</span><select name="category"><option value="a">Приборы</option><option value="b">Кабель</option></select></label><input id="kept-input" name="note" value="Несохранённое значение"><button id="kept-button" class="secondary">Действие</button></form><button class="object-tile">Полное название объекта</button><div class="data-table-footer"><button data-table-control="next">Следующая страница</button></div></div><div id="actions"></div></main><footer id="workspace-status"><details class="table-filter-disclosure resource-fact-picker"><summary>Монтаж по ресурсу</summary><div class="data-table-filters">Выберите ресурс</div></details></footer><div id="editor-content"></div><div id="editor-footer"></div><div id="account-content"></div><div id="prompt-content"></div><div id="knowledge-results"></div><div id="command-root"></div></body></html>`,{url:'http://localhost/?view=registry',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:log});
+ const dom=new JSDOM(`<html data-theme="light"><body><div id="account-controls" hidden><button id="account-open" class="account-avatar">ИИ</button><button id="session-resume" hidden>Войти</button><button id="session-logout">Выйти из системы</button></div><div class="context" id="overview-object-picker" hidden><div><select id="object-select"><option value="">Выберите объект</option></select></div><button id="new-object">Новый объект</button></div><nav id="steps"></nav><div id="breadcrumbs"></div><main class="no-sidebar"><div id="content" class="id-workspace"><nav class="tabs"><button data-tab="0" class="active">Акты</button><button data-tab="1">Ресурсы</button></nav><nav class="panel-nav" aria-label="Подраздел"><button class="active">Список</button></nav><form id="kept-form"><label class="field"><span>Категория</span><select name="category"><option value="a">Приборы</option><option value="b">Кабель</option></select></label><input id="kept-input" name="note" value="Несохранённое значение"><button id="kept-button" class="secondary">Действие</button></form><button class="stat-card" data-open-object="7">Карточка объекта</button><div class="data-table-footer"><button data-table-control="next">Следующая страница</button></div></div><div id="actions"></div></main><footer id="workspace-status"><details class="table-filter-disclosure resource-fact-picker"><summary>Монтаж по ресурсу</summary><div class="data-table-filters">Выберите ресурс</div></details></footer><div id="editor-content"></div><div id="editor-footer"></div><div id="account-content"></div><div id="prompt-content"></div><div id="knowledge-results"></div><div id="command-root"></div></body></html>`,{url:'http://localhost/?view=registry',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:log});
  const w=dom.window,d=w.document;
  w.CSS={supports:()=>false,escape:value=>String(value).replace(/[^a-zA-Z0-9_-]/g,c=>'\\'+c)};
  w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
@@ -48,7 +48,7 @@ test('Astryx preserves account actions, native form data, delegated tabs and tab
  choices[1].dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
  await tick();assert.equal(tab,'1');
  assert.equal(d.querySelector('[data-tab="1"]').dataset.primitive,undefined);
- assert.equal(d.querySelector('.object-tile').classList.contains('astryx-button'),false);
+ assert.equal(d.querySelector('.stat-card').classList.contains('astryx-button'),false);
  assert.ok(d.querySelector('[data-table-control="next"]'));assert.equal(d.querySelectorAll('.data-table-footer').length,1);
  w.ITDDesign.enhanceSelect(select);await until(()=>select.nextElementSibling.querySelector('[role="combobox"]'));
  assert.equal(new w.FormData(d.getElementById('kept-form')).get('category'),'a');
@@ -143,4 +143,20 @@ test('dialog footer submits the local scheme form even if native association res
  w.mountDialogFooter();const local=d.querySelector('#editor-content form'),save=d.querySelector('#editor-footer button');let submissions=0;
  local.addEventListener('submit',event=>{event.preventDefault();submissions++;assert.equal(new w.FormData(event.target).get('sheets_count'),'4');});
  assert.notEqual(save.form,local);save.click();assert.equal(submissions,1);dom.window.close();
+});
+
+test('quality document dialog keeps its action bar in the shared dialog footer',async()=>{
+ const source=await readFile(new URL('../../../app/itd/web_assets/ui.js',import.meta.url),'utf8');
+ const dom=new JSDOM('<form id="quality-doc-form"></form><div id="quality-doc-content"><form id="quality-doc-form"><input name="doc_num" value="№ 1"><div class="ux-form-actions"><button type="submit">Сохранить реквизиты</button><button type="button">Отменить</button></div></form></div><div id="quality-doc-footer" class="dialog-footer" hidden></div>',{runScripts:'outside-only'}),w=dom.window,d=w.document;
+ w.eval('const enhanceCheckLists=()=>{};'+source.slice(source.indexOf('function enhanceEditorActions(){')));
+ w.mountDialogFooter();
+ const local=d.querySelector('#quality-doc-content form'),save=d.querySelector('#quality-doc-footer button[type=submit]');
+ assert.ok(save,'панель действий перенесена в футер окна реквизитов');
+ assert.equal(save.getAttribute('form'),'quality-doc-form');
+ assert.equal(d.querySelector('#quality-doc-content .ux-form-actions'),null);
+ assert.equal(d.getElementById('quality-doc-footer').hidden,false);
+ let submissions=0;local.addEventListener('submit',event=>{event.preventDefault();submissions++;});
+ assert.notEqual(save.form,local,'резервный обработчик находит форму внутри окна при коллизии идентификаторов');
+ save.click();assert.equal(submissions,1);
+ dom.window.close();
 });

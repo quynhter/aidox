@@ -105,10 +105,10 @@ for(const [view,marker] of [['package-sets','package-sets-app'],['registry','reg
  assert.equal((html.match(/<h1>/g)||[]).length,1);
  assert.ok(html.includes('Исполнительная документация'));
 }
-assert.deepEqual(crumbTrail('package-sets').map(item=>item.label),['Объекты','Исполнительная документация','Комплекты ИТД']);
-assert.deepEqual(crumbTrail('registry').map(item=>item.label),['Объекты','Исполнительная документация','Комплекты ИТД','Основной комплект','Реестр ИТД']);
-assert.deepEqual(crumbTrail('documents').map(item=>item.label),['Объекты','Исполнительная документация','Комплекты ИТД','Основной комплект','Основные документы']);
-assert.deepEqual(crumbTrail('schemes').map(item=>item.label),['Объекты','Исполнительная документация','Комплекты ИТД','Основной комплект','Исполнительные схемы']);
+assert.deepEqual(crumbTrail('package-sets').map(item=>item.label),['Обзор','Исполнительная документация','Комплекты ИТД']);
+assert.deepEqual(crumbTrail('registry').map(item=>item.label),['Обзор','Исполнительная документация','Комплекты ИТД','Основной комплект','Реестр ИТД']);
+assert.deepEqual(crumbTrail('documents').map(item=>item.label),['Обзор','Исполнительная документация','Комплекты ИТД','Основной комплект','Основные документы']);
+assert.deepEqual(crumbTrail('schemes').map(item=>item.label),['Обзор','Исполнительная документация','Комплекты ИТД','Основной комплект','Исполнительные схемы']);
 navigate('templates');assert.equal(workspaceView,'account');assert.equal(accountTab,'templates');assert.equal(step,0);
 navigate('delivery');assert.equal(workspaceView,'package-sets');
 navigate('check');assert.equal(workspaceView,'package-sets');
