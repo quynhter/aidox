@@ -11,8 +11,8 @@ from logging.handlers import RotatingFileHandler
 from unittest.mock import patch
 
 from itd import logging_setup
-from itd.logging_setup import (AppFormatter, REQUEST_ID, configure, new_request_id,
-                               request_scope, supports_color, uvicorn_logging)
+from itd.logging_setup import (AppFormatter, REQUEST_ID, configure, log_directory,
+                               new_request_id, request_scope, supports_color, uvicorn_logging)
 
 LINE = re.compile(r'^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}) \| (\w+)\s*\|'
                   r' ([^|]+?)\s*\| (\S{1,8})\s*\| (.*)$')
@@ -149,6 +149,64 @@ class ConfigureTests(unittest.TestCase):
             self.assertEqual(len(handlers), 1)
             logging.getLogger('uvicorn.error').error('Служебная ошибка uvicorn')
             self.assertIn('Служебная ошибка uvicorn', stream.getvalue())
+
+
+class LogDirectoryTests(unittest.TestCase):
+    """Каталог журналов: ITD_LOG_DIR, иначе рядом с БД; дефолтная БД — корень проекта."""
+
+    def test_environment_override_wins(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                patch.dict(os.environ, {'ITD_LOG_DIR': folder}):
+            self.assertEqual(log_directory(Path('/игнорируется/копия/itd.db')), Path(folder))
+
+    def test_default_database_keeps_project_root(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                patch('itd.paths.ROOT', Path(folder)), patch.dict(os.environ):
+            os.environ.pop('ITD_LOG_DIR', None)
+            self.assertEqual(log_directory(Path(folder) / 'db' / 'itd.db'),
+                             Path(folder) / 'logs')
+
+    def test_other_database_logs_next_to_it(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                patch('itd.paths.ROOT', Path(folder) / 'проект'), patch.dict(os.environ):
+            os.environ.pop('ITD_LOG_DIR', None)
+            copy = Path(folder) / 'копия' / 'itd.db'
+            copy.parent.mkdir()
+            self.assertEqual(log_directory(copy), copy.parent / 'logs')
+
+
+class RejectionThrottleTests(unittest.TestCase):
+    """Повторяющийся отказ в окне — одна запись журнала."""
+
+    def test_first_logged_repeats_suppressed_window_expires(self):
+        from itd import http_api
+        start = 1_000.0
+        self.assertFalse(http_api.rejection_logged('GET', '/api/status', 'session_expired', now=start))
+        self.assertTrue(http_api.rejection_logged('GET', '/api/status', 'session_expired', now=start + 1))
+        self.assertTrue(http_api.rejection_logged('GET', '/api/status', 'session_expired',
+                                                  now=start + http_api.REJECTION_WINDOW - 1))
+        # Другой код или маршрут — отдельная запись; окно истекло — снова пишется.
+        self.assertFalse(http_api.rejection_logged('GET', '/api/status', 'forbidden', now=start + 2))
+        self.assertFalse(http_api.rejection_logged('GET', '/api/status', 'session_expired',
+                                                   now=start + http_api.REJECTION_WINDOW))
+
+    def test_window_is_bounded_by_routes_and_codes(self):
+        from itd import http_api
+        start = 50_000.0
+        for path in ('/api/status', '/api/project', '/api/overview'):
+            self.assertFalse(http_api.rejection_logged('GET', path, 'session_expired', now=start))
+
+
+class TracebackTests(unittest.TestCase):
+    def test_formatter_appends_exception(self):
+        try:
+            raise ValueError('проверка трейсбека')
+        except ValueError:
+            record = make_record('Сбой', level=logging.ERROR)
+            record.exc_info = sys.exc_info()
+            line = AppFormatter(color=False).format(record)
+        self.assertIn('ValueError: проверка трейсбека', line)
+        self.assertIn('| ERROR ', line)
 
 
 if __name__ == '__main__':

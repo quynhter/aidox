@@ -50,7 +50,7 @@ function applyAppearance() {
 applyAppearance();
 document.addEventListener('itd:theme-toggle',()=>{appearance.theme=appearance.theme==='light'?'dark':'light';applyAppearance();});
 let token=sessionStorage.getItem('itd-session')||'';
-let meta, state={object:{},participants:[],projects:[],token:null}, step=0, tab=0, orgIndex=0, projectId=null, pdata=null, dirty=false, formDirty=false, busy=false, pending=[], editEntry=null;
+let meta, state={object:{},participants:[],projects:[],token:null}, step=0, tab=0, orgIndex=0, projectIndex=0, projectId=null, pdata=null, dirty=false, formDirty=false, busy=false, pending=[], editEntry=null;
 let workspaceView='overview', selectedEntries=new Set();
 let overviewData=null,overviewObject=null,overviewBusy=false;
 let statisticsData=null,statisticsBusy=false;
@@ -229,8 +229,9 @@ let renderedTableContext=null;
 function render(){
  const nav=[['overview','Обзор','overview'],['object','Объект','organisation'],['rd','Разделы','file'],['participants','Участники','user'],['resources','Ресурсы','bricks'],['registry','Исполнительная документация','list'],['ojr','Журналы','journal'],['tasks','Задачи','check'],['remarks','Замечания','alert']];
  if(window.ITDDesign)window.ITDDesign.renderNav(nav.map(([v,n,i])=>[v,n,i]),workspaceView,navigateGuarded,crumbTrail(workspaceView),{userId:currentUser?.id,role:currentUser?.role,workspaceId:currentUser?.workspace_id,projectId,projectLabel:pdata?.project?.name||state.projects.find(p=>p.id===projectId)?.name,sectionCode:pdata?.project?.section_code||state.projects.find(p=>p.id===projectId)?.section_code,objectId:state.object?.id,objectName:state.object?.name,getToken:registryToken,onSessionExpired:suspendWorkspace},{grouped:true});
- $('#sidebar').innerHTML=step===1&&workspaceView==='participants'?orgSidebar():'';
- $('#sidebar').hidden=!(step===1&&workspaceView==='participants');
+ const listSidebar=step===1&&workspaceView==='participants'?orgSidebar():step===2&&workspaceView==='rd'?projectSidebar():'';
+ $('#sidebar').innerHTML=listSidebar;
+ $('#sidebar').hidden=!listSidebar;
  $('main').classList.toggle('no-sidebar',$('#sidebar').hidden);
  const tableContext=JSON.stringify([workspaceView,projectId,currentUser?.workspace_id,currentUser?.role,journalSection,resourcePanel]);
  const keepTable=['registry','documents','schemes','templates','resources','incoming','facts','quality','cable','work','journal','ojr','delivery'].includes(workspaceView)&&renderedTableContext===tableContext&&!!$('#content [data-astryx-island]')&&!!$('#content [id$="-app"]');
@@ -328,6 +329,7 @@ function mountQuality(){
  window.ITDDesign.renderProjectRecords(host,{kind:'quality',projectId:pid,workspaceId:workspace,role:currentUser.role,
   initialProject:pdata,getToken:registryToken,onSessionExpired:suspendWorkspace,
   onOpen:file=>openSourceFileCard(file.attachment_id),
+  onOpenResource:item=>openResourceCard(item.resource_id),
   onDownload:file=>downloadManual('/api/original?project_id='+pid+'&attachment_id='+file.attachment_id,file.original_name),
   onDownloadZip:items=>downloadManual('/api/quality-package?project_id='+pid+'&attachment_ids='+items.map(item=>item.attachment_id).join(','),'Документы качества.zip'),
   onChanged:value=>registryChanged(host,pid,workspace,value),isDirty:registryDirty});
@@ -497,6 +499,8 @@ function openEditor(kind,entry=null){
 function objectPage(){return title('Информация об объекте','Основные реквизиты для подготовки исполнительной документации.','Карточка объекта')+`<section data-astryx-section><div class="card-title">${icon('home')}<h3>Общие сведения</h3></div><div class="grid">${select('object.construction_type','Тип строительства',{'Строительство':'Строительство','Реконструкция':'Реконструкция','Капитальный ремонт':'Капитальный ремонт','Прочее':'Прочее'})}${field('object.gsn_case','Номер дела ГСН')}${field('object.name','Полное наименование объекта <span class="required">*</span>','textarea',true)}${field('object.display_name','Рабочее название (только для интерфейса)','text',true)}${field('object.city','Город','text',true)}${field('object.address','Адрес объекта','textarea',true)}</div><p class="hint">Сохраните полную формулировку из РД или согласованное наименование. Адрес хранится отдельно и не сокращает название.</p></section>`+`<section data-astryx-section><div class="card-title">${icon('clock')}<h3>Сроки работ по объекту</h3></div><div class="grid">${field('object.work_start','Дата начала работ','date')}${field('object.work_end','Дата окончания работ','date')}</div><p class="hint">Даты всего объекта. Даты СМР/ПНР раздела и даты конкретных актов задаются отдельно.</p></section>`+`<details id="object-permits" class="ux-disclosure"><summary>Разрешительная документация</summary><div class="disclosure-body">${permitFields()}</div></details>`;}
 function permitFields(){return `<section data-astryx-section><div class="card-title">${icon('list')}<h3>Разрешение на строительство</h3></div><div class="grid">${field('object.permit_num','Номер')}${field('object.permit_date','Дата выдачи','date')}${field('object.permit_authority','Орган, выдавший разрешение','text',true)}</div></section>`+`<section data-astryx-section><div class="card-title">${icon('check')}<h3>Заключение экспертизы проектной документации</h3></div><div class="grid">${field('object.expertise_num','Номер')}${field('object.expertise_date','Дата выдачи','date')}${field('object.expertise_authority','Орган, выдавший заключение','text',true)}</div></section>`;}
 function orgSidebar(){return `<div class="org-list">${state.participants.map((o,i)=>`<button data-org="${i}" class="${i===orgIndex?'selected':''}"><small>${esc(o.roles.map(r=>meta.roles[r]||meta.document_roles?.[r]||r).join(', '))}</small>${esc(o.full_name||'Новая организация')}<p class="hint">Представителей: ${(o.representatives||[]).length}</p></button>`).join('')}</div><button data-action="add-org" class="secondary">${icon('plus')}Добавить организацию</button>`;}
+// Карточки разделов повторяют список участников: выбор карточки открывает поля справа.
+function projectSidebar(){return `<div class="org-list">${state.projects.map((p,i)=>`<button data-project-card="${i}" class="${i===projectIndex?'selected':''}"><small>${esc(p.section_code||'Обозначение не задано')}</small>${esc(p.name||'Новый раздел')}<p class="hint">${p.id?(p.id===projectId?'Активный раздел':'Сохранён'):'Не сохранён'}${p.code?` · ${esc(p.code)}`:''}</p></button>`).join('')}</div><button data-action="add-project" class="secondary">${icon('plus')}Добавить раздел</button>`;}
 function roleOptions(){let result={...meta.roles};if(state.object.developer_functions!=='technical_customer')delete result.customer;if(!state.object.control_external)delete result.customer_control;if(!state.object.author_supervision)delete result.author_supervision;if(!state.participants.some(o=>o.roles.includes('developer')))result={developer:meta.roles.developer};return result;}
 function roleChecks(path,values,options){return `<div class="choices">${Object.entries({...options,...Object.fromEntries(values.filter(r=>!options[r]).map(r=>[r,r]))}).map(([r,label])=>`<label class="choice"><input type="checkbox" data-array="${esc(path)}" value="${esc(r)}" ${values.includes(r)?'checked':''}>${esc(label)}</label>`).join('')}</div>`;}
 function participantsPage(){const o=state.participants[orgIndex];let html=title('Участники строительства','Организации и уполномоченные представители вашего объекта.',`${state.participants.length} организаций`);if(!o)return html+`<section data-astryx-section><div class="card-title">${icon('building')}<h3>Добавьте первого участника</h3></div><div class="empty">Начните с застройщика.<br>Затем укажите схему взаимодействия и остальных участников.</div><button data-action="add-org">${icon('plus')}Добавить застройщика</button></section>`;
@@ -533,7 +537,10 @@ async function uploadAuthorityFiles(){
  }
 }
 function repPanel(p,j,r){p+=`.representatives.${j}`;return `<details class="rep" open><summary>${esc(r.fio||[r.last_name,r.first_name,r.middle_name].filter(Boolean).join(' ')||'Новый представитель')}</summary>${!r.id?`<button class="ghost danger" data-remove-rep="${j}">Убрать несохранённого представителя</button>`:''}<div class="grid">${field(p+'.position','Должность <span class="required">*</span>')}${field(p+'.email','E-mail','email')}${field(p+'.last_name','Фамилия')}${field(p+'.first_name','Имя')}${field(p+'.middle_name','Отчество')}${field(p+'.nrs_id','Номер в НРС')}${select(p+'.status','Статус',{'Действует':'Действует','Отозван':'Отозван'})}</div><h3 class="rep astryx-heading">Распорядительный документ</h3>${authorityFile(p,r)}<div class="grid">${select(p+'.authority_type','Тип документа',{'Приказ':'Приказ','Распоряжение':'Распоряжение','Доверенность':'Доверенность','Указания':'Указания','Постановления и решения':'Постановления и решения'})}${field(p+'.authority_num','Номер')}${field(p+'.authority_date','Дата','date')}</div></details>`;}
-function projectsPanel(){return `<section data-astryx-section><div class="card-title">${icon('file')}<h3>Разделы рабочей документации</h3></div>${state.projects.map((p,i)=>`<div class="rep project-row"><div class="split"><h3>${esc(p.name||'Новый раздел')}</h3>${!p.id?`<button class="ghost danger" data-remove-project="${i}">Убрать</button>`:''}${p.id?`<button class="ghost" data-project="${p.id}">${p.id===projectId?icon('check')+'Выбран':'Выбрать'}</button>`:''}</div><div class="grid">${field(`projects.${i}.section_code`,'Обозначение раздела','text',false,p.id?'readonly':'')}${field(`projects.${i}.code`,'Шифр РД')}${field(`projects.${i}.name`,'Полное название раздела','text',true)}${field(`projects.${i}.city`,'Город')}${field(`projects.${i}.gip`,'Главный инженер проекта (ГИП)')}${field(`projects.${i}.inv_num`,'Инвентарный номер проекта')}${field(`projects.${i}.smr_start`,'Начало СМР раздела','date')}${field(`projects.${i}.smr_end`,'Окончание СМР раздела','date')}${field(`projects.${i}.pnr_start`,'Начало ПНР раздела','date')}${field(`projects.${i}.pnr_end`,'Окончание ПНР раздела','date')}${select(`projects.${i}.form_set`,'Комплект форм',Object.fromEntries(templateSets.map(v=>[v,v])))}</div></div>`).join('')+`<button class="secondary add-project" data-action="add-project">${icon('plus')}Добавить раздел</button>`}</section>`;}
+// Правая панель показывает поля выбранного карточкой раздела; кнопка активации
+// остаётся в том же div.split — в шапке карточки раздела.
+function projectsPanel(){const p=state.projects[projectIndex];if(!p)return `<section data-astryx-section><div class="card-title">${icon('file')}<h3>Разделы рабочей документации</h3></div><div class="empty">Разделов ещё нет. Добавьте первый раздел рабочей документации.</div><button class="secondary" data-action="add-project">${icon('plus')}Добавить раздел</button></section>`;
+return `<section data-astryx-section><div class="card-title">${icon('file')}<h3>Раздел рабочей документации</h3></div><div class="split"><h3>${esc(p.name||'Новый раздел')}</h3>${!p.id?`<button class="ghost danger" data-remove-project="${projectIndex}">Убрать</button>`:''}${p.id?`<button class="ghost" data-project="${p.id}">${p.id===projectId?icon('check')+'Выбран':'Выбрать'}</button>`:''}</div><div class="grid">${field(`projects.${projectIndex}.section_code`,'Обозначение раздела','text',false,p.id?'readonly':'')}${field(`projects.${projectIndex}.code`,'Шифр РД')}${field(`projects.${projectIndex}.name`,'Полное название раздела','text',true)}${field(`projects.${projectIndex}.city`,'Город')}${field(`projects.${projectIndex}.gip`,'Главный инженер проекта (ГИП)')}${field(`projects.${projectIndex}.inv_num`,'Инвентарный номер проекта')}${field(`projects.${projectIndex}.smr_start`,'Начало СМР раздела','date')}${field(`projects.${projectIndex}.smr_end`,'Окончание СМР раздела','date')}${field(`projects.${projectIndex}.pnr_start`,'Начало ПНР раздела','date')}${field(`projects.${projectIndex}.pnr_end`,'Окончание ПНР раздела','date')}${select(`projects.${projectIndex}.form_set`,'Комплект форм',Object.fromEntries(templateSets.map(v=>[v,v])))}</div></section>`;}
 // Разделы перечисляются по обозначению; тот же порядок задаёт автоматический выбор.
 function orderedSections(projects){return (projects||[]).filter(p=>p.id).slice().sort((a,b)=>String(a.section_code||'').localeCompare(String(b.section_code||''),'ru',{numeric:true,sensitivity:'base'})||a.id-b.id);}
 function projectSelector(){return `<label class="field"><span>Рабочий раздел</span><select id="project-select"><option value="">Выберите раздел…</option>${orderedSections(state.projects).map(p=>option(p.id,p.code+' «'+p.name+'»',projectId)).join('')}</select></label>`;}
@@ -690,7 +697,7 @@ async function loadObject(id,{activate=false}={}){
   const active=next.projects.find(p=>p.id===meta.active_project_id);
   const current=active||orderedSections(next.projects)[0];
   await loadProject(current?.id||null,activate&&!active);
-  state=next;authorityUploads.clear();orgIndex=0;pending=[];dirty=false;formDirty=false;
+  state=next;authorityUploads.clear();orgIndex=0;projectIndex=0;pending=[];dirty=false;formDirty=false;
   $('#object-select').value=state.object.id||'';render();
  }catch(error){$('#object-select').value=state.object.id||'';$('#object-select').dispatchEvent(new Event('smart-sync'));throw error;}
 }
@@ -701,6 +708,7 @@ async function save(){
   representatives:org.representatives.map(({document_roles,...rep})=>rep)
  }));
  state=await api('/api/save',{...state,participants});
+ projectIndex=Math.min(projectIndex,Math.max(0,state.projects.length-1));
  dirty=pending.length>0;
  await refreshMeta();
  if(projectId&&!state.projects.some(p=>p.id===projectId))await loadProject(null);
@@ -725,8 +733,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  if(formDirty&&b.closest('#breadcrumbs,#overview-object-picker,#sidebar,#content,#actions')&&!b.closest('form')&&!b.form){notice('Сначала сохраните запись или отмените ввод в форме ниже.');return;}
  if(b.dataset.step!==undefined){step=Number(b.dataset.step);editEntry=null;notice();render();return;}
  if(b.dataset.org!==undefined){orgIndex=Number(b.dataset.org);const org=state.participants[orgIndex],url=new URL(location.href);if(org?.id)url.searchParams.set('org',org.id);else url.searchParams.delete('org');history.replaceState(null,'',url.pathname+url.search);render();return;}
+ if(b.dataset.projectCard!==undefined){projectIndex=Number(b.dataset.projectCard);render();return;}
  if(b.dataset.removeRep!==undefined){state.participants[orgIndex].representatives.splice(Number(b.dataset.removeRep),1);dirty=true;render();return;}
- if(b.dataset.removeProject!==undefined){state.projects.splice(Number(b.dataset.removeProject),1);dirty=true;render();return;}
+ if(b.dataset.removeProject!==undefined){const removed=Number(b.dataset.removeProject);state.projects.splice(removed,1);if(removed<=projectIndex)projectIndex=Math.max(0,projectIndex-1);projectIndex=Math.min(projectIndex,Math.max(0,state.projects.length-1));dirty=true;render();return;}
  if(b.dataset.removeFile!==undefined){pending.splice(Number(b.dataset.removeFile),1);render();return;}
  if(b.dataset.project){action(async()=>{await loadProject(b.dataset.project,true);render();});return;}
  if(b.dataset.download){action(()=>downloadRelease(Number(b.dataset.download)));return;}
@@ -750,7 +759,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  if(a==='remove-org'){state.participants.splice(orgIndex,1);orgIndex=Math.max(0,orgIndex-1);dirty=true;render();}
  if(a==='add-org'){state.participants.push({full_name:'',roles:[state.participants.some(o=>o.roles.includes('developer'))?'builder':'developer'],document_roles:[],representatives:[]});orgIndex=state.participants.length-1;dirty=true;render();}
  if(a==='add-rep'){state.participants[orgIndex].representatives.push({status:'Действует'});dirty=true;render();}
- if(a==='add-project'){state.projects.push({section_code:'',code:'',name:'',form_set:null});dirty=true;render();}
+ if(a==='add-project'){state.projects.push({section_code:'',code:'',name:'',form_set:null});projectIndex=state.projects.length-1;dirty=true;render();}
  if(a==='back'){step=Math.max(0,step-1);render();}
  if(a==='next'){step=Math.min(3,step+1);render();window.scrollTo({top:0,behavior:'smooth'});}
  if(a==='save'||a==='finish')action(async()=>{await save();if(a==='finish'){await exportHandoff('Сведения ИТД — объект '+state.object.id+'.json');toast('Сохранено. JSON со сведениями подготовлен для агента.');}});

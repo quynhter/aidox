@@ -7,6 +7,7 @@ import logging
 import mimetypes
 from pathlib import Path
 import sqlite3
+import threading
 import time
 from urllib.parse import parse_qs, quote
 
@@ -40,6 +41,26 @@ SECURITY_HEADERS = {
     'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
     'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 }
+
+
+# Повторяющийся отказ (поллинг /api/status с истёкшей сессией, опрос форм) не должен
+# заполнять журнал: один отказ в окне — одна запись. Ключи ограничены маршрутами
+# и кодами ошибок, словарь нерастёт.
+REJECTION_WINDOW = 60.0
+_rejections = {}
+_rejection_lock = threading.Lock()
+
+
+def rejection_logged(method, path, code, now=None):
+    """True, если такой отказ уже журналелся в текущем окне и повтор скрывать."""
+    key = (method, path, code)
+    moment = time.monotonic() if now is None else now
+    with _rejection_lock:
+        last = _rejections.get(key)
+        if last is not None and moment - last < REJECTION_WINDOW:
+            return True
+        _rejections[key] = moment
+        return False
 
 
 def check_site(request):
@@ -78,11 +99,16 @@ def failure(request, error):
         details = {key: getattr(error, key) for key in ('fields', 'journal_dates') if hasattr(error, key)}
     else:
         # Текст исключения может содержать данные документов; в журнал идёт только его тип.
+        # Трассировка — только в консоль (корневой журнал itd имеет консольный обработчик),
+        # файловые записи itd.db/itd.ai остаются однострочными по контрактному формату.
+        logging.getLogger('itd').error('Необработанная ошибка HTTP API: %s',
+                                       type(error).__name__, exc_info=error)
         LOG.error('Необработанная ошибка HTTP API: %s', type(error).__name__)
         return error_response(request, 'Операция не завершена. Проверьте данные и доступность файлов.',
                               500, 'internal_error')
-    LOG.warning('Запрос %s %s отклонён: %s (%s, %d)', request.method, request.url.path,
-                type(error).__name__, code, status)
+    if not rejection_logged(request.method, request.url.path, code):
+        LOG.warning('Запрос %s %s отклонён: %s (%s, %d)', request.method, request.url.path,
+                    type(error).__name__, code, status)
     return error_response(request, str(error), status, code, **details)
 
 

@@ -95,9 +95,8 @@ def main(argv=None):
     # Fail before listening if protected sources are missing/corrupted/LFS pointers.
     versions(ctx)
     if args.agent:
-        from .logging_setup import configure
-        from .paths import ROOT
-        configure(ROOT / 'logs')
+        from .logging_setup import configure, log_directory
+        configure(log_directory(args.db))
         logging.getLogger('itd.ai').info('Агент запустил команду mcp-server')
     # SDK/protocol diagnostics must never log request bodies or exception payloads.
     logging.getLogger('mcp').setLevel(logging.CRITICAL)

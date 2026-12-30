@@ -459,7 +459,7 @@ button.account-avatar{position:relative;display:grid;place-items:center;flex:non
 #account-page :focus-visible,#prompt-dialog :focus-visible,#login-dialog :focus-visible,.account-avatar:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 body[data-role="viewer"] #new-object,
 body[data-role="viewer"] :is(#content,#editor-content,#editor-footer,#actions,#sidebar) button:not(
- :is([data-view],[data-open-object],[data-project],[data-tab],[data-tab-menu],[data-package-panel],[data-org],
+ :is([data-view],[data-open-object],[data-project],[data-tab],[data-tab-menu],[data-package-panel],[data-org],[data-project-card],
  [data-ojr-section],[data-journal-project],[data-requirements-open],[data-reset-filters],
  [data-table-control],[data-resource-facts],[data-resource-work],[data-preview],[data-file-card],[data-scheme-card],[data-edit-entry],[data-resource-card],[data-journal-edit],[data-special-edit],[data-open-knowledge],[data-dialog-close],
  [data-action="cancel-entry"],[data-action="back"],[data-action="next"],[data-action="close-editor"])

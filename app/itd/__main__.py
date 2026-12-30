@@ -269,9 +269,8 @@ def main(argv=None):
     try:
         if agent_run:
             import logging
-            from .logging_setup import configure
-            from .paths import ROOT
-            configure(ROOT / 'logs')
+            from .logging_setup import configure, log_directory
+            configure(log_directory(args.db))
             agent_log = logging.getLogger('itd.ai')
             agent_log.info('Агент запустил команду %s', args.command)
         if args.command == 'web':

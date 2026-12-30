@@ -26,7 +26,7 @@ import webbrowser
 from .db import MIGRATIONS, connect, initialize
 from .accounts import Accounts, SessionExpired
 from .http_origin import public_origin, request_origin
-from .paths import ROOT, database_workspace, default_database, default_templates, itd_root, previous_itd_roots
+from .paths import database_workspace, default_database, default_templates, itd_root, previous_itd_roots
 from .services.projections import bootstrap, project_data
 from .services.context import Actor, ServiceContext, actor_name
 from .services.permissions import require
@@ -130,8 +130,10 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.workspace_scope(write=False) as database:
                 self.database = database
                 self.get_route()
-        except Exception:
-            DB_LOG.error('Необработанная ошибка чтения ИТД')
+        except Exception as error:
+            DB_LOG.error('Необработанная ошибка чтения ИТД: %s', type(error).__name__)
+            WEB_LOG.error('Необработанная ошибка чтения ИТД: %s', type(error).__name__,
+                          exc_info=error)
             self.send_json({'error': 'Не удалось прочитать сведения. Повторите загрузку.'}, 500)
         finally:
             self._defer_response = False
@@ -216,8 +218,10 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, KeyError, TypeError, sqlite3.Error, binascii.Error, OSError) as error:
             details = {key: getattr(error, key) for key in ('fields', 'journal_dates') if hasattr(error, key)}
             self.send_json({'error': str(error), **details}, 400)
-        except Exception:
-            DB_LOG.error('Необработанная ошибка операции ИТД')
+        except Exception as error:
+            DB_LOG.error('Необработанная ошибка операции ИТД: %s', type(error).__name__)
+            WEB_LOG.error('Необработанная ошибка операции ИТД: %s', type(error).__name__,
+                          exc_info=error)
             self.send_json({'error': 'Операция не завершена. Проверьте данные и доступность файлов.'}, 500)
 
     def post_route(self, route, data):
@@ -301,8 +305,8 @@ def serve(database, port=None, open_browser=True, host='127.0.0.1', public_url=N
     server = create_server(database, port, host)
     server.public_origin = configured_origin
     try:
-        from .logging_setup import configure, uvicorn_logging
-        configure(ROOT / 'logs', level=log_level)
+        from .logging_setup import configure, log_directory, uvicorn_logging
+        configure(log_directory(database), level=log_level)
         uvicorn_logging()
         archive = os.environ.get('ITD_TEMPLATE_BUNDLE')
         directory = os.environ.get('ITD_TEMPLATE_DIR')
@@ -312,13 +316,12 @@ def serve(database, port=None, open_browser=True, host='127.0.0.1', public_url=N
         # Ссылка входа содержит код первого входа, поэтому в журнал она не попадает.
         WEB_LOG.info('Сервер ИТД слушает %s', server.origin)
         url = (configured_origin or server.origin) + '/' + ('#' + code if code else '')
-        print(f'Локальная форма ИТД: {url}', flush=True)
-        if host == '0.0.0.0':
-            print(f'Доступ по сети: http://<IPv4-адрес этого компьютера>:{server.server_port}/ '
-                  '(вход по индивидуальному коду пользователя).', flush=True)
+        # Баннер не печатаем: адрес уже в журнале. Ссылка с кодом нужна только при
+        # первом входе, иначе код потеряется — он намеренно не пишется в журнал.
+        if code:
+            print(f'Локальная форма ИТД: {url}', flush=True)
         if backup:
             print(f'Резервная копия перед обновлением: {backup}', flush=True)
-        print('Остановить сервер: Ctrl+C. Данные сохраняются кнопкой в форме.', flush=True)
         if open_browser:
             webbrowser.open(url)
         import uvicorn

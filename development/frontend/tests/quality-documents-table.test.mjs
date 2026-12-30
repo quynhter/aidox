@@ -38,6 +38,8 @@ test('document table of the resource is a full standalone table with search-read
  assert.ok(html.includes('2026-01-15'));
  assert.ok(html.includes('2026-12-31'));
  for(const action of ['data-doc-edit="3"','data-original="3"','data-doc-unlink="3"'])assert.ok(html.includes(action),action);
+ assert.ok(html.includes('<button type="button" class="cell-open" data-doc-edit="3">Инструкция по монтажу</button>'),'Наименование открывает окно реквизиты документа');
+ assert.ok(!html.includes('"3">Изменить'),'Кнопка «Изменить» убрана: её функцию выполняет клик по наименованию');
  const empty=w.__quality.incomingDocumentTableHtml(999,7);
  assert.ok(empty.includes('Документы качества ресурса не загружены'));
  assert.ok(!empty.includes('<table'));

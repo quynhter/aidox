@@ -16,9 +16,13 @@
 
 Настройка: ``configure(kаталог, level=..., console=...)``. Уровень по умолчанию берётся
 из переменной окружения ITD_LOG_LEVEL (DEBUG/INFO/WARNING), иначе INFO. Консоль можно
-отключить переменной ITD_LOG_CONSOLE=0. Идентификатор запроса хранится в contextvars и
-переносится в пул потоков Starlette, поэтому все записи одного запроса связываются
-одним ID; для фоновых задач (ходы ассистента) создаётся отдельный ID.
+отключить переменной ITD_LOG_CONSOLE=0. Каталог файловых журналов выбирает
+``log_directory(database)``: ITD_LOG_DIR переопределяет его полностью, иначе журналы
+лежат рядом с выбранной БД (<каталог БД>/logs), а дефолтная БД проекта сохраняет
+ROOT/logs — так тестовые копии и внешние БД не записывают в журнал проекта.
+Идентификатор запроса хранится в contextvars и переносится в пул потоков Starlette,
+поэтому все записи одного запроса связываются одним ID; для фоновых задач (ходы
+ассистента) создаётся отдельный ID.
 """
 from contextlib import contextmanager
 import contextvars
@@ -27,6 +31,7 @@ from logging.handlers import RotatingFileHandler
 import os
 import secrets
 import sys
+from pathlib import Path
 
 
 REQUEST_ID = contextvars.ContextVar('itd_request_id', default=None)
@@ -58,6 +63,23 @@ def request_scope():
         yield identifier
     finally:
         REQUEST_ID.reset(token)
+
+
+def log_directory(database):
+    """Каталог файловых журналов для выбранной БД.
+
+    ITD_LOG_DIR переопределяет каталог полностью (например, контейнер: /data/logs).
+    Без него журналы лежат рядом с БД — <каталог БД>/logs, чтобы тестовые копии
+    и внешние БД не писали в журнал проекта; дефолтная БД проекта сохраняет ROOT/logs.
+    """
+    override = os.environ.get('ITD_LOG_DIR', '').strip()
+    if override:
+        return Path(override)
+    from .paths import ROOT, default_database
+    path = Path(database).resolve()
+    if path == default_database():
+        return ROOT / 'logs'
+    return path.parent / 'logs'
 
 
 def supports_color(stream):

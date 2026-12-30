@@ -164,23 +164,26 @@ test('resource CSV exports an ID and empty project quantity suitable for importi
  assert.match(csv,/^"ID";/);assert.match(csv,/\r\n"17";/);assert.equal(csv.split('\r\n')[1].split(';')[8],'""');dom.window.close();
 });
 
-test('quality table actions open and download documents; selection offers archive download',async()=>{
+test('quality table links resource and document type to their cards; keeps only the download action; selection offers archive download',async()=>{
  for(const role of ['editor','viewer']){
   const {dom,w,d}=setup('light'),calls=[];
   const project={quality_documents:[{id:3,title:'Инструкция по монтажу',object_name:'Объект №2',section_name:'АСУ ТП',resource_name:'Шкаф навесной',quality_type:'manual',doc_num:'№ 12',doc_date:'2026-01-15',date_end:null,resource_id:47,attachment_id:3}],journals:{incoming_document_types:{manual:'Руководство по эксплуатации'}}};
-  w.ITDDesign.renderProjectRecords(d.querySelector('#records-app'),{kind:'quality',projectId:1,role,api:{json:async()=>project},onOpen:item=>calls.push(['open',item.attachment_id]),onDownload:item=>calls.push(['download',item.attachment_id]),onDownloadZip:items=>calls.push(['zip',items.map(item=>item.attachment_id)])});
+  w.ITDDesign.renderProjectRecords(d.querySelector('#records-app'),{kind:'quality',projectId:1,role,api:{json:async()=>project},onOpen:item=>calls.push(['open',item.attachment_id]),onOpenResource:item=>calls.push(['resource',item.resource_id]),onDownload:item=>calls.push(['download',item.attachment_id]),onDownloadZip:items=>calls.push(['zip',items.map(item=>item.attachment_id)])});
   await until(()=>d.querySelector('tbody tr'));
   const row=d.querySelector('tbody tr');
   assert.match(row.textContent,/Руководство по эксплуатации/);
   assert.match(row.textContent,/15\.01\.2026/);
   assert.match(row.textContent,/Не указано/);
+  assert.equal(row.cells[3].querySelector('button')?.textContent.trim(),'Шкаф навесной');
+  assert.equal(row.cells[4].querySelector('button')?.textContent.trim(),'Руководство по эксплуатации');
+  row.cells[3].querySelector('button').click();assert.deepEqual(calls,[['resource',47]]);
+  row.cells[4].querySelector('button').click();assert.deepEqual(calls,[['resource',47],['open',3]]);
   if(role==='editor'){
-   assert.deepEqual([...row.querySelectorAll('button')].map(b=>b.textContent.trim()),['Открыть','Скачать']);
-   button(d,'Открыть').click();assert.deepEqual(calls,[['open',3]]);
-   button(d,'Скачать').click();assert.deepEqual(calls,[['open',3],['download',3]]);
+   assert.deepEqual([...row.cells[8].querySelectorAll('button')].map(b=>b.textContent.trim()),['Скачать']);
+   button(d,'Скачать').click();assert.deepEqual(calls,[['resource',47],['open',3],['download',3]]);
    row.querySelector('input[type=checkbox]').click();
    await until(()=>button(d,'Скачать документы архивом'));
-   button(d,'Скачать документы архивом').click();assert.deepEqual(calls,[['open',3],['download',3],['zip',[3]]]);
+   button(d,'Скачать документы архивом').click();assert.deepEqual(calls,[['resource',47],['open',3],['download',3],['zip',[3]]]);
   }else{
    assert.equal(button(d,'Открыть'),undefined);assert.equal(button(d,'Скачать'),undefined);
   }

@@ -41,10 +41,10 @@ function incomingDocumentTableHtml(resourceId,blockKey){
  const types=pdata.journals.incoming_document_types||{};
  return journalTable(['Тип документа','Наименование','Номер документа','Начальная дата','Конечная дата','Действия'],
   docs.map(file=>[
-   esc(types[file.quality_type]||'Не указан'),esc(file.title),esc(file.doc_num||'Не указан'),
+   esc(types[file.quality_type]||'Не указан'),`<button type="button" class="cell-open" data-doc-edit="${file.id}">${esc(file.title)||'Не указано'}</button>`,esc(file.doc_num||'Не указан'),
    file.doc_date?esc(displayTableDate(file.doc_date)):'Не указана',
    file.date_end?esc(displayTableDate(file.date_end)):'Не указана',
-   `<button type="button" class="secondary" data-doc-edit="${file.id}">Изменить</button> <button type="button" data-original="${file.id}">Скачать</button> <button type="button" class="secondary danger" data-doc-unlink="${file.id}">Удалить</button>`
+   `<button type="button" data-original="${file.id}">Скачать</button> <button type="button" class="secondary danger" data-doc-unlink="${file.id}">Удалить</button>`
   ])).replace('<table>',`<table data-table-standalone data-table-key="incoming-quality-${esc(blockKey)}">`);
 }
 function refreshIncomingTable(block){
