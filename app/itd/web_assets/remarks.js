@@ -123,6 +123,7 @@ async function openRemark(id){
  editorWindow.setTitle('Замечание');
  $('#editor-content').innerHTML='<p class="small" role="status">Загрузка карточки…</p>';
  const data=await api('/api/remark?id='+id);
+ if(typeof setCardParam==='function')setCardParam('remark',id);
  const assignees=data.capabilities?.write?await remarkAssignees():[];
  remarkDetailCache=data;
  $('#editor-content').innerHTML=remarkCardHtml(data,assignees);

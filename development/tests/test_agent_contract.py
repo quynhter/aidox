@@ -61,7 +61,12 @@ class AgentContractTests(unittest.TestCase):
             self.assertTrue((ROOT / name).is_file(), name)
 
     def test_05_current_skill_links_to_templates_and_forms(self):
+        # knowledge/ is data (extracted source texts), not instructions: its own
+        # backticked paths and links are corpus content, excluded from link checks.
+        knowledge = (ROOT / 'ai/skills/ai-technical-engineer/knowledge').resolve()
         for doc in (ROOT / 'ai/skills').rglob('*.md'):
+            if doc.resolve().is_relative_to(knowledge):
+                continue
             for link in re.findall(r'\[[^\]]*\]\(([^)]+)\)', doc.read_text()):
                 if '://' in link or link.startswith('#'):
                     continue
@@ -76,7 +81,7 @@ class AgentContractTests(unittest.TestCase):
 
     def test_07_all_source_hashes_and_corrupt_pdf_rejection(self):
         entries = manifest_entries(ROOT / 'ai/knowledge-integrity.sha256')
-        self.assertEqual(len(entries), 22294)
+        self.assertEqual(len(entries), 1776)
         verify_files(ROOT, entries)
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'original.pdf'
@@ -137,8 +142,12 @@ with patch('itd.paths.ROOT', pathlib.Path(sys.argv[1])):
         self.assertEqual(len(known), 89)
         for name in expected['required']:
             self.assertTrue((ROOT / name).exists(), name)
+        # knowledge/ holds extracted source data; its paths are checked by the
+        # integrity manifest (test_07), not by the documentation link rules.
         docs = [ROOT / 'AGENTS.md', ROOT / 'README.md', ROOT / 'ai/MAP.md',
-                *(ROOT / 'ai/skills').rglob('*.md')]
+                *(doc for doc in (ROOT / 'ai/skills').rglob('*.md')
+                  if not doc.resolve().is_relative_to(
+                      (ROOT / 'ai/skills/ai-technical-engineer/knowledge').resolve()))]
         for doc in docs:
             for token in re.findall(r'`([^`]+)`', doc.read_text()):
                 if token.startswith(('app/', 'ai/skills/')) and not any(c in token for c in '<>*{}…'):

@@ -49,6 +49,7 @@ class SearchInput(EmptyInput):
     clause: str | None = None
     work: str | None = None
     form: str | None = None
+    node: str | None = None
     limit: int = Field(default=10, ge=1, le=100)
 
 
@@ -236,9 +237,10 @@ def invoke(ctx, actor, name, arguments, *, allowed=None, knowledge_bases=None, a
         if knowledge_bases is not None and name.startswith('knowledge-'):
             if not knowledge_bases:
                 raise PermissionError('Knowledge disabled')
-            if name == 'knowledge-search' and data.corpus not in knowledge_bases:
+            wildcard = '*' in knowledge_bases
+            if name == 'knowledge-search' and not wildcard and data.corpus not in knowledge_bases:
                 raise PermissionError('Choose an allowed corpus')
-            if name == 'knowledge-show' and data.id.split('/')[0] not in knowledge_bases:
+            if name == 'knowledge-show' and not wildcard and data.id.split('/')[0] not in knowledge_bases:
                 raise PermissionError('Corpus unavailable')
         project_id = getattr(data, 'project_id', 0)
         if name == 'preview-apply':
@@ -255,7 +257,7 @@ def invoke(ctx, actor, name, arguments, *, allowed=None, knowledge_bases=None, a
                 preview_id = value.get('preview_id')
         else:
             value = tool.service(ctx, actor, data)
-        if name == 'knowledge-status' and knowledge_bases is not None:
+        if name == 'knowledge-status' and knowledge_bases is not None and '*' not in knowledge_bases:
             value['corpora'] = {k:v for k,v in value['corpora'].items() if k in knowledge_bases}
             value['entries'] = sum(v.get('chunks',0)+v.get('rules',0) for v in value['corpora'].values())
         # Search/show may have built the shared derived index.

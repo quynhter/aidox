@@ -125,13 +125,23 @@ source_page: null
 
     def test_all_supplied_corpora_and_multiple_chunks(self):
         rows, _ = kb.load_sources(kb.default_root())
-        self.assertEqual(set(r['corpus'] for r in rows), {'sp77', 'i_1_13_07', 'prikaz_344pr', 'rd78_145_93', 'perechni_ispolnitelnaya', 'normativy_ispolnitelnaya'})
-        # Первый сегмент ID — стабильный ID корпуса, а не слой 10/20/30.
+        # Состав корпусов зафиксирован в ai/catalog.json: предметные выдержки,
+        # архив и справочные корпуса сайта (согласованное расширение).
+        self.assertEqual(set(r['corpus'] for r in rows), {
+            'sp77', 'i_1_13_07', 'prikaz_344pr', 'rd78_145_93',
+            'perechni_ispolnitelnaya', 'normativy_ispolnitelnaya', 'site_normativdocs',
+            'site_forms', 'site_journals', 'site_examples',
+            'site_certificates', 'site_articles', 'site_calculators'})
+        # Первый сегмент ID — стабильный ID корпуса, а не слой 10/20/30/40.
         for row in rows:
             self.assertEqual(row['id'].split('/')[0], row['corpus'])
-            self.assertFalse(row['id'].startswith(('10_subject', '20_normative', '30_registers')))
+            self.assertFalse(row['id'].startswith(('10_subject', '20_normative', '30_registers', '40_reference')))
+        # Правила (rules.jsonl) есть только в curated-наборах и перечнях;
+        # справочные корпуса сайта состоят из chunks.
+        rule_corpora = {'sp77', 'i_1_13_07', 'prikaz_344pr', 'rd78_145_93',
+                        'perechni_ispolnitelnaya'}
         for corpus in set(r['corpus'] for r in rows):
-            if corpus != 'normativy_ispolnitelnaya':
+            if corpus in rule_corpora:
                 self.assertTrue(any(r['kind'] == 'rule' and r['corpus'] == corpus for r in rows))
             self.assertTrue(any(r['kind'] == 'chunk' and r['corpus'] == corpus for r in rows))
         self.md.write_text(self.md.read_text() + '\n' + self.md.read_text().replace('"4.2"', '"4.3"'))

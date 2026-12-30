@@ -19,7 +19,7 @@ function setup(theme,available=true,threads=null,adminAssistants=[],stream=null,
  if(stream&&url.startsWith('/api/v1/assistant/events'))return {ok:true,status:200,body:stream(w)};
  if(url==='/api/v1/assistant/provider'){connection=JSON.parse(options.body);value={saved:true,name:connection.name};}
  if(url==='/api/v1/assistant/config-delete'){const {id}=JSON.parse(options.body);adminAssistants=adminAssistants.filter(a=>a.id!==id);value={id,deleted:true,threads_deleted:0};}
- if(url==='/api/v1/assistant/admin')value={assistants:adminAssistants,providers:connection?[connection.name]:available?['test']:[],provider_profiles:connection?[{name:connection.name,protocol:connection.protocol,base_url:connection.base_url,key_configured:true}]:[],corpora:['test'],skills:['ai-technical-engineer','construction-norm-parser','doc-template-generator'],tools:[{name:'objects-list',description:'Список объектов'}]};
+ if(url==='/api/v1/assistant/admin')value={assistants:adminAssistants,providers:connection?[connection.name]:available?['test']:[],provider_profiles:connection?[{name:connection.name,protocol:connection.protocol,base_url:connection.base_url,key_configured:true}]:[],corpora:['test'],skills:['ai-technical-engineer'],tools:[{name:'objects-list',description:'Список объектов'}]};
  return {ok:true,json:async()=>value};};
  w.eval(bundle);return {dom,w,d,errors,requests};
 }
@@ -91,7 +91,7 @@ test('Opening the assistant does not create an empty saved chat',async()=>{
 test('No available assistants hides nav; administrators configure them from settings',async()=>{
  const {dom,w,d,errors}=setup('light',false);w.ITDDesign.renderNav([],'overview',()=>{},[],{userId:1,role:'admin',workspaceId:'admin',getToken:()=> 'fixture'});await tick();await tick();assert.equal(d.querySelector('[data-assistant-open]'),null);
  const host=d.createElement('div');d.body.append(host);w.ITDDesign.renderAssistantSettings(host,{userId:1,role:'admin',workspaceId:'admin',getToken:()=> 'fixture'});
- await until(()=>d.querySelector('.assistant-admin input'));assert.ok(d.querySelector('.assistant-admin input'));assert.ok(d.querySelector('.assistant-admin').textContent.includes('Используется вся база знаний'));assert.ok(d.querySelector('.assistant-admin').textContent.includes('Навык'),'skill is chosen from a list, not typed');assert.equal(d.querySelector('.assistant-admin [aria-label="Разрешённые инструменты"]'),null);assert.equal(d.querySelector('.assistant-admin [aria-label="Корпуса знаний"]'),null);assert.equal(d.querySelector('.assistant-panel'),null);assert.equal(errors.length,0);dom.window.close();
+ await until(()=>d.querySelector('.assistant-admin input'));assert.ok(d.querySelector('.assistant-admin input'));assert.ok(d.querySelector('.assistant-admin').textContent.includes('Используется вся база знаний'));assert.ok(d.querySelector('.assistant-admin').textContent.includes('Используется навык «ai-technical-engineer»'),'a single skill is shown as text, not selected or typed');assert.equal(d.querySelector('.assistant-admin [aria-label="Навык"]'),null);assert.equal(d.querySelector('.assistant-admin [aria-label="Ссылка на навык"]'),null);assert.equal(d.querySelector('.assistant-admin [aria-label="Разрешённые инструменты"]'),null);assert.equal(d.querySelector('.assistant-admin [aria-label="Корпуса знаний"]'),null);assert.equal(d.querySelector('.assistant-panel'),null);assert.equal(errors.length,0);dom.window.close();
 });
 
 test('Administrator deletes an assistant only after confirmation',async()=>{

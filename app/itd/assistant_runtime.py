@@ -40,7 +40,7 @@ def compact_tool_note(name, result, size):
                          for key, value in data.items()), reverse=True)
         note['blocks'] = {key: block for block, key in blocks[:20]}
         note['hint'] = ('Запросите нужные блоки отдельно: у project-records есть параметр tables, '
-                        'у knowledge-search — фильтры query, corpus и kind.')
+                        'у knowledge-search — фильтры query, corpus, node и kind.')
     return json.dumps(note, ensure_ascii=False)
 
 
@@ -137,7 +137,16 @@ class Runtime:
                       '\nЕсли результат инструмента слишком велик, вместо данных придёт компактная заметка '+
                       'с размерами блоков: запроси нужные блоки отдельно (у project-records — параметр tables).'+
                       '\nИспользуется вся база знаний. Ищи по всем наборам без ограничения corpus; '
-                      'состав базы и её состояние получай через knowledge-status.')
+                      'состав базы и её состояние получай через knowledge-status.'+
+                      '\nКогда называешь конкретную запись (задача, замечание, документ, схема, ресурс, комплект, '+
+                      'запись журнала, организация-участник), давай ссылку на неё прямо в тексте сообщения: '+
+                      '[Понятное название](/?view=<вкладка>&<параметр>=<id>). Вкладка и параметр: tasks/task — задачи; '+
+                      'remarks/remark — замечания; documents/doc (или registry/doc) — документы; schemes/scheme — схемы; '+
+                      'resources/resource — ресурсы; package-sets/set — комплекты ИТД; work/entry (или journal/entry, '+
+                      'cable/entry) — записи журналов; participants/org — организации. Идентификаторы бери из результатов '+
+                      'инструментов и никогда не выдумывай; путь относительный — он работает на любом хосте. '+
+                      'Не дублируй ссылку кнопкой и не предлагай «кнопку предпросмотра»: предпросмотр изменений '+
+                      'открывается в разделе «Предпросмотры изменений».')
             history = []
             last_user = next((message['id'] for message in reversed(stored['messages'])
                               if message['sender']=='user' and message['id']!=mid), None)

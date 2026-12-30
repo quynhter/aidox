@@ -5,6 +5,9 @@ function createWorkspaceDialog(id,{beforeClose=()=>true,onClose=()=>{}}={}){
  const heading=dialog.querySelector('.dialog-title');
  function setTitle(title){heading.textContent=title;}
  let pending=false;
+ // Признак пользовательского закрытия (Escape, кнопка «×»): нужен для синхронизации
+ // deep-link URL — программное закрытие внутри потоков сохранения URL не трогает.
+ let userInitiated=false;
  function close(force=false){
   if(!dialog.open)return true;
   if(!force){
@@ -12,10 +15,10 @@ function createWorkspaceDialog(id,{beforeClose=()=>true,onClose=()=>{}}={}){
    const allowed=beforeClose();
    if(allowed instanceof Promise){
     pending=true;
-    allowed.then(value=>{if(value)close(true);}).finally(()=>pending=false);
+    allowed.then(value=>{if(value)close(true);else userInitiated=false;}).finally(()=>pending=false);
     return false;
    }
-   if(!allowed)return false;
+   if(!allowed){userInitiated=false;return false;}
   }
   if(!window.ITDDesign?.closeDialog(dialog))dialog.close();return true;
  }
@@ -24,8 +27,8 @@ function createWorkspaceDialog(id,{beforeClose=()=>true,onClose=()=>{}}={}){
   if(!dialog.open){if(window.ITDDesign?.openDialog)window.ITDDesign.openDialog(dialog);else dialog.showModal();dialog.scrollTop=0;}
   if(focus)focus.focus();
  }
- dialog.addEventListener('click',event=>{if(event.target.closest('[data-dialog-close]')?.closest('dialog')===dialog)close();});
- dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
- dialog.addEventListener('close',onClose);
+ dialog.addEventListener('click',event=>{if(event.target.closest('[data-dialog-close]')?.closest('dialog')===dialog){userInitiated=true;close();}});
+ dialog.addEventListener('cancel',event=>{event.preventDefault();userInitiated=true;close();});
+ dialog.addEventListener('close',()=>{const wasUser=userInitiated;userInitiated=false;onClose(wasUser);});
  return {open,close,setTitle};
 }

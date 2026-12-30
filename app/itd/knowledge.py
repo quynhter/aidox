@@ -21,7 +21,7 @@ NOTICE = ('Материалы подготовлены ИИ; редакция, �
 
 
 def default_root():
-    return ROOT / 'ai' / 'knowledge'
+    return ROOT / 'ai' / 'skills' / 'ai-technical-engineer' / 'knowledge'
 
 
 def default_index(database):
@@ -99,16 +99,31 @@ def _entry(corpus, source_file, inside, sha, line, kind, metadata, body, ordinal
             'provenance_status': 'unverified', 'notice': NOTICE}
 
 
+def _catalog_file(root):
+    """Найти ai/catalog.json поднимаясь от корня знаний к корню проекта."""
+    root = Path(root).resolve()
+    local = root.parent / 'catalog.json'
+    if local.is_file() and local.parent.name == 'knowledge':
+        return local
+    for ancestor in (root.parent, *root.parent.parents):
+        candidate = ancestor / 'ai' / 'catalog.json'
+        if candidate.is_file():
+            return candidate
+        if ancestor.name == 'ai' and (ancestor / 'catalog.json').is_file():
+            return ancestor / 'catalog.json'
+    return None
+
+
 def _corpus_map(root):
     """Карта каталог корпуса -> стабильный ID корпуса из ai/catalog.json.
 
     Плоская раскладка (staging без реестра) возвращает None и работает как раньше.
-    Вложенная раскладка без реестра недопустима: иначе слои 10/20/30 слились бы
-    в один корпус, а ID фрагментов изменились бы молча.
+    Вложенная раскладка без реестра недопустима: иначе слои слились бы в один
+    корпус, а ID фрагментов изменились бы молча.
     """
     root = Path(root).resolve()
-    catalog = root.parent / 'catalog.json'
-    if not catalog.is_file():
+    catalog = _catalog_file(root)
+    if catalog is None:
         if any(item.is_dir() and item.name[:2].isdigit() for item in root.iterdir()):
             raise ValueError('Для вложенной раскладки корпусов нужен ai/catalog.json')
         return None
@@ -117,12 +132,13 @@ def _corpus_map(root):
         units = data['units']
     except (ValueError, KeyError, TypeError) as error:
         raise ValueError('ai/catalog.json: ожидается объект с массивом units') from error
-    base = root.parents[1]
+    base = catalog.parent.parent
     mapping = []
     for unit in units:
         if not isinstance(unit, dict) or unit.get('plane') != 'agent':
             continue
-        if unit.get('kind') not in ('subject', 'archive', 'registers'):
+        if unit.get('kind') not in ('subject', 'archive', 'registers', 'forms', 'examples',
+                                    'certificates', 'reference'):
             continue
         identifier = unit.get('id')
         path = unit.get('path')
@@ -141,6 +157,133 @@ def _resolve_corpus(path, root, mapping):
         if path.resolve().is_relative_to(corpus_root):
             return corpus_root, corpus
     raise ValueError(f'Файл знаний вне зарегистрированных корпусов: {path}')
+
+
+TREE_FILE = 'tree.json'
+
+
+def _tree_node(node, seen):
+    """Проверить узел дерева и вернуть нормализованную копию."""
+    if not isinstance(node, dict):
+        raise ValueError('tree.json: узел должен быть объектом')
+    identifier = node.get('id')
+    title = node.get('title')
+    if not isinstance(identifier, str) or not identifier.strip() or not isinstance(title, str) or not title.strip():
+        raise ValueError('tree.json: у узла нужны непустые id и title')
+    if identifier in seen:
+        raise ValueError(f'tree.json: повтор узла {identifier}')
+    seen.add(identifier)
+    result = {'id': identifier, 'title': title}
+    for key in ('corpora', 'doc_prefixes', 'doc_ids'):
+        value = node.get(key, [])
+        if not isinstance(value, list) or not all(isinstance(v, str) and v for v in value):
+            raise ValueError(f'tree.json: {identifier}.{key} — массив непустых строк')
+        if value:
+            result[key] = list(dict.fromkeys(value))
+    children = node.get('children', [])
+    if not isinstance(children, list):
+        raise ValueError(f'tree.json: {identifier}.children — массив')
+    if children:
+        result['children'] = [_tree_node(child, seen) for child in children]
+    if not any(key in result for key in ('corpora', 'doc_prefixes', 'doc_ids', 'children')):
+        raise ValueError(f'tree.json: узел {identifier} не содержит ни фильтра, ни потомков')
+    return result
+
+
+def load_tree(root):
+    """Загрузить навигационное дерево узлов (если tree.json есть)."""
+    root = Path(root).resolve()
+    path = root / TREE_FILE
+    if not path.is_file():
+        return None
+    try:
+        data = _json(path.read_text(encoding='utf-8'))
+    except ValueError as error:
+        raise ValueError('tree.json: некорректный JSON') from error
+    if not isinstance(data, dict) or data.get('schema_version') != 1:
+        raise ValueError('tree.json: ожидается объект со schema_version 1')
+    title = data.get('title')
+    branches = data.get('branches')
+    if not isinstance(title, str) or not title.strip() or not isinstance(branches, list) or not branches:
+        raise ValueError('tree.json: нужны title и непустой массив branches')
+    seen = set()
+    nodes = [_tree_node(node, seen) for node in branches]
+    return {'schema_version': 1, 'title': title, 'branches': nodes}
+
+
+def _leaf_filters(node):
+    """Все фильтры поддерева: OR между листьями, AND внутри листа."""
+    result = []
+    own = {key: node[key] for key in ('corpora', 'doc_prefixes', 'doc_ids') if node.get(key)}
+    if own:
+        result.append(own)
+    for child in node.get('children', []):
+        result.extend(_leaf_filters(child))
+    return result
+
+
+def _find_node(tree, identifier):
+    stack = list(tree['branches'])
+    while stack:
+        node = stack.pop()
+        if node['id'] == identifier:
+            return node
+        stack.extend(node.get('children', []))
+    return None
+
+
+def _match_filter(corpus, doc_id, item):
+    if item.get('corpora') and corpus not in item['corpora']:
+        return False
+    if item.get('doc_ids') and doc_id not in item['doc_ids']:
+        return False
+    if item.get('doc_prefixes') and not any(doc_id.startswith(value) for value in item['doc_prefixes']):
+        return False
+    return True
+
+
+def _search_node_clause(tree, identifier):
+    node = _find_node(tree, identifier)
+    if node is None:
+        raise ValueError(f'Узел дерева не найден: {identifier}')
+    groups, parameters = [], []
+    for item in _leaf_filters(node):
+        parts = []
+        if item.get('corpora'):
+            parts.append('e.corpus IN (' + ','.join('?' for _ in item['corpora']) + ')')
+            parameters.extend(item['corpora'])
+        if item.get('doc_prefixes'):
+            for prefix in item['doc_prefixes']:
+                parts.append('substr(e.doc_id,1,?)=?')
+                parameters.extend([len(prefix), prefix])
+        if item.get('doc_ids'):
+            parts.append('e.doc_id IN (' + ','.join('?' for _ in item['doc_ids']) + ')')
+            parameters.extend(item['doc_ids'])
+        if parts:
+            groups.append('(' + ' AND '.join(parts) + ')')
+    if not groups:
+        raise ValueError(f'Узел дерева пуст: {identifier}')
+    return '(' + ' OR '.join(groups) + ')', parameters
+
+
+def _tree_counts(tree, entries):
+    """Число записей в каждом узле с учётом фильтров его поддерева."""
+    weights = {}
+    for entry in entries:
+        key = (entry['corpus'], entry['doc_id'])
+        weights[key] = weights.get(key, 0) + 1
+
+    def count(node):
+        filters = _leaf_filters(node)
+        total = sum(weight for (corpus, doc_id), weight in weights.items()
+                    if any(_match_filter(corpus, doc_id, item) for item in filters))
+        result = {**node, 'entries': total}
+        if 'children' in node:
+            result['children'] = [count(child) for child in node['children']]
+        return result
+
+    return {'schema_version': tree['schema_version'], 'title': tree['title'],
+            'branches': [count(branch) for branch in tree['branches']]}
 
 
 def load_sources(root):
@@ -193,6 +336,18 @@ def load_sources(root):
             raise ValueError(f'{relative}: {error}') from error
     if not entries:
         raise ValueError('Набор знаний пуст: нужны Markdown с YAML-шапкой или JSONL')
+    tree = load_tree(root)
+    if tree is not None:
+        corpora = {entry['corpus'] for entry in entries}
+        seen = set()
+        stack = list(tree['branches'])
+        while stack:
+            node = stack.pop()
+            seen.update(node.get('corpora', []))
+            stack.extend(node.get('children', []))
+        unknown = sorted(seen - corpora)
+        if unknown:
+            raise ValueError('tree.json: неизвестные корпуса ' + ', '.join(unknown))
     digest = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
     return entries, {'root': str(root), 'files': files, 'fingerprint': digest, 'format_version': FORMAT_VERSION}
 
@@ -209,9 +364,13 @@ def _summary(entries):
 
 
 def status(root=None, index=None):
-    entries, manifest = load_sources(root or default_root())
+    root = Path(root or default_root())
+    entries, manifest = load_sources(root)
     result = {'root': manifest['root'], 'corpora': _summary(entries), 'entries': len(entries),
               'fingerprint': manifest['fingerprint'], 'index_status': 'missing', 'notice': NOTICE}
+    tree = load_tree(root)
+    if tree is not None:
+        result['tree'] = _tree_counts(tree, entries)
     if index and Path(index).is_file():
         try:
             with sqlite3.connect(Path(index).resolve().as_uri() + '?mode=ro', uri=True) as conn:
@@ -265,13 +424,18 @@ def ensure_index(root, index):
         build_index(root, index)
 
 
-def search(root, index, query='', *, corpus=None, kind=None, clause=None, work=None, form=None, limit=10):
+def search(root, index, query='', *, corpus=None, kind=None, clause=None, work=None, form=None,
+           node=None, limit=10):
     if not 1 <= limit <= 100:
         raise ValueError('limit: допустимо от 1 до 100')
     if len(query) > 500:
         raise ValueError('Запрос длиннее 500 символов')
     if kind not in (None, 'chunk', 'rule'):
         raise ValueError('kind: chunk или rule')
+    tree = load_tree(root) if node else None
+    node_clause = _search_node_clause(tree, node) if node else None
+    if node and tree is None:
+        raise ValueError('Дерево знаний не задано: tree.json отсутствует')
     ensure_index(root, index)
     tokens = re.findall(r'[^\W_]+', query.casefold().replace('ё', 'е'), re.UNICODE)
     if query.strip() and not tokens:
@@ -285,6 +449,9 @@ def search(root, index, query='', *, corpus=None, kind=None, clause=None, work=N
         if value:
             where.append(f'instr(e.{column},?)>0')
             parameters.append(value.casefold())
+    if node_clause:
+        where.append(node_clause[0])
+        parameters.extend(node_clause[1])
     join, order = '', 'e.id'
     if tokens:
         join = ' JOIN knowledge_fts f ON f.id=e.id'
@@ -300,7 +467,10 @@ def search(root, index, query='', *, corpus=None, kind=None, clause=None, work=N
     for hit in hits:
         hit['excerpt'] = hit['text'][:800]
         del hit['text']
-    return {'query': query, 'hits': hits, 'count': len(hits), 'notice': NOTICE}
+    result = {'query': query, 'hits': hits, 'count': len(hits), 'notice': NOTICE}
+    if node:
+        result['node'] = node
+    return result
 
 
 def show(root, index, entry_id):

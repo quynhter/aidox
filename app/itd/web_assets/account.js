@@ -338,7 +338,8 @@ function leaveWorkspace(){
  keepSession('');
  dirty=false;
  formDirty=false;
- location.replace(location.pathname);
+ // Query-параметры (?view=, deep-link карточки) сохраняются при перезагрузке.
+ location.replace(location.pathname+location.search);
 }
 
 function startAccount(){
@@ -355,7 +356,7 @@ function startAccount(){
     const same=currentUser.id===result.user.id&&currentUser.role===result.user.role&&currentUser.workspace_id===result.user.workspace_id;
     if(!same){
      if(!await confirmWorkspace('Пользователь, права или рабочая база изменились. Открыть новое рабочее пространство и удалить несохранённый ввод?','Открыть'))return;
-     keepSession(result.session);dirty=false;formDirty=false;location.replace(location.pathname);return;
+     keepSession(result.session);dirty=false;formDirty=false;location.replace(location.pathname+location.search);return;
     }
     keepSession(result.session);sessionSuspended=false;document.querySelectorAll('[data-session-resume]').forEach(button=>button.hidden=true);$('#login-cancel').hidden=true;
     updateDatabaseStatus('checking');checkDatabaseStatus();

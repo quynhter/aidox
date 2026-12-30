@@ -453,7 +453,7 @@ body .astryx-collapsible-content{padding-block-start:0}
 .assistant-rename{display:flex;flex-direction:column;align-items:stretch;gap:8px;}
 .assistant-panel pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;}
 .assistant-text{white-space:pre-wrap;overflow-wrap:anywhere;}
-.assistant-panel .astryx-chat-message-bubble{border-radius:var(--_button-radius, var(--radius-element));}
+.assistant-panel .astryx-chat-message-bubble{border-radius:var(--_button-radius, var(--radius-element));max-width:max(88%, 308px);}
 .assistant-composer .astryx-chat-composer>div:has(.astryx-chat-composer-input){border-radius:var(--_button-radius, var(--radius-element));}
 .assistant-panel small{overflow-wrap:anywhere;}
 .assistant-previews{display:flex;flex-wrap:wrap;gap:8px;}

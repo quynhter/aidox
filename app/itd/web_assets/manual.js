@@ -111,7 +111,7 @@ function manualEditor(op,recordId=''){
  // Заголовок окна уже называет операцию; повторять его карточкой внутри не нужно.
  return `<section class="card"><form id="manual-form" data-operation="${op}"><div class="grid">${body}</div><p class="hint">${hint}</p><button type="submit">Сохранить</button> <button type="button" class="secondary" data-action="cancel-entry">Отменить ввод</button></form></section>`;
 }
-function openManual(op,recordId=''){if(dirty){toast('Сначала сохраните сведения карточки');return;}openEditor('manual');editorWindow.setTitle(manualOperations[op]);$('#editor-content').innerHTML=manualEditor(op,recordId);decorateSelects();}
+function openManual(op,recordId=''){if(dirty){toast('Сначала сохраните сведения карточки');return;}if(op==='scheme-edit'&&recordId&&typeof setCardParam==='function')setCardParam('scheme',recordId);openEditor('manual');editorWindow.setTitle(manualOperations[op]);$('#editor-content').innerHTML=manualEditor(op,recordId);decorateSelects();}
 async function submitManual(form){
  const op=form.dataset.operation,fd=new FormData(form);let d={};
  for(const [k,v] of fd){const el=form.elements.namedItem(k);d[k]=v===''?null:el.type==='number'?Number(v):v;}
@@ -207,6 +207,7 @@ function previewActHtml(id,value){
 }
 async function previewAct(id){
  const value=await api('/api/context?project_id='+projectId+'&act_id='+id);
+ if(typeof setCardParam==='function')setCardParam('doc',id);
  openEditor('preview');
  editorWindow.setTitle(typeof currentUser!=='undefined'&&currentUser?.role==='viewer'?'Просмотр документа':'Проверка и создание документа');
  $('#editor-content').innerHTML=previewActHtml(id,value);

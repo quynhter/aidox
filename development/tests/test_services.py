@@ -184,12 +184,13 @@ class ServiceTests(unittest.TestCase):
         from itd.services import knowledge as service
         from itd.integrity import manifest_entries
         import hashlib
-        root = self.root / 'ai/knowledge'
+        root = self.root / 'ai/skills/ai-technical-engineer/knowledge'
         root.mkdir(parents=True)
         pdf = root / 'original.pdf'
         pdf.write_bytes(b'%PDF-original')
         expected = hashlib.sha256(pdf.read_bytes()).hexdigest()
-        (self.root / 'ai/knowledge-integrity.sha256').write_text(expected + '  ai/knowledge/original.pdf\n')
+        (self.root / 'ai/knowledge-integrity.sha256').write_text(
+            expected + '  ai/skills/ai-technical-engineer/knowledge/original.pdf\n')
         pdf.write_bytes(b'%PDF-corrupted')
         database = self.root / 'never-created.db'
         with patch.object(service, 'ROOT', self.root), patch.object(service.knowledge, 'default_root', return_value=root):

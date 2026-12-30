@@ -177,6 +177,54 @@ function navigate(view){
  window.requestAnimationFrame?.(()=>{const target=document.querySelector('#content h1');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}});
  refreshJournals();
 }
+// Deep-link карточек: идентификатор записи хранится в query-параметре URL рядом с ?view=.
+// Открытие карточки добавляет запись в историю браузера (кнопка «Назад» возвращает
+// к списку), закрытие убирает её. Параметры: task, remark, org, resource, set, doc,
+// scheme, file, entry. Карточки, зависящие от выбранного раздела (pdata), открываются
+// только если запись есть в текущем разделе.
+const CARD_URL_PARAMS=['task','remark','resource','set','doc','scheme','file','entry'];
+const WORKSPACE_VIEWS=['overview','object','participants','rd','permits','documents','registry','schemes','templates','work','incoming','journal','cable','facts','check','delivery','resources','ojr','remarks','notifications','tasks','package-sets','account'];
+let openCardEntity=null,cardUrlPushed=false,skipCloseSync=false;
+function urlCardParam(){
+ const params=new URLSearchParams(location.search);
+ for(const name of CARD_URL_PARAMS){const value=params.get(name);if(value&&/^\d+$/.test(value))return{name,value};}
+ return null;
+}
+function setCardParam(name,id){
+ const value=String(id),url=new URL(location.href);
+ if(url.searchParams.get(name)===value){openCardEntity={param:name,id:value};return;}
+ const switched=CARD_URL_PARAMS.some(other=>url.searchParams.get(other));
+ for(const other of CARD_URL_PARAMS)if(other!==name)url.searchParams.delete(other);
+ url.searchParams.set('view',workspaceView);url.searchParams.set(name,value);
+ const target=url.pathname+url.search;
+ if(switched)history.replaceState(null,'',target);else{history.pushState(null,'',target);cardUrlPushed=true;}
+ openCardEntity={param:name,id:value};
+}
+function removeCardParam(name){const url=new URL(location.href);url.searchParams.delete(name);history.replaceState(null,'',url.pathname+url.search);}
+function closeCardFromUrl(){
+ const entity=openCardEntity;openCardEntity=null;
+ if(!entity)return;
+ removeCardParam(entity.param);
+ if($('#editor-dialog').open){skipCloseSync=true;closeEditor(true);}
+}
+function openCardFromUrl(name,id){
+ const value=Number(id);
+ if(!Number.isInteger(value)||value<=0)return;
+ if(name==='org'){const index=state.participants.findIndex(org=>org.id===value);if(index>=0){orgIndex=index;render();}return;}
+ if(name==='task'&&typeof openTask==='function')action(()=>openTask(value));
+ else if(name==='remark'&&typeof openRemark==='function')action(()=>openRemark(value));
+ else if(name==='set'&&typeof openPackageSet==='function')action(()=>openPackageSet(value));
+ else if(name==='resource'){if(pdata?.resources?.some(item=>item.id===value))openResourceCard(value);}
+ else if(name==='doc'){if(pdata?.acts?.some(item=>item.id===value))openRegistryItem({entity:'act',id:value});}
+ else if(name==='scheme'){if(pdata?.schemes?.some(item=>item.id===value))openManual('scheme-edit',value);}
+ else if(name==='file'){if(pdata?.attachments?.some(item=>item.id===value))openSourceFileCard(value);}
+ else if(name==='entry'){const entry=pdata?.workspace_entries?.find(item=>item.id===value);if(entry)openEditor(entry.kind,{...entry});}
+}
+function applyUrlCards(){
+ const params=new URLSearchParams(location.search);
+ const org=params.get('org');if(org&&/^\d+$/.test(org))openCardFromUrl('org',org);
+ const card=urlCardParam();if(card)openCardFromUrl(card.name,card.value);
+}
 let renderedTableContext=null;
 function render(){
  const nav=[['overview','Обзор','overview'],['object','Объект','organisation'],['rd','Разделы','file'],['participants','Участники','user'],['resources','Ресурсы','bricks'],['registry','Исполнительная документация','list'],['ojr','Журналы','journal'],['tasks','Задачи','check'],['remarks','Замечания','alert']];
@@ -273,7 +321,7 @@ function mountResources(){
 }
 function createFact(){openEditor('fact');}
 function openFactResource(id){openResourceCard(id,'fact');}
-function openFactWork(item,project){const workId=item.work_entry_id||(project.work_materials||[]).find(material=>material.fact_id===item.id)?.entry_id;const entry=project.workspace_entries.find(entry=>entry.id===workId);if(entry)openEditor(entry.kind,{...entry});}
+function openFactWork(item,project){const workId=item.work_entry_id||(project.work_materials||[]).find(material=>material.fact_id===item.id)?.entry_id;const entry=project.workspace_entries.find(entry=>entry.id===workId);if(entry){if(typeof setCardParam==='function')setCardParam('entry',entry.id);openEditor(entry.kind,{...entry});}}
 function mountQuality(){
  const host=$('#quality-app');if(!host)return;
  const pid=projectId,workspace=currentUser.workspace_id;
@@ -291,7 +339,7 @@ function mountFacts(){
   initialProject:pdata,getToken:registryToken,onSessionExpired:suspendWorkspace,onCreate:createFact,onOpen:openFactWork,onResource:openFactResource,onDelete:deleteProjectRecord,onDeleteSelected:items=>deleteProjectRecords('work_facts',items),onChanged:value=>registryChanged(host,pid,workspace,value),isDirty:registryDirty});
 }
 function createIncoming(){openEditor('incoming');}
-function openIncomingItem(item,project){const entry=project.workspace_entries.find(entry=>entry.id===item.id);if(entry)openEditor(entry.kind,{...entry});}
+function openIncomingItem(item,project){const entry=project.workspace_entries.find(entry=>entry.id===item.id);if(entry){if(typeof setCardParam==='function')setCardParam('entry',entry.id);openEditor(entry.kind,{...entry});}}
 const journalNames={ojr:'Общий журнал работ',incoming:'Журнал входного контроля',cable:'Журнал прокладки кабелей'};
 let journalFormsWindow=null;
 function journalFormsDialog(){
@@ -432,7 +480,12 @@ function overviewPage(){
 }
 const editorWindow=createWorkspaceDialog('editor-dialog',{
  beforeClose:()=>!formDirty||confirmWorkspace('Отменить несохранённый ввод?', 'Отменить ввод'),
- onClose:()=>{$('#editor-content').innerHTML='';$('#editor-notice').textContent='';editEntry=null;formDirty=false;}
+ onClose:wasUser=>{$('#editor-content').innerHTML='';$('#editor-notice').textContent='';editEntry=null;formDirty=false;
+  if(skipCloseSync){skipCloseSync=false;return;}
+  const entity=openCardEntity;if(!entity)return;openCardEntity=null;
+  // Пользовательское закрытие откатывает запись истории (если карточку открыли pushState);
+  // программное закрытие внутри потоков сохранения просто убирает параметр из URL.
+  if(wasUser&&cardUrlPushed){cardUrlPushed=false;history.back();}else removeCardParam(entity.param);}
 });
 function closeEditor(force=false){return editorWindow.close(force);}
 function openEditor(kind,entry=null){
@@ -561,6 +614,7 @@ function sourceType(a){return a.file_kind||(['certificate','passport'].includes(
 function sourceTypeOptions(value='contract'){return Object.entries(sourceTypeNames).map(([k,v])=>option(k,v,value)).join('');}
 function openSourceFileCard(id){
  const file=pdata.source_files?.find(a=>a.id===id)||pdata.attachments.find(a=>a.id===id);if(!file)return;
+ if(typeof setCardParam==='function')setCardParam('file',file.id);
  openEditor('manual');editorWindow.setTitle('Исходный файл');
  $('#editor-content').innerHTML=`<h3>${esc(file.original_name||file.title)}</h3><p>${esc(sourceTypeNames[sourceType(file)]||'Другой файл')}</p><div class="toolbar">${typeof previewAttachmentButton==='function'?previewAttachmentButton(file.id):''}<button type="button" data-original="${file.id}">Скачать файл</button><button type="button" class="secondary danger" data-file-delete="${file.id}">Удалить</button></div>`;
 }
@@ -664,20 +718,20 @@ async function exportHandoff(name){if(dirty)throw Error('Сначала сохр
 function downloadJson(value,name){const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function downloadRelease(id){const r=await fetch('/api/download?project_id='+projectId+'&release_id='+id,{headers:{'X-ITD-Token':token}});if(!r.ok)throw Error((await r.json()).error);const blob=await r.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;const rel=pdata.releases.find(x=>x.id===id);const ext=(rel?.path||'').match(/\.[A-Za-z0-9]+$/)?.[0]||'.docx';a.download=((rel?.title||'Документ').replace(/[\\/:*?"<>|]/g,'').trim()||'Документ')+ext;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 document.addEventListener('input',e=>{const el=e.target;if(el.closest('#act-form')&&el.name==='date_signed')updateActAutomaticValues();if(el.closest('#entry-form, #incoming-day-form, #act-form, #fact-form, #manual-form, #review-form'))formDirty=true;if(el.dataset.path){put(el.dataset.path,el.type==='checkbox'?Number(el.checked):el.dataset.path.endsWith('order_attachment_id')?(el.value?Number(el.value):null):el.value||null);}});
-document.addEventListener('change',e=>{const el=e.target;if(el.closest('#entry-form, #incoming-day-form, #act-form, #fact-form, #manual-form, #review-form'))formDirty=true;if(el.dataset.array){let old=get(el.dataset.array)||[];put(el.dataset.array,el.checked?[...old,el.value]:old.filter(v=>v!==el.value));render();}if(el.dataset.control&&el.checked){put('object.control_self',el.dataset.control==='self'?1:0);put('object.control_external',el.dataset.control==='external'?1:0);render();}if(['object.developer_functions','object.control_self','object.control_external','object.author_supervision'].includes(el.dataset.path)){render();}if(el.id==='object-select')action(async()=>{if((dirty||formDirty)&&!await confirmWorkspace('Есть несохранённые изменения. Перейти к другому объекту?')){el.value=state.object.id||'';return;}await loadObject(el.value,{activate:true});navigate(state.object.id?'overview':'object');});if(el.id==='project-select')action(async()=>{if(formDirty){el.value=projectId||'';throw Error('Сначала сохраните запись или отмените ввод в форме ниже.');}if(pending.length&&projectId&&Number(el.value)!==projectId)throw Error('Сначала сохраните ожидающие файлы в выбранном разделе или уберите их из списка.');await loadProject(el.value,true);render();});if(el.id==='file-input')addFiles(el.files);if(el.id==='act-type')renderActFields(el.value);if(el.matches('#act-form [name=resource_ids]'))el.dataset.manualChoice='1';if(el.closest('#act-form')&&['entry_ids','fact_ids'].includes(el.name))syncLinkedActResources();});
+document.addEventListener('change',e=>{const el=e.target;if(el.closest('#entry-form, #incoming-day-form, #act-form, #fact-form, #manual-form, #review-form'))formDirty=true;if(el.dataset.array){let old=get(el.dataset.array)||[];put(el.dataset.array,el.checked?[...old,el.value]:old.filter(v=>v!==el.value));render();}if(el.dataset.control&&el.checked){put('object.control_self',el.dataset.control==='self'?1:0);put('object.control_external',el.dataset.control==='external'?1:0);render();}if(['object.developer_functions','object.control_self','object.control_external','object.author_supervision'].includes(el.dataset.path)){render();}if(el.id==='object-select')action(async()=>{if((dirty||formDirty)&&!await confirmWorkspace('Есть несохранённые изменения. Перейти к другому объекту?')){el.value=state.object.id||'';return;}await loadObject(el.value,{activate:true});removeCardParam('org');navigate(state.object.id?'overview':'object');});if(el.id==='project-select')action(async()=>{if(formDirty){el.value=projectId||'';throw Error('Сначала сохраните запись или отмените ввод в форме ниже.');}if(pending.length&&projectId&&Number(el.value)!==projectId)throw Error('Сначала сохраните ожидающие файлы в выбранном разделе или уберите их из списка.');await loadProject(el.value,true);render();});if(el.id==='file-input')addFiles(el.files);if(el.id==='act-type')renderActFields(el.value);if(el.matches('#act-form [name=resource_ids]'))el.dataset.manualChoice='1';if(el.closest('#act-form')&&['entry_ids','fact_ids'].includes(el.name))syncLinkedActResources();});
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.closest('#account-page,#prompt-dialog,#login-dialog'))return;
  if(b.hasAttribute('data-open-knowledge')||b.hasAttribute('data-dialog-close')||b.closest('#knowledge-dialog,#write-preview-dialog')||b.hasAttribute('data-open-write-previews'))return;
  if(b.id==='account-open')return;
  if(formDirty&&b.closest('#breadcrumbs,#overview-object-picker,#sidebar,#content,#actions')&&!b.closest('form')&&!b.form){notice('Сначала сохраните запись или отмените ввод в форме ниже.');return;}
  if(b.dataset.step!==undefined){step=Number(b.dataset.step);editEntry=null;notice();render();return;}
- if(b.dataset.org!==undefined){orgIndex=Number(b.dataset.org);render();return;}
+ if(b.dataset.org!==undefined){orgIndex=Number(b.dataset.org);const org=state.participants[orgIndex],url=new URL(location.href);if(org?.id)url.searchParams.set('org',org.id);else url.searchParams.delete('org');history.replaceState(null,'',url.pathname+url.search);render();return;}
  if(b.dataset.removeRep!==undefined){state.participants[orgIndex].representatives.splice(Number(b.dataset.removeRep),1);dirty=true;render();return;}
  if(b.dataset.removeProject!==undefined){state.projects.splice(Number(b.dataset.removeProject),1);dirty=true;render();return;}
  if(b.dataset.removeFile!==undefined){pending.splice(Number(b.dataset.removeFile),1);render();return;}
  if(b.dataset.project){action(async()=>{await loadProject(b.dataset.project,true);render();});return;}
  if(b.dataset.download){action(()=>downloadRelease(Number(b.dataset.download)));return;}
  if(b.dataset.generate){action(async()=>{const r=await api('/api/generate',{project_id:projectId,act_id:Number(b.dataset.generate)});await loadProject(projectId);render();toast('Создан черновик DOCX, версия № '+r.release_id);});return;}
- if(b.dataset.editEntry||b.dataset.copyEntry){const entry={...pdata.workspace_entries.find(x=>x.id===Number(b.dataset.editEntry||b.dataset.copyEntry))};if(b.dataset.copyEntry){if(formDirty&&!await confirmWorkspace('Оставить изменения без сохранения и создать копию?'))return;delete entry.id;delete entry.revision;entry.act_id=null;entry.title='Копия: '+entry.title;}if(b.dataset.copyEntry&&$('#editor-dialog').open){editEntry=entry;formDirty=false;$('#editor-content').innerHTML=entryEditor(entry.kind);editorWindow.setTitle('Копия работы');decorateSelects();}else openEditor(entry.kind,entry);return;}
+ if(b.dataset.editEntry||b.dataset.copyEntry){const entry={...pdata.workspace_entries.find(x=>x.id===Number(b.dataset.editEntry||b.dataset.copyEntry))};if(b.dataset.copyEntry){if(formDirty&&!await confirmWorkspace('Оставить изменения без сохранения и создать копию?'))return;delete entry.id;delete entry.revision;entry.act_id=null;entry.title='Копия: '+entry.title;}if(b.dataset.copyEntry&&$('#editor-dialog').open){editEntry=entry;formDirty=false;$('#editor-content').innerHTML=entryEditor(entry.kind);editorWindow.setTitle('Копия работы');decorateSelects();}else{if(!b.dataset.copyEntry&&entry.id&&typeof setCardParam==='function')setCardParam('entry',entry.id);openEditor(entry.kind,entry);}return;}
  if(b.id==='new-object'||b.dataset.action==='new-object'){action(async()=>{if((dirty||formDirty)&&!await confirmWorkspace('Оставить несохранённые изменения и открыть новый объект?'))return;await loadObject(null);$('#object-select').value='';navigate('object');});return;}
  if(b.dataset.overviewView){
   const view=b.dataset.overviewView;
@@ -690,7 +744,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  }
  if(b.dataset.view){navigate(b.dataset.view);return;}
  if(b.dataset.editor){openEditor(b.dataset.editor);return;}
- if(b.dataset.openObject){action(async()=>{if((dirty||formDirty)&&!await confirmWorkspace('Оставить несохранённые изменения?'))return;await loadObject(b.dataset.openObject,{activate:true});navigate('overview');});return;}
+ if(b.dataset.openObject){action(async()=>{if((dirty||formDirty)&&!await confirmWorkspace('Оставить несохранённые изменения?'))return;await loadObject(b.dataset.openObject,{activate:true});removeCardParam('org');navigate('overview');});return;}
  const a=b.dataset.action;
  if(a==='close-editor'){closeEditor();return;}
  if(a==='remove-org'){state.participants.splice(orgIndex,1);orgIndex=Math.max(0,orgIndex-1);dirty=true;render();}
@@ -709,6 +763,35 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 document.addEventListener('submit',e=>{e.preventDefault();const form=e.target;const formId=String(form.getAttribute('id')||'');if(formId.startsWith('remark-')&&typeof submitRemarkForm==='function'){submitRemarkForm(form);return;}if(formId.startsWith('task-')&&typeof submitTaskForm==='function'){submitTaskForm(form);return;}if((formId.startsWith('package-')||formId.startsWith('requirement-'))&&typeof submitPackageSetForm==='function'){if(currentUser?.role==='viewer'||!validateInputs(form))return;action(()=>submitPackageSetForm(form));return;}if(form.closest('#account-page,#prompt-dialog,#login-dialog')||currentUser?.role==='viewer'||!validateInputs(form))return;action(async()=>{if(form.getAttribute('id')==='incoming-day-form'){await submitIncomingDay(form);return;}const fd=new FormData(form);if(form.id==='uploaded-act-form'){await saveUploadedAct(form);return;}if(form.id==='document-version-form'){await saveDocumentVersion();return;}if(form.getAttribute('id')==='resource-card-form'){await submitResourceCard(form);return;}if(form.getAttribute('id')==='resource-import-form'){await submitResourceImport(form);return;}if(['special-journal-form','ojr-title-form','act-status-form'].includes(form.getAttribute('id'))){await submitArchitectureForm(form);return;}if(form.getAttribute('id')==='manual-form'){await submitManual(form);return;}if(form.getAttribute('id')==='review-form'){await api('/api/review',{project_id:projectId,act_id:Number(form.dataset.act),note:fd.get('note'),confirmed:fd.has('confirmed')});formDirty=false;await previewAct(Number(form.dataset.act));toast('Подтверждение проверки сохранено');return;}if(form.getAttribute('id')==='entry-form'){const entry={...editEntry,...Object.fromEntries(fd),kind:form.dataset.kind};entry.work_fields={...(typeof editEntry?.work_fields==='string'?JSON.parse(editEntry.work_fields):editEntry?.work_fields||{}),...Object.fromEntries(Object.entries(entry).filter(([k])=>k.startsWith('work_')&&k!=='work_type'&&k!=='work_fields').map(([k,v])=>[k.slice(5),v||null]))};for(const k of Object.keys(entry))if(k.startsWith('work_')&&!['work_type','work_fields'].includes(k))delete entry[k];for(const k of ['supply_id','quality_review_id','org_id','person_id','entry_id'])if(k in entry.work_fields)entry.work_fields[k]=entry.work_fields[k]?Number(entry.work_fields[k]):null;entry.quantity=entry.quantity==null||entry.quantity===''?null:Number(entry.quantity);if(entry.kind==='work'){entry.materials=workMaterialsDraft;entry.responsible_id=Number(entry.responsible_id)||null;}for(const k of ['resource_id','attachment_id'])entry[k]=entry[k]?Number(entry[k]):null;if(!await saveDatedJournal('/api/entry',{project_id:projectId,entry},'entry'))return;toast('Запись сохранена');editEntry=null;}else if(form.getAttribute('id')==='act-form'){const fields=collectActFields(form,actForms().find(f=>f.code===fd.get('act_type')));const r=await api('/api/act',{project_id:projectId,act_type:fd.get('act_type'),date_signed:fd.get('date_signed')||null,signatories:selectedActPeople(form),organizations:selectedActOrganizations(form),fields,entry_ids:fd.getAll('entry_ids').map(Number),resource_ids:actLinkIds(form,fd,'act-resources','resource_ids'),scheme_ids:actLinkIds(form,fd,'act-schemes','scheme_ids'),fact_ids:actLinkIds(form,fd,'act-resources','fact_ids'),resource_removals:actResourceRemovals(form,fd),work_only:form.querySelector('#act-resources')?.hidden===true});toast('Документ создан');}else if(form.getAttribute('id')==='fact-form'){const fact=Object.fromEntries(fd);fact.resource_id=Number(fact.resource_id);fact.work_entry_id=Number(fact.work_entry_id)||null;fact.quantity=fact.quantity===''?null:Number(fact.quantity);fact.source_key=form.dataset.sourceKey;await api('/api/work-fact',{project_id:projectId,fact});toast('Факт сохранён без изменения итогового количества');}closeEditor(true);if(form.dataset.kind||form.getAttribute('id')==='act-form')await reloadJournalWorkspace();await loadProject(projectId);render();});});
 
 window.addEventListener('beforeunload',e=>{if(dirty||formDirty){e.preventDefault();e.returnValue='';}});
+// Ссылки deep-link (/?view=…&task=… и подобные) — в ответе ассистента и в скопированном
+// тексте — открывают вкладку и карточку без перезагрузки страницы. Обычные и внешние
+// ссылки, а также клики с модификаторами (новая вкладка) работают как прежде.
+document.addEventListener('click',event=>{
+ if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+ const link=event.target.closest?.('a[href]');if(!link)return;
+ let target;try{target=new URL(link.getAttribute('href'),location.href);}catch(_){return;}
+ if(target.origin!==location.origin||!target.searchParams.has('view'))return;
+ event.preventDefault();
+ const view=WORKSPACE_VIEWS.includes(target.searchParams.get('view'))?target.searchParams.get('view'):'overview';
+ // URL меняется только после пропуска guard'а несохранённых изменений.
+ (async()=>{if(!await leaveGuard())return;history.pushState(null,'',target.pathname+target.search);navigate(view);applyUrlCards();})();
+});
+// Кнопка «Назад» синхронизирует открытую карточку deep-link с URL.
+window.addEventListener('popstate',()=>{
+ const desired=urlCardParam(),current=openCardEntity;
+ if(!desired){
+  if(!current)return;
+  // Возврат при несохранённом вводе: спросить, не меняя URL до решения пользователя.
+  if(formDirty){closeEditor();return;}
+  closeCardFromUrl();return;
+ }
+ if(current&&current.param===desired.name&&current.id===desired.value)return;
+ if(current){
+  if(formDirty){closeEditor();return;}
+  closeCardFromUrl();
+ }
+ openCardFromUrl(desired.name,desired.value);
+});
 let changeEpoch=null;
 // Внешние изменения (ассистент/MCP/CLI пишут в БД вне этой вкладки): сверяем эпоху
 // успешных агентских записей и обновляем открытые данные раздела сами.
@@ -724,7 +807,7 @@ async function checkExternalChanges(){
  }catch(_){}
 }
 async function startWorkspace(){window.ITDDesign?.setLoading(true);checkDatabaseStatus();setInterval(checkDatabaseStatus,15000);setInterval(checkExternalChanges,30000);window.addEventListener('focus',checkExternalChanges);document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkDatabaseStatus();checkExternalChanges();}});
-try{await Promise.all([refreshMeta(),typeof loadPreviewCapabilities==='function'?loadPreviewCapabilities():null]);const active=meta.projects.find(p=>p.id===meta.active_project_id);await loadObject(active?.object_id||null);const params=new URLSearchParams(location.search),view=params.get('view');navigate(['overview','object','participants','rd','permits','documents','registry','schemes','templates','work','incoming','journal','cable','facts','check','delivery','resources','ojr','remarks','notifications','tasks','package-sets','account'].includes(view)?view:(meta.objects.length||currentUser?.role==='viewer')?'overview':'object');const remark=Number(params.get('remark'));if(remark>0&&typeof openRemark==='function')action(()=>openRemark(remark));}catch(e){if(e.fields)showWorkspaceErrors(e.fields);notice(e.message);$('#content').textContent='Не удалось открыть базу. Проверьте подключение к серверу.';}finally{window.ITDDesign?.setLoading(false);if(typeof startNotifications==='function')startNotifications();}}
+try{await Promise.all([refreshMeta(),typeof loadPreviewCapabilities==='function'?loadPreviewCapabilities():null]);const active=meta.projects.find(p=>p.id===meta.active_project_id);await loadObject(active?.object_id||null);const params=new URLSearchParams(location.search),view=params.get('view');navigate(WORKSPACE_VIEWS.includes(view)?view:(meta.objects.length||currentUser?.role==='viewer')?'overview':'object');applyUrlCards();}catch(e){if(e.fields)showWorkspaceErrors(e.fields);notice(e.message);$('#content').textContent='Не удалось открыть базу. Проверьте подключение к серверу.';}finally{window.ITDDesign?.setLoading(false);if(typeof startNotifications==='function')startNotifications();}}
 startAccount();
 
 

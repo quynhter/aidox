@@ -40,7 +40,7 @@ def main(argv=None):
         knowledge.add_argument('--root', type=Path, default=default_root())
         if name == 'knowledge-search':
             knowledge.add_argument('--query', default='')
-            for option in ('corpus', 'clause', 'work', 'form'):
+            for option in ('corpus', 'clause', 'work', 'form', 'node'):
                 knowledge.add_argument('--' + option)
             knowledge.add_argument('--kind', choices=('chunk', 'rule'))
             knowledge.add_argument('--limit', type=int, default=10)

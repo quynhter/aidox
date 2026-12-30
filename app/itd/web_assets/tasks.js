@@ -134,6 +134,7 @@ async function openTask(id){
  editorWindow.setTitle('Задача');
  $('#editor-content').innerHTML='<p class="small" role="status">Загрузка карточки…</p>';
  const item=await api('/api/task?id='+id);
+ if(typeof setCardParam==='function')setCardParam('task',id);
  const canWrite=item.capabilities?.write;
  const assignees=canWrite?await taskAssignees():[];
  taskDetailCache=item;

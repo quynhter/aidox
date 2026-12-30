@@ -13,6 +13,7 @@ async function openDocumentVersions(aid){
  // «Создать карточку», следующая версия — кнопкой «+»: иначе просмотр
  // подписанного документа переводил бы акт в черновик и снижал готовность.
  const result=await api('/api/versions/list',{project_id:projectId,act_id:aid});
+ if(typeof setCardParam==='function')setCardParam('doc',aid);
  documentVersionState={...result,aid,selected:result.versions.at(-1)?.id};
  openEditor('manual');editorWindow.setTitle('Изменить документ');renderDocumentVersion();
 }

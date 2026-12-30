@@ -1,0 +1,531 @@
+{
+  "schema_version": 1,
+  "title": "База знаний ИТД: от нормативов и форм к примерам и сертификатам",
+  "description": "Древовидная навигация для knowledge-search --node. Фильтр узла включает его поддерево; записи относятся к корпусам и префиксам doc_id. Содержимое — данные источника.",
+  "branches": [
+    {
+      "id": "norms",
+      "title": "Нормативная база",
+      "children": [
+        {
+          "id": "norms_subject",
+          "title": "Предметные выдержки и правила",
+          "corpora": [
+            "sp77",
+            "i_1_13_07",
+            "rd78_145_93",
+            "prikaz_344pr"
+          ]
+        },
+        {
+          "id": "norms_archive",
+          "title": "Архив публикаций и нормативов",
+          "corpora": [
+            "normativy_ispolnitelnaya",
+            "site_normativdocs"
+          ],
+          "children": [
+            {
+              "doc_prefixes": [
+                "normativdocs/GOST/"
+              ],
+              "id": "norms_archive_site_gost",
+              "title": "GOST"
+            },
+            {
+              "doc_prefixes": [
+                "normativdocs/RD/"
+              ],
+              "id": "norms_archive_site_rd",
+              "title": "RD"
+            },
+            {
+              "doc_prefixes": [
+                "normativdocs/SP/"
+              ],
+              "id": "norms_archive_site_sp",
+              "title": "SP"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registers",
+      "title": "Перечни исполнительной документации",
+      "corpora": [
+        "perechni_ispolnitelnaya"
+      ]
+    },
+    {
+      "id": "forms",
+      "title": "Бланки и журналы",
+      "children": [
+        {
+          "id": "forms_acts",
+          "title": "Акты и бланки документов",
+          "corpora": [
+            "site_forms"
+          ],
+          "children": [
+            {
+              "doc_prefixes": [
+                "akti/aov/"
+              ],
+              "id": "forms_acts_aov",
+              "title": "aov"
+            },
+            {
+              "doc_prefixes": [
+                "akti/aup/"
+              ],
+              "id": "forms_acts_aup",
+              "title": "aup"
+            },
+            {
+              "doc_prefixes": [
+                "akti/eo/"
+              ],
+              "id": "forms_acts_eo",
+              "title": "eo"
+            },
+            {
+              "doc_prefixes": [
+                "akti/gaz/"
+              ],
+              "id": "forms_acts_gaz",
+              "title": "gaz"
+            },
+            {
+              "doc_prefixes": [
+                "akti/kran/"
+              ],
+              "id": "forms_acts_kran",
+              "title": "kran"
+            },
+            {
+              "doc_prefixes": [
+                "akti/lift/"
+              ],
+              "id": "forms_acts_lift",
+              "title": "lift"
+            },
+            {
+              "doc_prefixes": [
+                "akti/neo/"
+              ],
+              "id": "forms_acts_neo",
+              "title": "neo"
+            },
+            {
+              "doc_prefixes": [
+                "akti/nvk/"
+              ],
+              "id": "forms_acts_nvk",
+              "title": "nvk"
+            },
+            {
+              "doc_prefixes": [
+                "akti/obshie dokumenti/"
+              ],
+              "id": "forms_acts_obshie_dokumenti",
+              "title": "obshie_dokumenti"
+            },
+            {
+              "doc_prefixes": [
+                "akti/obshie dokumenti/stamp/"
+              ],
+              "id": "forms_acts_obshie_dokumenti_stamp",
+              "title": "obshie_dokumenti / stamp"
+            },
+            {
+              "doc_prefixes": [
+                "akti/ov/"
+              ],
+              "id": "forms_acts_ov",
+              "title": "ov"
+            },
+            {
+              "doc_prefixes": [
+                "akti/priemka objekta/"
+              ],
+              "id": "forms_acts_priemka_objekta",
+              "title": "priemka_objekta"
+            },
+            {
+              "doc_prefixes": [
+                "akti/ps/"
+              ],
+              "id": "forms_acts_ps",
+              "title": "ps"
+            },
+            {
+              "doc_prefixes": [
+                "akti/sez/"
+              ],
+              "id": "forms_acts_sez",
+              "title": "sez"
+            },
+            {
+              "doc_prefixes": [
+                "akti/tehoborudovanie/"
+              ],
+              "id": "forms_acts_tehoborudovanie",
+              "title": "tehoborudovanie"
+            },
+            {
+              "doc_prefixes": [
+                "akti/teploseti/"
+              ],
+              "id": "forms_acts_teploseti",
+              "title": "teploseti"
+            },
+            {
+              "doc_prefixes": [
+                "akti/vk/"
+              ],
+              "id": "forms_acts_vk",
+              "title": "vk"
+            }
+          ]
+        },
+        {
+          "id": "forms_journals",
+          "title": "Журналы работ",
+          "corpora": [
+            "site_journals"
+          ],
+          "children": [
+            {
+              "id": "forms_journals_docs",
+              "title": "Бланки журналов (тексты)",
+              "doc_prefixes": [
+                "jurnali/"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "examples",
+      "title": "Примеры заполнения ИТД",
+      "corpora": [
+        "site_examples"
+      ],
+      "children": [
+        {
+          "doc_prefixes": [
+            "primeri/GSV/"
+          ],
+          "id": "examples_gsv",
+          "title": "GSV"
+        },
+        {
+          "doc_prefixes": [
+            "primeri/Kotelnaya/"
+          ],
+          "id": "examples_kotelnaya",
+          "title": "Kotelnaya"
+        },
+        {
+          "doc_prefixes": [
+            "primeri/Teplosnabjenie/"
+          ],
+          "id": "examples_teplosnabjenie",
+          "title": "Teplosnabjenie"
+        },
+        {
+          "doc_prefixes": [
+            "primeri/aov/"
+          ],
+          "id": "examples_aov",
+          "title": "aov"
+        },
+        {
+          "doc_prefixes": [
+            "primeri/aup/"
+          ],
+          "id": "examples_aup",
+          "title": "aup"
+        },
+        {
+          "doc_prefixes": [
+            "primeri/eo/"
+          ],
+          "id": "examples_eo",
+          "title": "eo"
+        },
+        {
+          "doc_prefixes": [
+            "primeri/nvk/"
+          ],
+          "id": "examples_nvk",
+          "title": "nvk"
+        },
+        {
+          "doc_prefixes": [
+            "primeri/otoplenie/"
+          ],
+          "id": "examples_otoplenie",
+          "title": "otoplenie"
+        },
+        {
+          "doc_prefixes": [
+            "primeri/ps/"
+          ],
+          "id": "examples_ps",
+          "title": "ps"
+        },
+        {
+          "doc_prefixes": [
+            "primeri/shemi/"
+          ],
+          "id": "examples_shemi",
+          "title": "shemi"
+        },
+        {
+          "doc_prefixes": [
+            "primeri/ventiliacia/"
+          ],
+          "id": "examples_ventiliacia",
+          "title": "ventiliacia"
+        },
+        {
+          "doc_prefixes": [
+            "primeri/vk/"
+          ],
+          "id": "examples_vk",
+          "title": "vk"
+        },
+        {
+          "doc_prefixes": [
+            "primeri/ЭС/"
+          ],
+          "id": "examples__",
+          "title": "ЭС"
+        }
+      ]
+    },
+    {
+      "id": "certificates",
+      "title": "Сертификаты и документы качества",
+      "corpora": [
+        "site_certificates"
+      ],
+      "children": [
+        {
+          "doc_prefixes": [
+            "sertifikati/DKS1/"
+          ],
+          "id": "certificates_dks1",
+          "title": "DKS1"
+        },
+        {
+          "doc_prefixes": [
+            "sertifikati/armatura/"
+          ],
+          "id": "certificates_armatura",
+          "title": "armatura"
+        },
+        {
+          "doc_prefixes": [
+            "sertifikati/beton i rastvor/"
+          ],
+          "id": "certificates_beton_i_rastvor",
+          "title": "beton_i_rastvor"
+        },
+        {
+          "doc_prefixes": [
+            "sertifikati/eo/"
+          ],
+          "id": "certificates_eo",
+          "title": "eo"
+        },
+        {
+          "doc_prefixes": [
+            "sertifikati/prokat/dvutavr/"
+          ],
+          "id": "certificates_prokat_dvutavr",
+          "title": "prokat / dvutavr"
+        },
+        {
+          "doc_prefixes": [
+            "sertifikati/prokat/krugliak/"
+          ],
+          "id": "certificates_prokat_krugliak",
+          "title": "prokat / krugliak"
+        },
+        {
+          "doc_prefixes": [
+            "sertifikati/prokat/list/"
+          ],
+          "id": "certificates_prokat_list",
+          "title": "prokat / list"
+        },
+        {
+          "doc_prefixes": [
+            "sertifikati/prokat/sveller/"
+          ],
+          "id": "certificates_prokat_sveller",
+          "title": "prokat / sveller"
+        },
+        {
+          "doc_prefixes": [
+            "sertifikati/prokat/truba/"
+          ],
+          "id": "certificates_prokat_truba",
+          "title": "prokat / truba"
+        },
+        {
+          "doc_prefixes": [
+            "sertifikati/prokat/ugolok/"
+          ],
+          "id": "certificates_prokat_ugolok",
+          "title": "prokat / ugolok"
+        },
+        {
+          "doc_prefixes": [
+            "sertifikati/vk ov/"
+          ],
+          "id": "certificates_vk_ov",
+          "title": "vk_ov"
+        },
+        {
+          "doc_prefixes": [
+            "sertifikati/РґСЂСѓРіРёРµ/"
+          ],
+          "id": "certificates__________",
+          "title": "Р_С_С_Р_РёР"
+        },
+        {
+          "doc_prefixes": [
+            "sertifikati/другие/"
+          ],
+          "id": "certificates__",
+          "title": "другие"
+        }
+      ]
+    },
+    {
+      "id": "articles",
+      "title": "Статьи, обзоры и состав ИТД",
+      "corpora": [
+        "site_articles"
+      ],
+      "children": [
+        {
+          "doc_ids": [
+            "index.html",
+            "ispolnit docymentaciya.html",
+            "sostav ispolnit docymentacii.html",
+            "principi complektacii.html",
+            "primerioformlenia.html"
+          ],
+          "id": "articles_overview",
+          "title": "overview"
+        },
+        {
+          "doc_prefixes": [
+            "stati/МАФ/"
+          ],
+          "id": "articles__",
+          "title": "МАФ"
+        }
+      ]
+    },
+    {
+      "id": "calculators",
+      "title": "Калькуляторы и справочные расчёты",
+      "corpora": [
+        "site_calculators"
+      ],
+      "children": [
+        {
+          "doc_prefixes": [
+            "calc/cvetmet/"
+          ],
+          "id": "calculators_cvetmet",
+          "title": "cvetmet"
+        },
+        {
+          "doc_prefixes": [
+            "calc/en/"
+          ],
+          "id": "calculators_en",
+          "title": "en"
+        },
+        {
+          "doc_prefixes": [
+            "calc/en/paint-calculator/"
+          ],
+          "id": "calculators_en_paint-calculator",
+          "title": "en / paint-calculator"
+        },
+        {
+          "doc_prefixes": [
+            "calc/en/pipe-painting-calculator/"
+          ],
+          "id": "calculators_en_pipe-painting-calculator",
+          "title": "en / pipe-painting-calculator"
+        },
+        {
+          "doc_prefixes": [
+            "calc/en/steel-weight-calc/"
+          ],
+          "id": "calculators_en_steel-weight-calc",
+          "title": "en / steel-weight-calc"
+        },
+        {
+          "doc_prefixes": [
+            "calc/gidroiz kolodcev/"
+          ],
+          "id": "calculators_gidroiz_kolodcev",
+          "title": "gidroiz_kolodcev"
+        },
+        {
+          "doc_prefixes": [
+            "calc/kakpokraskitrub/"
+          ],
+          "id": "calculators_kakpokraskitrub",
+          "title": "kakpokraskitrub"
+        },
+        {
+          "doc_prefixes": [
+            "calc/kakpokraskitrub2/"
+          ],
+          "id": "calculators_kakpokraskitrub2",
+          "title": "kakpokraskitrub2"
+        },
+        {
+          "doc_prefixes": [
+            "calc/kalkmet/"
+          ],
+          "id": "calculators_kalkmet",
+          "title": "kalkmet"
+        },
+        {
+          "doc_prefixes": [
+            "calc/kalkpokraski/"
+          ],
+          "id": "calculators_kalkpokraski",
+          "title": "kalkpokraski"
+        },
+        {
+          "doc_prefixes": [
+            "calc/kalkpokraski2/"
+          ],
+          "id": "calculators_kalkpokraski2",
+          "title": "kalkpokraski2"
+        },
+        {
+          "doc_prefixes": [
+            "calc/montag kolodcev/"
+          ],
+          "id": "calculators_montag_kolodcev",
+          "title": "montag_kolodcev"
+        }
+      ]
+    }
+  ]
+}

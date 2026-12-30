@@ -148,6 +148,7 @@ async function openPackageSet(id){
  editorWindow.setTitle('Комплект ИТД');
  $('#editor-content').innerHTML='<p class="small" role="status">Загрузка комплекта…</p>';
  const [data]=await Promise.all([api('/api/package-set?id='+id),packageTargets(projectId,id)]);
+ if(typeof setCardParam==='function')setCardParam('set',id);
  packageSetDetail=data;
  $('#editor-content').innerHTML=packageSetDetailHtml(data);
  decorateSelects();

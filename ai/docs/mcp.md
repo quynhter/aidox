@@ -43,7 +43,7 @@ Host/Origin проверяет SDK. Для сетевого доступа ис�
 | `projects-list` | Список разделов РД. | — | viewer | read |
 | `project-context` | Сведения о разделе и текущем состоянии. | project_id | viewer | read |
 | `project-records` | Ведомости, журналы, ресурсы и документы раздела. По умолчанию — полное представление; tables — только нужные блоки. | project_id, tables | viewer | read |
-| `knowledge-search` | Поиск FTS5; вывод совпадает с CLI. | query, corpus, kind, clause, work, form, limit | viewer | read |
+| `knowledge-search` | Поиск FTS5; вывод совпадает с CLI. | query, corpus, kind, clause, work, form, node, limit | viewer | read |
 | `knowledge-show` | Полный фрагмент знаний по ID из поиска; вывод CLI. | id | viewer | read |
 | `knowledge-status` | Состояние общего индекса и исходных знаний. | — | viewer | read |
 | `release-list` | Статус зарегистрированных выпусков раздела. | project_id | viewer | read |
@@ -148,7 +148,9 @@ DOCX и текст с разделителями, а также массив с�
 
 Успех: `data` содержит неизменённый результат сервиса, рядом находятся
 `knowledge_version` (fingerprint из knowledge-status), `skills_version`
-(SHA-256 имён и содержимого всех Markdown/YAML в skills/) и `index_status`.
+(SHA-256 имён и содержимого SKILL.md, references/*.md и agents/*.yaml
+в skills/; встроенная база знаний навыка исключена и проверяется
+манифестом целостности) и `index_status`.
 MCP возвращает этот объект в structuredContent и JSON-тексте; список tools
 содержит версии в `_meta`. CLI knowledge-status и веб `/api/v1/knowledge`
 возвращают тот же fingerprint и skills_version через общий сервис.

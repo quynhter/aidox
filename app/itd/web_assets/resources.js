@@ -52,6 +52,7 @@ function openResourceCard(id,kind='resource'){
  if(dirty||formDirty){notice('Сначала сохраните текущие изменения.');return;}
  const r=pdata.resources.find(r=>r.id===Number(id));
  if(!r)return;
+ if(typeof setCardParam==='function')setCardParam('resource',r.id);
  resourceCardOriginal={
   resource:{...r},
   facts:kind==='fact'?pdata.workflow.fact_records.filter(f=>f.resource_id===r.id):[]
@@ -82,6 +83,6 @@ async function submitResourceCard(form){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.resourceCard)openResourceCard(b.dataset.resourceCard);
- if(b.dataset.resourceWork){if(formDirty){notice('Сначала сохраните карточку ресурса или отмените изменения.');return;}const entry=pdata.workspace_entries.find(e=>e.id===Number(b.dataset.resourceWork));if(!entry)return;closeEditor(true);openEditor('work',entry);}
+ if(b.dataset.resourceWork){if(formDirty){notice('Сначала сохраните карточку ресурса или отмените изменения.');return;}const entry=pdata.workspace_entries.find(e=>e.id===Number(b.dataset.resourceWork));if(!entry)return;closeEditor(true);if(typeof setCardParam==='function')setCardParam('entry',entry.id);openEditor('work',entry);}
 });
 for(const event of ['input','change'])document.addEventListener(event,e=>{if(e.target.closest('#resource-card-form'))formDirty=true;});
